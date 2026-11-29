@@ -139,7 +139,7 @@ FUNC RemmsLoadSession()
   ENDIF
   CurrentApp = PEEK(RemmsSession + 102)
   NextApp = PEEK(RemmsSession + 161)
-  IF PEEK(RemmsSession + 323) = 67
+  IF PEEK(RemmsSession + 317) >= 1 AND PEEK(RemmsSession + 317) <= 12 AND PEEK(RemmsSession + 319) > 0
     Month = PEEK(RemmsSession + 317) : Day = PEEK(RemmsSession + 318)
     Year = PEEK(RemmsSession + 319) : Hour = PEEK(RemmsSession + 320)
     Minute = PEEK(RemmsSession + 321) : Second = PEEK(RemmsSession + 322)
@@ -183,7 +183,6 @@ FUNC RemmsSaveSession()
     POKE RemmsSession + 317, Month : POKE RemmsSession + 318, Day
     POKE RemmsSession + 319, Year : POKE RemmsSession + 320, Hour
     POKE RemmsSession + 321, Minute : POKE RemmsSession + 322, Second
-    POKE RemmsSession + 323, 67
   ENDIF
 ENDFUNC
 

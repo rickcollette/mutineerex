@@ -116,8 +116,11 @@ bytes; together they implement one FMail job. FMNET originates both hub
 connections; WFC never diverts an incoming caller into FMAIL.
 
 The date/time and circular caller-log pointer use an identical exBASIC
-`COMMON` declaration in every module. Identity and access do not depend on
-COMMON; they are reloaded from REMMS on every module entry.
+`COMMON` declaration in every module. Their cross-`RUN` values are resident,
+not dependent on executable memory: the six clock bytes use session offsets
+`+317..+322`, while `SYSTEM.MET`'s `CSect`, `CByte` and `CallNo` snapshot uses
+the Mutineer control block at `+340..+346`. Identity and access are likewise
+reloaded from REMMS on every module entry.
 
 Normal caller I/O goes through REMMS-routed E:. REMMS owns the R: IOCB,
 answers on `RING`, detects `CONNECT`/`NO CARRIER`, mirrors online output to
@@ -131,6 +134,9 @@ and select the remote-only route so binary bytes are not echoed locally.
 Before every `RUN`, the shared loader prints `Loading MODULENAME...` and an
 animated `| / - \` twiddler through the routed E: channel. Both the caller
 and the local console therefore get visible feedback during module changes.
+It then suspends the physical R: stream for the load. The new module keeps the
+stream suspended through startup disk reads and resumes it at its first
+`OpenModem()`, preventing concurrent network and disk SIO ownership.
 
 ## Door contract
 

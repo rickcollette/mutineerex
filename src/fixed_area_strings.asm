@@ -4,6 +4,8 @@
         .export BIND_AREA_STRINGS
         .import fb_str_AREAPATH, fb_str_AREALINE
         .import fb_var_017_NORMALIZEAREAPATH_0T
+        .import fb_var_016_RESOLVECACHEPATH_0T
+        .import fb_var_016_RESOLVECACHEPATH_1T
 
 .macro bind var, buffer
         lda     #<buffer
@@ -19,6 +21,8 @@
         bind fb_str_AREAPATH, buf_areapath
         bind fb_str_AREALINE, buf_arealine
         bind fb_var_017_NORMALIZEAREAPATH_0T, buf_normalized
+        bind fb_var_016_RESOLVECACHEPATH_0T, buf_cache_left
+        bind fb_var_016_RESOLVECACHEPATH_1T, buf_cache_right
         ldx     #0
         rts
 .endproc
@@ -27,3 +31,5 @@
 buf_areapath: .res 31
 buf_arealine: .res 81
 buf_normalized: .res 31
+buf_cache_left: .res 65
+buf_cache_right: .res 65

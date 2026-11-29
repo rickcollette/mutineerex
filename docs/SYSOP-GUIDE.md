@@ -142,7 +142,10 @@ Type `D1:/config.com`. Its main menu has six choices:
 In General Config, at least review **1 SYSOP**, **13 R DRIVER**, **16 CLOCK**, **17 RAM CACHE**, and the
 four drive settings. Press **S** there to write `D1:BBS.CFG` and
 both lowercase startup files. Cold-restart after changing item 13.
-`BBS.CFG` itself always stays on D1:.
+The authoritative `BBS.CFG` always stays on D1:. With EOS RAM caching on,
+startup also makes an immutable `O:BBS.CFG` working copy so each loaded module
+does not rescan the 16 MB disk directory. Saving CONFIG takes effect in that
+copy after the next cold restart.
 
 ### Step 3: the sysop account
 
@@ -183,7 +186,7 @@ sysop are forced to level 9.
 | 14 | Start the BBS | ON | The start-up batch starts the BBS, with the date and time of the EOS clock |
 | 15 | Start with X | OFF | Direct start fits because the BBS uses field-sized strings. Turn this on to switch the EOS cartridge off and give the message/file buffer 8 KB more room. |
 | 16 | Clock source | MANUAL | MANUAL asks at every BBS start; EOS/JIFFY trusts the current volatile clock; APETIME asks an APE-family SIO host; R-TIME 8 uses a persistent hardware/emulated RTC. |
-| 17 | RAM cache | OFF | Uses the platform RAM disk and copies the individually selected modules/assets during startup. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
+| 17 | RAM cache | OFF | Uses the platform RAM disk and copies the individually selected modules/assets during startup. EOS also caches the per-boot `BBS.CFG`; its authoritative copy and all databases remain on D1. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
 
 A storage path is written like `D1:` or `D2:`. Folders use uppercase 8.3
 components, for example `D1:BBS>MESSAGES>`. CONFIG accepts `>` or `\`,
@@ -261,7 +264,7 @@ native filesystem is case-sensitive, so these OS-owned startup names stay
 lowercase. The system file selects JIFFY for MANUAL, EOS/JIFFY and APETIME,
 or RTIME8 for R-TIME 8; loads the selected R-Verter/NHAND `.sys` backend;
 and adds `DEVICE RAMDISK` when setting 17 is on. The startup batch formats the
-disposable O: volume before copying the live programs and screens. A system-driver
+disposable O: volume before copying `BBS.CFG`, the live programs and screens. A system-driver
 change takes effect after a cold restart. The batch file EOS runs
 when the computer starts (EOS does not run `AUTORUN.SYS`). Selecting
 RVRFULL, for example, adds `DEVICE D1:RVRFULL` to the system file. The
@@ -293,8 +296,9 @@ allows individual files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
 `.IG` groups to be toggled. The batch prints every copy as
 `COPYING source -> RAMDISK:file`, then loads REMMS's EOS-only CIO bridge.
 Shell commands use `O:` before that bridge and `DO:` afterward; exBASIC BBS
-programs use the installed `O:` device. A selected file that is missing from
-RAM fails visibly instead of silently falling back to D1. Configured data,
+programs use the installed `O:` device. A selected executable or screen that
+is missing from RAM fails visibly instead of silently falling back to D1;
+`BBS.CFG` alone falls back to its authoritative D1 copy. Configured data,
 messages, and downloads drives are not changed. In Altirra,
 select the 1088K memory configuration; this is verified to leave enough
 EOS-compatible banks for the complete cache. Some smaller expansion layouts

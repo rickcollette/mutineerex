@@ -48,7 +48,14 @@ UserFile$ = ""
 SystemFile$ = ""
 UserPass$ = ""
 
+' EOS caches the immutable per-boot configuration beside the modules. A board
+' without that cache (including normal SDX D: operation) keeps the D1 source.
+CfgFile$ = "O:BBS.CFG"
 CfgStatus = LoadSettings()
+IF CfgStatus <> 1
+  CfgFile$ = "D1:BBS.CFG"
+  CfgStatus = LoadSettings()
+ENDIF
 CDF$ = DataDrive$ : CDF$ =+ "CALLERS.DAT"
 UserFile$ = DataDrive$ : UserFile$ =+ "USERS.DAT"
 SystemFile$ = DataDrive$ : SystemFile$ =+ "SYSTEM.MET"

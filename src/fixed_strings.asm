@@ -13,7 +13,7 @@
         .import fb_str_TEXTDRIVE, fb_str_FILEDRIVE
         .import fb_str_CFGFILE, fb_str_CFGTAG
         .import fb_str_L, fb_str_S, fb_str_T, fb_str_SPEC
-        .import fb_str_NAME, fb_str_ADDR, fb_str_PROMPT
+        .import fb_str_NAME, fb_str_ADDR, fb_str_PROMPT, fb_str_PEERUPLOAD
         .import fb_str_NOWDATE, fb_str_NOWTIME
         .import fb_str_MSGNO, fb_str_SUBJ, fb_str_MARKER
         .import fb_str_MDATE, fb_str_MTIME
@@ -48,6 +48,7 @@
         bind fb_str_NAME,       buf_name
         bind fb_str_ADDR,       buf_addr
         bind fb_str_PROMPT,     buf_prompt
+        bind fb_str_PEERUPLOAD, buf_peerupload
         bind fb_str_NOWDATE,    buf_nowdate
         bind fb_str_NOWTIME,    buf_nowtime
         bind fb_str_MSGNO,      buf_msgno
@@ -157,6 +158,7 @@ buf_spec:       .res 121        ; command number list
 buf_name:       .res 41         ; 40
 buf_addr:       .res 41         ; 40
 buf_prompt:     .res 46         ; 45
+buf_peerupload: .res 41         ; 40, ExpressNet upload dial command
 buf_nowdate:    .res 11         ; MM/DD/YYYY
 buf_nowtime:    .res 9          ; HH:MM:SS
 buf_msgno:      .res 5          ; 4 digits

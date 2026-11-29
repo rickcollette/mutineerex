@@ -211,9 +211,12 @@ Runtime BASIC modules use the session pointer from resident locator
 | `+139..+158` | lifecycle, event, CIO, text, and ownership telemetry |
 | `+159..+160` | answer-rings setting (`1..9`) and current ring count |
 | `+163..+337` | versioned transfer/file-store control workspace |
-| `+317..+323` | Mutineer-eX saved calendar/clock after transfer completion |
+| `+317..+322` | Mutineer-eX saved calendar/clock after transfer completion |
 | `+338..+339` | transfer mark-session token |
 | `+340..+351` | message service control block |
+
+Mutineer-eX currently uses `+340` as an `S` validity marker and `+341..+346`
+for the little-endian `SYSTEM.MET` values `CSect`, `CByte` and `CallNo`.
 
 ## Concurrent R: Buffer And XMODEM Helper
 

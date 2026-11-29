@@ -71,6 +71,7 @@ ENDFUNC
 
 ' Writes the caller-log state to SYSTEM.MET
 FUNC SaveSystemMeta()
+  CacheSystemMeta()
   CloseModem()
   CLOSE #FileCh
   OPEN #FileCh, 8, 0, SystemFile$

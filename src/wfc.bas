@@ -1,8 +1,8 @@
 INCLUDE "module_common.bas"
 ModuleImage = 1
-' WFC's strings are linked to fixed HEAPA buffers. Keep enough transient
-' heap for path resolution/module handoff while making room for scheduler.
-BufReserve = 1450
+' Force module_env's minimum 257-byte allocation. WFC needs only screen/caller
+' scratch space, while login and scheduler startup require the remaining heap.
+BufReserve = 2000
 INCLUDE "module_env.bas"
 INCLUDE "areas_runtime.bas"
 INCLUDE "wfc_jobs.bas"

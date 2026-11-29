@@ -1,6 +1,6 @@
 # exOS WFC startup failure: reproduction, diagnosis, and resolution
 
-Status: resolved and regression-tested on November 22, 2026.
+Status: resolved and regression-tested on November 29, 2026.
 
 This document records the exact launch that originally produced exOS
 `ERROR- 2`, the later page-zero crashes exposed while enabling EOS R: drivers,
@@ -37,7 +37,8 @@ D1:eosauto.bat
 
 `REMMS.COM` publishes REMMS 1.10 and session contract 9. `WFC.COM` then:
 
-1. loads `D1:BBS.CFG` and rejects every tag except `MUTINREX CFG 1`;
+1. loads cached `O:BBS.CFG` when present, otherwise `D1:BBS.CFG`, and rejects
+   every tag except `MUTINREX CFG 1`;
 2. discovers REMMS through the protected `RLOC` record at `$3EB0-$3EBF`;
 3. checks EOS `HATABS` for an installed R: handler;
 4. installs the REMMS E:/R: wrappers only when R: exists;
@@ -75,24 +76,38 @@ The fix is entirely in Mutineer-eX:
 - WFC is compiled without native expansion to reduce its resident image.
 - only MESSAGE allocates `MsgText(1935)`;
 - only FILES allocates `Blk(131)`;
-- the common `Buf` calculation keeps 1,500 bytes of EOS runtime headroom;
+- WFC's 2,000-byte reserve forces the 257-byte minimum `Buf` allocation;
+- compact fixed buffers cover bounded RAM-cache/path/clock/upload strings;
+- the build audit counts scheduler arrays, the normal 256-byte settings input
+  string and a further 768-byte safety reserve;
 - WFC includes only message-base metadata code, not the full message editor.
 
-Current no-driver cold-boot values after WFC reaches its dashboard are:
+The current linked WFC value and build-time result are:
 
 ```text
-EXB_FREE   $8726
-BASIC_TOP  $9744
-MEMTOP     $9C1F
-MEMLO      $3EAB
-RUNAD      $40CE
-SAVMSC     $9C40
+EXB_FREE                 $969C
+EOS cartridge MEMTOP     $9C1F
+minimum Buf allocation     257 bytes
+guarded startup margin       49 bytes
 ```
 
-`BASIC_TOP` is stable at `$9744` after the dashboard event loop is running,
-1,243 bytes below `MEMTOP`, so the old `ERROR- 2` launch is resolved. The
-buffer allocator initially reserves 1,500 bytes; one later exBASIC local
-string allocation accounts for the additional 256 bytes.
+The guarded margin is what remains after the explicit 768-byte safety reserve,
+not the total free runtime heap. The build also rejects any emitted linker
+error and enforces MESSAGE/FMAIL variable-table use at no more than 504/512
+bytes. The EOS NHAND caller test reaches WFC, MAINBBS, MESSAGE and E-MAIL with
+the cartridge mapped, so the old `ERROR- 2` launch is resolved in the complete
+module chain.
+
+## Module handoff and 16 MB directory scans
+
+Connected module changes suspend R: before `RUN`; the new module does not
+resume it until its first `OpenModem()`. This keeps disk and network SIO from
+owning the bus concurrently. EOS RAM-cache startup also copies the immutable
+per-boot `BBS.CFG` to O:. WFC reads `SYSTEM.MET` once and stores its three
+16-bit values in REMMS offsets `+340..+346`; later modules use that resident
+snapshot and update both it and D1 when saving. Without these two caches, each
+module performed another slow root lookup on the 65,535-sector image before
+reaching its caller prompt.
 
 ## The second failure: REMMS `USR` ABI
 
@@ -119,10 +134,10 @@ bytes and jumped into page zero.
 
 `src/fixed_strings.asm` now exports two Mutineer-eX adapters:
 
-| Address | Symbol | Purpose |
-| --- | --- | --- |
-| `$7E38` | `REMMS_CALL0` | exBASIC call to a zero-argument REMMS entry |
-| `$7E4C` | `REMMS_CALL1` | exBASIC call to a one-argument REMMS entry |
+| Symbol | Purpose |
+| --- | --- |
+| `REMMS_CALL0` | exBASIC call to a zero-argument REMMS entry |
+| `REMMS_CALL1` | exBASIC call to a one-argument REMMS entry |
 
 The adapters remove the exBASIC arguments, construct the Atari BASIC stack
 frame, jump through the published REMMS entry, copy `FR0` to A/X, and return
@@ -135,45 +150,27 @@ The close call also passes its required policy argument explicitly:
 REMMS_CALL1(RemmsApi + 12, 0)
 ```
 
-## Current WFC symbols
+## WFC symbols
 
-Rebuild before trusting these addresses. `build/WFC.lbl` and
-`build/WFC.lst` are canonical for the packaged `WFC.COM`.
+Rebuild before trusting any linked address. `build/WFC.lbl` and
+`build/WFC.lst` are canonical for the packaged `WFC.COM`; source changes move
+both functions and variables. For the build documented here, useful anchors
+are:
 
 | Address | Symbol or use |
 | --- | --- |
 | `$4000` | WFC executable load base |
-| `$40CE` | exBASIC run entry, written to `RUNAD` |
-| `$590C` | `RemmsHasR` |
-| `$5931` | `RemmsMode` |
-| `$5957` | `RemmsOpen` |
-| `$5966` | `RemmsClose` |
-| `$5975` | `RemmsStatus` |
-| `$59A1` | `RemmsGet` |
-| `$59D7` | `RemmsPut` |
-| `$59ED` | `RemmsConsole`, called through `REMMS_CALL0` |
-| `$5D1E` | `AttachModule` |
-| `$77D5` | `WfcDrawScreen` bytecode entry |
-| `$799E` | `WfcModemInfo` bytecode entry |
-| `$79F5` | `WaitForCall` bytecode entry |
-| `$7E38` | exBASIC-to-REMMS zero-argument adapter |
-| `$7E4C` | exBASIC-to-REMMS one-argument adapter |
-| `$7F70` | WFC `Ready` value |
-| `$7FA4` | configured `RDriver` |
-| `$7FBC` | `LocalMode` |
-| `$7FD6` | `BufSize` |
-| `$7FD8` | `BufLen` |
-| `$7FF0` | `CfgStatus` |
-| `$7FF6` | discovered REMMS API pointer |
-| `$7FF8` | discovered REMMS public-block pointer |
-| `$7FFA` | discovered REMMS session pointer |
-| `$7FFC` | `SerialReady` |
-| `$804C` | `Buf` array descriptor |
-| `$8726` | `EXB_FREE`, first byte after linked WFC storage |
+| `$6811` | `AttachModule` bytecode entry |
+| `$86F5` | `WaitForCall` bytecode entry |
+| `$8BE4` | exBASIC-to-REMMS zero-argument native adapter |
+| `$8BF8` | exBASIC-to-REMMS one-argument native adapter |
+| `$8DF8` | `BufSize` variable |
+| `$8E0C` | `CfgStatus` variable |
+| `$969C` | `EXB_FREE`, first byte after linked WFC storage |
 
-The WFC function labels are exBASIC bytecode addresses, not native 6502
+The BASIC function labels are exBASIC bytecode addresses, not native 6502
 instruction addresses. Do not set Altirra CPU breakpoints on them. Use data
-watchpoints, REMMS trace symbols, or the native adapter addresses instead.
+watchpoints, REMMS trace symbols, or labels for explicitly native routines.
 
 ## Fixed Atari OS, EOS, and REMMS locations
 

@@ -244,8 +244,16 @@ CONFIG_HEAP_SAFETY = 1024
 # 43 strings have linked fixed buffers. Two additional compiler string
 # slots are borrowed function parameters and never own 256-byte storage.
 CONFIG_FIXED_STRINGS = 45
-WFC_ARRAY_BYTES = 1 + 1 + 26 + 26 + 13
-WFC_HEAP_RESERVE = 1450
+# ControlChar(0..2), StartOption(0..2), MsgText(0), BaseLevel(0..25),
+# BasePresent(0..25), MonthDays(0..12), and WfcJob(0..4) WORD.
+WFC_ARRAY_BYTES = 3 + 3 + 1 + 26 + 26 + 13 + 10
+WFC_BUFFER_BYTES = 257
+WFC_BUFFER_RESERVE = 2000
+# LoadSettings.Value$ is the one startup string that deliberately keeps the
+# compiler's normal 256-byte allocation. Resolver/area temporaries are bound
+# by fixed_area_strings.asm and are already below EXB_FREE.
+WFC_DYNAMIC_STRING_BYTES = 256
+WFC_HEAP_SAFETY = 768
 RDCONF_ARRAY_BYTES = 4608 + 186 + 192 + 96 + 255 + 3
 RDCONF_HEAP_SAFETY = 2048
 VARIABLE_TABLE_BYTES = 512
@@ -324,6 +332,8 @@ def ramcache_default(target_prefix):
         "D1:%s.%s" % (name, extension)
         for name in SCREENS for extension in ("TXT", "ATA")
     ]
+    if target_prefix == "O:":
+        sources.insert(0, "D1:BBS.CFG")
     lines = ["MUTINREX RAMCACHE 2"]
     lines += [source + "|" + target_prefix + source.split(":", 1)[1]
               for source in sources]
@@ -581,7 +591,7 @@ def verify_config_heap():
 
 
 def verify_wfc_heap():
-    """Ensure WFC reaches its EOS-aware dynamic-buffer allocation safely."""
+    """Ensure WFC retains startup heap with EOS.car mapped."""
     with open(path("build/WFC.lbl"), encoding="ascii") as f:
         labels = f.read()
     match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels, re.MULTILINE)
@@ -589,14 +599,15 @@ def verify_wfc_heap():
         sys.exit("can't find EXB_FREE in build/WFC.lbl")
     free_start = int(match.group(1), 16)
     available = EOS_CART_MEMTOP + 1 - free_start
-    before_buffer = available - WFC_ARRAY_BYTES
-    # Every module keeps this transient headroom for manifest lookups and
-    # module handoff; WFC is the smallest-heap build and therefore the audit.
-    if before_buffer <= WFC_HEAP_RESERVE + 256:
-        sys.exit("WFC has only %d bytes before Buf under EOS; reduce its "
-                 "linked image" % before_buffer)
-    print("  EOS WFC pre-buffer heap: %d bytes; runtime reserve: %d" %
-          (before_buffer, WFC_HEAP_RESERVE))
+    if available > WFC_BUFFER_RESERVE + 256:
+        sys.exit("WFC can select a larger Buf under EOS; increase its "
+                 "BufReserve or update the heap audit")
+    required = (WFC_ARRAY_BYTES + WFC_BUFFER_BYTES +
+                WFC_DYNAMIC_STRING_BYTES + WFC_HEAP_SAFETY)
+    if available < required:
+        sys.exit("WFC needs %d heap bytes but EOS.car leaves %d; reduce its "
+                 "linked image or fixed buffers" % (required, available))
+    print("  EOS WFC startup heap margin: %d bytes" % (available - required))
 
 
 def verify_rdconf_heap():

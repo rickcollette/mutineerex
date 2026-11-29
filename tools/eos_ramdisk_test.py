@@ -52,6 +52,7 @@ def make_case(target: Path) -> None:
     startup = [
         "SET PATH=CAR:;D1:",
         "FORMAT /QQ O:",
+        "cp D1:BBS.CFG O:BBS.CFG",
     ]
     startup.extend(f"cp D1:{name}.com O:{name}.com" for name in PROGRAMS)
     startup.extend(
@@ -153,6 +154,8 @@ def main() -> int:
     for name in PROGRAMS:
         if f"{name}.com" not in catalog:
             failures.append(f"O:{name}.com was not listed after copying")
+    if "bbs.cfg" not in catalog:
+        failures.append("O:BBS.CFG was not listed after copying")
     print("EOS RAMDISK: " + ("FAIL" if failures else "PASS"))
     for failure in failures:
         print("EOS RAMDISK: " + failure)

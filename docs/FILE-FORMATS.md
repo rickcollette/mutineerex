@@ -9,10 +9,16 @@ The bootstrap drives are set with CONFIG: *data* = setting 9, default
 catalog/default file root = setting 12. Per-base and per-area paths are in
 `D1:AREAS.CFG`.
 
-## BBS.CFG (always D1:)
+## BBS.CFG (authoritative copy always D1:)
 
 Written by CONFIG and read by the BBS and CONFIG
 (`lib/settings.bas`). One value per line, in this order:
+
+When EOS RAM caching is enabled, startup copies this authoritative file to
+`O:BBS.CFG`. Live modules prefer that immutable per-boot copy to avoid a full
+D1 directory scan on every executable load, and fall back to `D1:BBS.CFG` if
+the cache copy is absent or invalid. CONFIG always writes D1; changes take
+effect after the next cold start/cache rebuild.
 
 | Line | Value | Example |
 |------|-------|---------|
@@ -128,15 +134,18 @@ Written by RDCONF. The current first line is `MUTINREX RAMCACHE 2`; every
 following line maps one exact disk source to its runtime RAM path:
 
 ```text
+D1:BBS.CFG|O:BBS.CFG
 D1:mainbbs.com|O:mainbbs.com
 D1:mainbbs.com|DO:mainbbs.com
 ```
 
 RDCONF writes the first form on EOS and the second on SpartaDOS X, where
 exBASIC reaches drive O through the D: CIO handler. Version-1 source-only
-manifests remain readable and are upgraded on save. A listed file never
-probes or falls back to its disk source. RDCONF accounts for file and
-directory overhead before allowing the manifest and startup files to be saved.
+manifests remain readable and are upgraded on save. Executable/screen entries
+never probe or fall back to their disk source. `BBS.CFG` is the deliberate
+exception described above because D1 remains authoritative. RDCONF accounts
+for file and directory overhead before allowing the manifest and startup files
+to be saved.
 
 ## DOORS.DAT (data drive)
 
@@ -196,6 +205,11 @@ BBS. It has three lines:
 The NOTE values are bookmarks given by the DOS: never compute them, only
 store and give them back to POINT. They are only valid for the disk and
 DOS on which they were made.
+
+WFC reads this file once at startup and mirrors all three 16-bit values into
+REMMS session offsets `+340..+346` (marker `S` at `+340`). Every later module
+uses that resident snapshot; every save updates the snapshot before rewriting
+this file. The disk representation remains authoritative across reboots.
 
 ## USERS.DAT (data drive)
 

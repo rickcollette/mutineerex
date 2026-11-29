@@ -62,6 +62,7 @@ FUNC ShowTextFile()
 ENDFUNC
 
 FUNC SaveSystemMeta()
+  CacheSystemMeta()
   CloseModem()
   CLOSE #FileCh
   OPEN #FileCh, 8, 0, SystemFile$

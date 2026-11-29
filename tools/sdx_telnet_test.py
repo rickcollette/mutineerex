@@ -216,6 +216,9 @@ def make_case(target: Path) -> None:
         files["eossys.sys"] = atascii_lines(*system)
         startup = ["SET PATH=CAR:;D1:"]
         if USE_RAMDISK:
+            startup.append("FORMAT /QQ O:")
+            startup.append("cp D1:BBS.CFG O:BBS.CFG")
+        if USE_RAMDISK:
             startup.extend(f"cp D1:{name}.com O:{name}.com" for name in PROGRAMS)
             startup.extend(
                 f"cp D1:{name}.{extension} O:{name}.{extension}"
@@ -409,8 +412,8 @@ def main() -> int:
             )
             wire.send_line("M")
             wire.expect(b"Preparing MESSAGE", 45.0)
-            source = (b"RAMDISK:message.com" if USE_RAMDISK
-                      else b"D1:message.com")
+            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
+                      + b"message.com" if USE_RAMDISK else b"D1:message.com")
             wire.expect(b"Loading MESSAGE from " + source, 45.0)
             wire.expect(b"MESSAGE >", 120.0)
             jump_start = len(wire.data)
@@ -421,14 +424,15 @@ def main() -> int:
             exit_start = len(wire.data)
             wire.send_line("X")
             wire.expect(b"Preparing MAINBBS", 45.0, exit_start)
-            source = (b"RAMDISK:mainbbs.com" if USE_RAMDISK
-                      else b"D1:mainbbs.com")
+            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
+                      + b"mainbbs.com" if USE_RAMDISK else b"D1:mainbbs.com")
             wire.expect(b"Loading MAINBBS from " + source, 45.0, exit_start)
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, exit_start)
             mail_start = len(wire.data)
             wire.send_line("E")
             wire.expect(b"Preparing E-MAIL", 45.0, mail_start)
-            source = (b"RAMDISK:mail.com" if USE_RAMDISK else b"D1:mail.com")
+            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
+                      + b"mail.com" if USE_RAMDISK else b"D1:mail.com")
             wire.expect(b"Loading E-MAIL from " + source, 45.0, mail_start)
             wire.expect(b"NO E-MAIL", 120.0, mail_start)
             wire.expect(b"E-MAIL: (L)IST (R)EAD (S)END (D)ELETE (X)EXIT >", 30.0, mail_start)
@@ -472,8 +476,8 @@ def main() -> int:
             mail_exit_start = len(wire.data)
             wire.send_line("X")
             wire.expect(b"Preparing MAINBBS", 45.0, mail_exit_start)
-            source = (b"RAMDISK:mainbbs.com" if USE_RAMDISK
-                      else b"D1:mainbbs.com")
+            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
+                      + b"mainbbs.com" if USE_RAMDISK else b"D1:mainbbs.com")
             wire.expect(b"Loading MAINBBS from " + source, 45.0,
                         mail_exit_start)
             if b"\x00" in wire.data:

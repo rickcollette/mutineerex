@@ -49,11 +49,11 @@ FUNC WfcValue(Column, Row, Width)
   PRINT T$;
 ENDFUNC
 
-FUNC WfcClockName$(Source)
-  IF Source = 1 THEN RETURN "EOS / JIFFY"
-  IF Source = 2 THEN RETURN "APETIME"
-  IF Source = 3 THEN RETURN "R-TIME 8"
-  RETURN "MANUAL"
+FUNC SetWfcClockName(Source)
+  T$ = "MANUAL"
+  IF Source = 1 THEN T$ = "EOS / JIFFY"
+  IF Source = 2 THEN T$ = "APETIME"
+  IF Source = 3 THEN T$ = "R-TIME 8"
 ENDFUNC
 
 FUNC WfcSystemInfo()
@@ -61,7 +61,7 @@ FUNC WfcSystemInfo()
   T$ = NowDate$ : WfcValue(7, 5, 10)
   T$ = NowTime$ : WfcValue(26, 5, 8)
   T$ = STR$(CallNo) : WfcValue(8, 6, 9)
-  T$ = WfcClockName$(StartOption(1)) : WfcValue(27, 6, 11)
+  SetWfcClockName(StartOption(1)) : WfcValue(27, 6, 11)
   IF CarrierWatch
     T$ = "ON"
   ELSE

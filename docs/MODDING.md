@@ -15,6 +15,7 @@ BASIC. `C-differences.md` is the most useful chapter for this program.
 | `python tools/build.py --no-disk` | The resident and executable programs only |
 | `python tools/exos_remms_test.py` | Hidden Altirra/debugger acceptance for RVRFULL, RVRTWOW and NHAND through the real exOS DEVICE loader |
 | `python tools/exos_bbs_test.py` | Persistent cold-boot WFC acceptance for NONE, RVRFULL, RVRTWOW and NHAND |
+| `python tools/eos_telnet_test.py` | End-to-end NHAND caller: RETURN-mode detection, MAINBBS/MESSAGE navigation, private-mail CRUD and RAM-cached module handoffs |
 
 The WFC and CONFIG builds check their heap against the memory left while
 `EOS.car` is mapped. A build that would fail at startup with `ERROR- 2` is
@@ -22,6 +23,16 @@ rejected. The file and user editors stream rewrites through
 `FILES.TMP` and `USERS.TMP`; area payloads use 125-byte copy/verify buffers.
 Do not replace those with a whole-file array,
 because the cartridge leaves too little main RAM for it.
+
+WFC's 2,000-byte `BufReserve` deliberately forces the allocator's 257-byte
+minimum (`DIM Buf(256)`). Its RAM-cache comparison temporaries, area-path
+strings, clock-name output and 40-character ExpressNet upload command use
+compact linked buffers. The heap audit separately counts the scheduler arrays,
+the one normal 256-byte settings input string and a 768-byte safety reserve;
+the current build reports 49 guarded bytes beyond that reserve. The audit also
+proves that WFC cannot select the larger-buffer branch. Do not replace those
+compact bindings with ordinary string temporaries: under EOS they can exhaust
+the startup heap before REMMS opens the physical R: device.
 
 The compiler is called as:
 
@@ -131,6 +142,15 @@ modules dispatch their own area commands. When a command returns, the caller is
 back at the same menu. The 1983 program left
 commands with `GOTO MAIN`; here they just `RETURN`.
 
+`RunModule()` suspends a connected R: stream before the filesystem load.
+`AttachModule()` restores the session and opens E:/K: but deliberately leaves
+R: suspended while the new module performs startup disk work. The first
+`OpenModem()` resumes the connected stream. EOS also caches the immutable
+per-boot `BBS.CFG` on O:, and WFC stores `CSect`, `CByte` and `CallNo` in the
+REMMS module-control block after its initial `SYSTEM.MET` read. Later modules
+therefore do not repeat slow 16 MB D1 directory scans before displaying their
+prompts; every `SaveSystemMeta()` updates both the resident copy and D1.
+
 ### Global state
 
 | Variable | Meaning |
@@ -233,12 +253,14 @@ name, 33 for a subject, 10 for an `MM/DD/YYYY` date, 8 for a time, and so on. Di
 read through a full-size scratch string and clipped before it enters a
 compact field. Keep each buffer size and every assignment limit in sync.
 
-`main.bas` allocates `Buf` after the compact strings and fixed arrays and
-leaves 2300 bytes for function-local/compiler temporary strings. A normal
-EOS launch fits with the cartridge mapped. `X D1:wfc.com` remains an
-optional way to add 8 KB to `Buf` for a larger message index or file
-chunk. If a new local or hidden string causes `ERROR- 2`, increase the
-reserve (and accept a smaller `Buf`).
+Each production module allocates `Buf` after its compact strings and fixed
+arrays. WFC uses only the 257-byte minimum and the guarded startup calculation
+described above; other modules retain their feature-specific reserves. A
+normal EOS launch fits with the cartridge mapped. `X D1:wfc.com` remains an
+optional way to expose cartridge RAM, but it is not required for the normal
+module chain. If a new local or hidden string causes `ERROR- 2`, bind a
+bounded field to compact storage or increase that module's reserve and accept
+a smaller `Buf`.
 
 ### The variable table holds 256 variables
 
