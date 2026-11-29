@@ -6,7 +6,7 @@
 ; buffers sized for those limits.  The BASIC code still uses ordinary
 ; string assignment, comparison, INPUT/PRINT and ADR operations.
 
-        .export BIND_FIXED_STRINGS, REMMS_CALL0, REMMS_CALL1
+        .export BIND_FIXED_STRINGS, REMMS_CALL0, REMMS_CALL1, REMMS_NATIVE_CALL0
 
         .import fb_str_SYSOPNAME, fb_str_MODEMINIT
         .import fb_str_DATADRIVE, fb_str_MSGDRIVE
@@ -112,6 +112,21 @@ FR0 = $00D4
         lda     #1
         pha
         jmp     remms_call_target
+.endproc
+
+; REMMS's transfer service table is a native 6502 jump table rather than the
+; public Atari BASIC USR ABI. exBASIC still passes the target on its stack, so
+; remove that argument and call the selected entry without an argument-count
+; byte. The service returns normally to this thunk.
+.proc REMMS_NATIVE_CALL0
+        pla                         ; target high
+        sta     remms_native_target+2
+        pla                         ; target low
+        sta     remms_native_target+1
+remms_native_target:
+        jsr     $ffff
+        ldx     #0
+        rts
 .endproc
 
 remms_call_target:

@@ -21,6 +21,7 @@ FUNC AttachModule(App)
     IF (PEEK($D014) & 14) = 0 THEN Fps = 50
   ENDIF
   IF LastTick = 0 THEN LastTick = TIME
+  IF SerialReady AND PEEK(RemmsSession + 87) = 1 THEN Q1 = RemmsResume()
   CLOSE #ModemCh
   CLOSE #KbdCh
   OPEN #ModemCh, 12, 0, "E:"
@@ -52,6 +53,6 @@ FUNC SetPrompt()
   IF XMode
     Prompt$ = "OK >"
   ELSE
-    Prompt$ = "A,B,C,D,F,G,H,L,M,T,W,X,Y,Z,? >"
+    Prompt$ = "A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >"
   ENDIF
 ENDFUNC

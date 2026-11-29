@@ -5,6 +5,9 @@ A-ASCII/ATASCII switch. Changes the
 B-Bulletin. Reprints the bulletin
   shown after you log on.
 C-Caller list. Shows recent callers.
+D-Doors. Lists available programs.
+E-Private e-mail. Read and send mail
+  between registered users.
 F-File areas. Opens the file menu.
 G-Goodbye. Ends your call.
 H-Help. Prints this help file.

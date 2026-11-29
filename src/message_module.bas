@@ -1,5 +1,6 @@
 INCLUDE "module_common.bas"
 ModuleImage = 4
+BufReserve = 4000
 INCLUDE "module_env.bas"
 INCLUDE "areas_runtime.bas"
 Q1 = USR(@BIND_AREA_STRINGS)
@@ -18,11 +19,11 @@ IF Lost
   SaveSystemMeta()
   FileName$ = "D1:wfc.com"
   Q1 = ResolveCachePath()
-  RunModule(FileName$, 1, "WFC")
+  RunModule(1)
 ENDIF
 FileName$ = "D1:mainbbs.com"
 Q1 = ResolveCachePath()
-RunModule(FileName$, 3, "MAINBBS")
+RunModule(3)
 
 INCLUDE "clock.bas"
 INCLUDE "remms.bas"

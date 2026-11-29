@@ -94,6 +94,7 @@ FUNC WaitForCall()
   XMode = 0
   RemmsSetControls()
   IF SerialReady THEN Q1 = RemmsClose()
+  LoadWfcJobs()
   POKE RemmsSession + 96, NOT SerialReady
   POKE RemmsSession + 159, 1
   WfcDrawScreen()
@@ -114,6 +115,19 @@ FUNC WaitForCall()
     GetTime()
     T$ = NowDate$ : WfcValue(7, 5, 10)
     T$ = NowTime$ : WfcValue(26, 5, 8)
+    IF WfcJob(0) AND WfcJob(3) AND WfcJob(4) <> WfcJobDate() AND Hour * 60 + Minute >= WfcJob(1) * 60 + WfcJob(2)
+      T$ = "STARTING SCHEDULED JOBS..." : WfcValue(9, 10, 29)
+      IF SerialReady THEN Q1 = RemmsClose()
+      MarkWfcJob()
+      LocalMode = 1
+      IF SerialReady
+        Q1 = RemmsMode(0)
+        Q1 = RemmsRoute(0)
+      ENDIF
+      POKE 82, 2
+      POKE 752, 0
+      RETURN 3
+    ENDIF
     Command = RemmsConsole()
     IF Command = 3
       T$ = "SHUTTING DOWN..." : WfcValue(9, 10, 29)

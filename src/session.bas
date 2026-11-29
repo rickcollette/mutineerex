@@ -142,7 +142,7 @@ ENDFUNC
 
 ' The prompt of the normal (not expert) mode
 FUNC SetPrompt()
-  Prompt$ = "A,B,C,F,G,H,L,M,T,W,X,Y,Z, or ? >"
+  Prompt$ = "A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >"
 ENDFUNC
 
 ' Hangs up, prepares the modem and waits for a call or a console key.

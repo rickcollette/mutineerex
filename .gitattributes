@@ -1,3 +1,5 @@
 .gitignore whitespace=cr-at-eol
 src/files.bas whitespace=cr-at-eol
+src/messages.bas whitespace=cr-at-eol
+src/session.bas whitespace=cr-at-eol
 src/transfer.bas whitespace=cr-at-eol

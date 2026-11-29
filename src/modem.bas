@@ -103,6 +103,17 @@ FUNC GetChr()
   LOOP
 ENDFUNC
 
+' Reads one character without terminal translation.  Terminal negotiation
+' must not depend on the current AMode value: the byte being read decides it.
+FUNC GetRawChr()
+  LOCAL Mode, C
+  Mode = AMode
+  AMode = 32
+  C = GetChr()
+  AMode = Mode
+  RETURN C
+ENDFUNC
+
 ' Reads a raw byte from the modem without showing it, or -1 after Limit
 ' frames
 FUNC GetRaw(Limit)

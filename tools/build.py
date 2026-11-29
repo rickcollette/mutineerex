@@ -6,6 +6,12 @@ Usage:  python tools/build.py [--no-disk]
                            (includes login/register)
   build/MAINBBS.XEX        main BBS loop
   build/MESSAGE.XEX        message bases
+  build/MSGSAVE.XEX        FSE message-commit helper
+  build/MAIL.XEX           private user-to-user e-mail
+  build/FSE.XEX            native ATASCII full-screen text editor
+  build/JOBS.XEX           scheduled maintenance runner
+  build/FMAIL.XEX          ExpressNet packet preparation/import
+  build/FMNET.XEX          ExpressNet link transport
   build/FILES.XEX          file bases
   build/DOORS.XEX          door catalog and launcher
   build/BJACK.XEX          blackjack game door
@@ -18,6 +24,8 @@ Usage:  python tools/build.py [--no-disk]
   build/NHAND.SYS          FujiNet EOS device driver
   build/TDAPE.COM          transient APETime helper
   build/CONFIG.XEX         four-part administration console
+  build/JOBCONF.XEX        scheduled-job editor
+  build/FMCONF.XEX         ExpressNet/FMail editor
   build/RDCONF.XEX         RAM-disk capacity planner and file picker
   build/INIT.XEX           one-time board initialization
   disk/mutinrex-eos-v<VERSION>.atr  exOS work disk (native EOSFS v2 format)
@@ -136,8 +144,8 @@ def audit_explicit_console_input():
     graphics_console_sources = {
         "config.bas", "config_common.bas", "config_files.bas",
         "config_general.bas", "config_messages.bas", "config_users.bas",
-        "config_areas.bas",
-        "init.bas", "rdconf.bas",
+        "config_areas.bas", "config_jobs.bas", "jobconf.bas",
+        "fmconf.bas", "init.bas", "rdconf.bas",
     }
     for entrypoint in ("config.bas", "init.bas", "rdconf.bas"):
         with open(path("src/" + entrypoint), encoding="ascii") as f:
@@ -237,7 +245,7 @@ CONFIG_HEAP_SAFETY = 1024
 # slots are borrowed function parameters and never own 256-byte storage.
 CONFIG_FIXED_STRINGS = 45
 WFC_ARRAY_BYTES = 1 + 1 + 26 + 26 + 13
-WFC_HEAP_RESERVE = 2300
+WFC_HEAP_RESERVE = 1450
 RDCONF_ARRAY_BYTES = 4608 + 186 + 192 + 96 + 255 + 3
 RDCONF_HEAP_SAFETY = 2048
 
@@ -249,12 +257,21 @@ PROGRAMS = [
     ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/fixed_strings.asm"]),
     ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/msgsave_module.bas", "build/MSGSAVE.XEX", "msgsave.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/mail_module.bas", "build/MAIL.XEX", "mail.com", ["src/fixed_strings.asm"]),
+    ("src/fse_module.bas", "build/FSE.XEX", "fse.com", ["src/fixed_strings.asm"]),
+    ("src/jobs_module.bas", "build/JOBS.XEX", "jobs.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/fmail_module.bas", "build/FMAIL.XEX", "fmail.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/fmnet_module.bas", "build/FMNET.XEX", "fmnet.com", ["src/fixed_strings.asm"]),
+    ("src/wfcload.bas", "build/WFCLOAD.XEX", "wfcload.com", []),
     ("src/files_module.bas", "build/FILES.XEX", "files.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/doors_module.bas", "build/DOORS.XEX", "doors.com", ["src/fixed_strings.asm"]),
     ("src/door_blackjack.bas", "build/BJACK.XEX", "bjack.com", ["src/fixed_strings.asm"]),
     ("src/door_slots.bas", "build/SLOTS.XEX", "slots.com", ["src/fixed_strings.asm"]),
     ("src/rdconf.bas", "build/RDCONF.XEX", "rdconf.com", ["src/rdconf_strings.asm"]),
     ("src/config.bas", "build/CONFIG.XEX", "config.com", ["src/config_strings.asm"]),
+    ("src/jobconf.bas", "build/JOBCONF.XEX", "jobconf.com", []),
+    ("src/fmconf.bas", "build/FMCONF.XEX", "fmconf.com", []),
     ("src/init.bas", "build/INIT.XEX", "init.com", []),
 ]
 SCREENS = ["WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM",
@@ -294,8 +311,9 @@ SDX_PLATFORM_MARKER = ("SDX.ENV", b"MUTINREX SDX 1\x9b")
 def ramcache_default(target_prefix):
     """Build explicit source-to-runtime cache mappings for one platform."""
     sources = [
-        "D1:wfc.com", "D1:mainbbs.com", "D1:message.com",
-        "D1:files.com", "D1:doors.com", "D1:bjack.com", "D1:slots.com",
+        "D1:wfc.com", "D1:mainbbs.com", "D1:message.com", "D1:msgsave.com",
+        "D1:mail.com", "D1:fse.com", "D1:files.com", "D1:doors.com",
+        "D1:jobs.com", "D1:fmail.com", "D1:fmnet.com", "D1:bjack.com", "D1:slots.com",
     ]
     sources += [
         "D1:%s.%s" % (name, extension)
@@ -307,7 +325,11 @@ def ramcache_default(target_prefix):
     return ("\x9b".join(lines) + "\x9b").encode("latin-1")
 
 
-SHARED_CONFIG_FILES = []
+SHARED_CONFIG_FILES = [
+    ("JOBS.CFG", b"MUTINREX JOBS 1\x9b0\x9b3\x9b0\x9b7\x9b500\x9b0\x9b"),
+    ("FMAIL.CFG", b"MUTINREX FMAIL 2\x9bMUTINEER-EX\x9bUNKNOWN\x9b0\x9b"),
+    ("FMBASE.CFG", b"MUTINREX FMBASE 1\x9bNNNNNNNNNNNNNNNNNNNNNNNNNN\x9b"),
+]
 
 
 def path(rel):
@@ -326,6 +348,18 @@ def toolkit_file(name):
 
 
 MADS = os.environ.get("MADS", path("tools/mads.exe"))
+XFER_OVERLAY_BASE = 0x8900
+XFER_OVERLAY_LIMIT = 0x9C20
+XFER_OVERLAYS = [
+    ("RESOURCES/transfer/xmodem/xmsend.asm", "build/XMSEND.XEX",
+     "build/XMSEND.OVL", "xmsend.ovl", 1, 1),
+    ("RESOURCES/transfer/xmodem/xmrecv.asm", "build/XMRECV.XEX",
+     "build/XMRECV.OVL", "xmrecv.ovl", 1, 2),
+    ("RESOURCES/transfer/ymodem/ymsend.asm", "build/YMSEND.XEX",
+     "build/YMSEND.OVL", "ymsend.ovl", 4, 1),
+    ("RESOURCES/transfer/ymodem/ymrecv.asm", "build/YMRECV.XEX",
+     "build/YMRECV.OVL", "ymrecv.ovl", 4, 2),
+]
 
 
 def compile_program(src, out, modules):
@@ -336,9 +370,9 @@ def compile_program(src, out, modules):
     # lower address because CONFIG needs the extra EOS-cartridge heap.
     if src not in ("src/config.bas", "src/init.bas"):
         cmd.append("-S:16384")
-    if src == "src/message_module.bas":
-        # The message editor is just over the address-space limit when its
-        # hottest paths are expanded to native 6502; bytecode is smaller.
+    if src in ("src/message_module.bas", "src/msgsave_module.bas", "src/mail_module.bas", "src/fse_module.bas"):
+        # The message/mail editors are over the address-space limit when
+        # their hottest paths are expanded to native 6502; bytecode is smaller.
         cmd.append("-no-native")
     if src == "src/files_module.bas":
         # The automatic optimizer probes six layouts.  Its native-all and
@@ -367,7 +401,7 @@ def compile_program(src, out, modules):
     # Keep debugger symbols/listings for the two programs whose available
     # memory is constrained by the mapped EOS cartridge.  WFC's symbols are
     # also the canonical address map for diagnosing the startup ERROR- 2.
-    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/RDCONF.XEX"):
+    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/RDCONF.XEX", "build/FMNET.XEX"):
         cmd.append("-g")
     cmd += [path(src)] + [path(module) for module in modules]
     print(">", os.path.basename(src))
@@ -407,6 +441,63 @@ def compile_remms():
     assemble("RESOURCES/REMMS/nhand/nhand.asm", "build/NHAND.SYS")
     assemble("RESOURCES/REMMS/td/tdape.asm", "build/TDAPE.COM")
     assemble("src/bootwait.asm", "build/BOOTWAIT.COM")
+
+
+def flatten_xfer_overlay(source, output, protocol, direction):
+    """Convert a MADS XEX into the flat image loaded at $8900."""
+    with open(path(source), "rb") as f:
+        data = f.read()
+    segments = []
+    at = 0
+    while at < len(data):
+        if at + 2 > len(data):
+            sys.exit("truncated XEX marker in " + source)
+        start = int.from_bytes(data[at:at + 2], "little")
+        at += 2
+        if start == 0xFFFF:
+            continue
+        if at + 2 > len(data):
+            sys.exit("truncated XEX segment in " + source)
+        end = int.from_bytes(data[at:at + 2], "little")
+        at += 2
+        size = end - start + 1
+        if size <= 0 or at + size > len(data):
+            sys.exit("invalid XEX segment in " + source)
+        payload = data[at:at + size]
+        at += size
+        if start == 0x02E0 and end == 0x02E1:
+            continue
+        if start < XFER_OVERLAY_BASE or end >= XFER_OVERLAY_LIMIT:
+            sys.exit("transfer overlay segment $%04X-$%04X is outside "
+                     "$%04X-$%04X" % (start, end, XFER_OVERLAY_BASE,
+                                       XFER_OVERLAY_LIMIT - 1))
+        segments.append((start, payload))
+    if not segments:
+        sys.exit("transfer overlay has no load segments: " + source)
+    last = max(start + len(payload) for start, payload in segments)
+    image = bytearray(last - XFER_OVERLAY_BASE)
+    for start, payload in segments:
+        offset = start - XFER_OVERLAY_BASE
+        image[offset:offset + len(payload)] = payload
+    if image[:4] != b"MXP1" or image[4] != 1 or image[5] != protocol:
+        sys.exit("invalid native transfer overlay header: " + source)
+    if image[6] != direction:
+        sys.exit("native transfer overlay direction mismatch: " + source)
+    direct = int.from_bytes(image[12:14], "little")
+    if not XFER_OVERLAY_BASE <= direct < last:
+        sys.exit("native transfer overlay has invalid direct entry: " + source)
+    with open(path(output), "wb") as f:
+        f.write(image)
+    print("  %-12s $%04X-$%04X direct=$%04X" %
+          (os.path.basename(output), XFER_OVERLAY_BASE, last - 1, direct))
+
+
+def compile_xfer_overlays():
+    """Build the native XMODEM overlays consumed by FMNET."""
+    define = "PROTO_BASE=$%04X" % XFER_OVERLAY_BASE
+    for source, xex, overlay, _, protocol, direction in XFER_OVERLAYS:
+        assemble(source, xex, (define,))
+        flatten_xfer_overlay(xex, overlay, protocol, direction)
 
 
 def verify_remms_locator():
@@ -506,6 +597,7 @@ def main():
     os.makedirs(path("build"), exist_ok=True)
     compile_remms()
     verify_remms_locator()
+    compile_xfer_overlays()
     for src, out, _, modules in PROGRAMS:
         compile_program(src, out, modules)
         if out == "build/WFC.XEX":
@@ -528,6 +620,11 @@ def main():
             g.write(f.read())
         files.append(dest)
     for source_name, disk_name in DRIVER_FILES:
+        dest = os.path.join(stage, disk_name)
+        with open(path(source_name), "rb") as f, open(dest, "wb") as g:
+            g.write(f.read())
+        files.append(dest)
+    for _, _, source_name, disk_name, _, _ in XFER_OVERLAYS:
         dest = os.path.join(stage, disk_name)
         with open(path(source_name), "rb") as f, open(dest, "wb") as g:
             g.write(f.read())

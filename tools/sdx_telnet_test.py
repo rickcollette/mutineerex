@@ -42,8 +42,9 @@ DRIVER_NUMBER = 4
 USE_RAMDISK = False
 POISON_PAGE3_ON_MAIN_LOAD = False
 CALL_READY_TIMEOUT = 240.0
-PROGRAMS = ("wfc", "mainbbs", "message", "files", "doors", "bjack", "slots")
-CORE = PROGRAMS[:5]
+PROGRAMS = ("wfc", "mainbbs", "message", "msgsave", "mail", "fse",
+            "files", "doors", "jobs", "fmail", "fmnet", "bjack", "slots")
+CORE = PROGRAMS[:8]
 SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
 
@@ -393,18 +394,18 @@ def main() -> int:
             wire.send_line("T123")
             wire.expect(b"Type it again >", 45.0)
             wire.send_line("T123")
-            wire.expect(b"A,B,C,D,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0)
+            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0)
             toggle_start = len(wire.data)
             wire.send_line("L")
             wire.expect(b"LINE-FEED ON\r\n", 30.0, toggle_start)
             wire.expect(
-                b"A,B,C,D,F,G,H,L,M,T,W,X,Y,Z,? >", 30.0, toggle_start
+                b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 30.0, toggle_start
             )
             menu_start = len(wire.data)
             wire.send_line("?")
             wire.expect(b"MAIN MENU       o.\r\n", 30.0, menu_start)
             wire.expect(
-                b"A,B,C,D,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, menu_start
+                b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, menu_start
             )
             wire.send_line("M")
             wire.expect(b"Preparing MESSAGE", 45.0)
@@ -412,13 +413,69 @@ def main() -> int:
                       else b"D1:message.com")
             wire.expect(b"Loading MESSAGE from " + source, 45.0)
             wire.expect(b"MESSAGE >", 120.0)
+            jump_start = len(wire.data)
             wire.send_line("J")
-            wire.expect(b"GENERAL", 45.0)
+            wire.expect(b"Base A-Z, RETURN=keep >", 45.0, jump_start)
+            wire.send_line("")
+            wire.expect(b"MESSAGE >", 45.0, jump_start)
+            exit_start = len(wire.data)
             wire.send_line("X")
-            wire.expect(b"Preparing MAINBBS", 45.0)
+            wire.expect(b"Preparing MAINBBS", 45.0, exit_start)
             source = (b"RAMDISK:mainbbs.com" if USE_RAMDISK
                       else b"D1:mainbbs.com")
-            wire.expect(b"Loading MAINBBS from " + source, 45.0)
+            wire.expect(b"Loading MAINBBS from " + source, 45.0, exit_start)
+            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, exit_start)
+            mail_start = len(wire.data)
+            wire.send_line("E")
+            wire.expect(b"Preparing E-MAIL", 45.0, mail_start)
+            source = (b"RAMDISK:mail.com" if USE_RAMDISK else b"D1:mail.com")
+            wire.expect(b"Loading E-MAIL from " + source, 45.0, mail_start)
+            wire.expect(b"NO E-MAIL", 120.0, mail_start)
+            wire.expect(b"E-MAIL: (L)IST (R)EAD (S)END (D)ELETE (X)EXIT >", 30.0, mail_start)
+            wire.send_line("S")
+            wire.expect(b"SEND TO USER >", 30.0)
+            wire.send_line(CALLER_NAME)
+            wire.expect(b"SUBJECT >", 30.0)
+            wire.send_line("SELF TEST")
+            wire.expect(b"ENTER TEXT, BLANK LINE ENDS", 30.0)
+            wire.send_line("PRIVATE MAIL BODY")
+            wire.send_line("")
+            wire.expect(b"SEND THIS E-MAIL", 30.0)
+            wire.send_line("Y")
+            wire.expect(b"E-MAIL SENT AS #1", 45.0)
+            list_start = len(wire.data)
+            wire.send_line("L")
+            wire.expect(b"+0001 FROM:" + CALLER_NAME.encode("ascii"), 45.0,
+                        list_start)
+            wire.expect(b"1 MESSAGE(S), 1 UNREAD", 45.0, list_start)
+            wire.expect(b"E-MAIL: (L)IST (R)EAD (S)END (D)ELETE (X)EXIT >",
+                        45.0, list_start)
+            read_start = len(wire.data)
+            wire.send_line("R")
+            wire.expect(b"READ E-MAIL # >", 30.0, read_start)
+            wire.send_line("1")
+            wire.expect(b"PRIVATE MAIL BODY", 45.0, read_start)
+            wire.expect(b"E-MAIL: (L)IST (R)EAD (S)END (D)ELETE (X)EXIT >",
+                        45.0, read_start)
+            delete_start = len(wire.data)
+            wire.send_line("D")
+            wire.expect(b"DELETE E-MAIL # >", 30.0, delete_start)
+            wire.send_line("1")
+            wire.expect(b"DELETE E-MAIL 1", 30.0, delete_start)
+            wire.send_line("Y")
+            wire.expect(b"E-MAIL DELETED", 45.0, delete_start)
+            empty_start = len(wire.data)
+            wire.send_line("L")
+            wire.expect(b"NO E-MAIL", 45.0, empty_start)
+            wire.expect(b"E-MAIL: (L)IST (R)EAD (S)END (D)ELETE (X)EXIT >",
+                        45.0, empty_start)
+            mail_exit_start = len(wire.data)
+            wire.send_line("X")
+            wire.expect(b"Preparing MAINBBS", 45.0, mail_exit_start)
+            source = (b"RAMDISK:mainbbs.com" if USE_RAMDISK
+                      else b"D1:mainbbs.com")
+            wire.expect(b"Loading MAINBBS from " + source, 45.0,
+                        mail_exit_start)
             if b"\x00" in wire.data:
                 failures.append("remote transcript contained NUL bytes")
     except Exception as exc:

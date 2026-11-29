@@ -2,6 +2,7 @@
 ' A 52-card shoe is dealt without replacement. Dealer stands on 17.
 INCLUDE "module_common.bas"
 ModuleImage = 7
+BufReserve = 2300
 INCLUDE "module_env.bas"
 
 DIM Deck(51) BYTE, PlayerHand(10) BYTE, DealerHand(10) BYTE
@@ -37,7 +38,7 @@ ENDIF
 
 FileName$ = "D1:doors.com"
 Q1 = ResolveCachePath()
-RunModule(FileName$, 6, "DOORS")
+RunModule(6)
 
 INCLUDE "clock.bas"
 INCLUDE "remms.bas"

@@ -208,6 +208,9 @@ REMMS_P_R_OPEN    = 9
 REMMS_P_STATUS    = 10
 REMMS_P_ERROR     = 11
 
+; Read-only word at RemmsApi+93: native transfer service-table address.
+REMMS_API_XFER_TABLE_PTR = 93
+
 REMMS_SESSION_SIZE = 352
 
 REMMS_S_MAGIC      = 0

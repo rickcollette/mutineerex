@@ -1,18 +1,28 @@
 # REMMS module architecture
 
-The live BBS is five separately compiled core exBASIC executables. Login and
+The live BBS uses separately compiled core exBASIC executables. Login and
 registration run inside WFC so answering a call does not require another
 disk load:
 
 ```
 WFC (wait + login/register) -> MAINBBS -> MESSAGE -> MAINBBS
+                                           \-> FSE -> MSGSAVE -> MESSAGE
+                                      \-> MAIL    -> MAINBBS
+                                           \-> FSE -> MAIL
                                       \-> FILES   -> MAINBBS
                                       \-> DOORS   -> MAINBBS
                                             \-> door -> DOORS
 
+WFC (scheduled time, idle) -> JOBS -> FMAIL -> FMNET -> FMAIL -> WFC
+
 Failed login loops inside WFC; MAINBBS returns to WFC after goodbye or a
 lost carrier.
 ```
+
+During each scheduled FMAIL peer run, FMNET originates an upload connection
+to that node's reserved OldguyNET hub listener and a download connection to
+the hub's shared listener. WFC does not accept inbound FMAIL calls. The hub
+never dials a BBS, and BBS nodes never connect directly to one another.
 
 `RUN "D1:NAME.COM"` (or the explicit `O:` EOS / `DO:` SDX target selected by
 RDCONF) replaces the current executable. The modules are linked
@@ -74,6 +84,20 @@ app. Published BASIC scratch byte `+96` records Mutineer-eX local-login mode;
 | 5 | FILES |
 | 6 | DOORS |
 | 7 | Active door program |
+| 8 | ATASCII full-screen message editor |
+| 9 | Private user-to-user e-mail |
+| 10 | Message draft commit helper (`MSGSAVE`) |
+| 11 | Scheduled maintenance runner (`JOBS`) |
+| 12 | ExpressNet packet preparation/import (`FMAIL`) |
+| 13 | ExpressNet credentials and XMODEM-CRC link helper (`FMNET`) |
+
+WFC checks the job schedule only while no caller is active. At or after the
+configured time it records the date before leaving WFC, closes R:, and loads
+JOBS once for that calendar day. JOBS compacts/rotates message bases, rebuilds
+the controlled-file index and optionally chains through FMAIL. FMAIL and FMNET
+are separate images because the Atari module variable table is limited to 512
+bytes; together they implement one FMail job. FMNET originates both hub
+connections; WFC never diverts an incoming caller into FMAIL.
 
 The date/time and circular caller-log pointer use an identical exBASIC
 `COMMON` declaration in every module. Identity and access do not depend on
@@ -81,9 +105,9 @@ COMMON; they are reloaded from REMMS on every module entry.
 
 Normal caller I/O goes through REMMS-routed E:. REMMS owns the R: IOCB,
 answers on `RING`, detects `CONNECT`/`NO CARRIER`, mirrors online output to
-the Atari screen, and restores the caller route after a module load. XMODEM
-temporarily selects the remote-only route so binary bytes are not echoed to
-the local display.
+the Atari screen, and restores the caller route after a module load. Native
+XMODEM/YMODEM overlays occupy `$8900-$9C1F` only while a transfer is active
+and select the remote-only route so binary bytes are not echoed locally.
 
 Before every `RUN`, the shared loader prints `Loading MODULENAME...` and an
 animated `| / - \` twiddler through the routed E: channel. Both the caller

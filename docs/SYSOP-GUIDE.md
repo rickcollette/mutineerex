@@ -50,8 +50,8 @@ From the project folder:
 python tools/build.py
 ```
 
-This compiles REMMS 1.10, all three EOS communications drivers, the five core
-BBS modules, bundled doors and two administration programs, then writes the
+This compiles REMMS 1.10, all three EOS communications drivers, the BBS,
+maintenance and ExpressNet modules, bundled doors and administration programs, then writes the
 tested native EOSFS v2 work disk `disk/mutinrex-eos-v<VERSION>.atr`. The image uses the maximum 65,535-sector geometry
 (about 16 MB) and leaves ample room for INIT's three 100-sector data areas.
 The build uses the filesystem writer synchronized from exOS v0.4. The files:
@@ -67,11 +67,18 @@ The build uses the filesystem writer synchronized from exOS v0.4. The files:
 | `wfc.com` | Wait for call plus login and registration; starts the module chain |
 | `mainbbs.com` | Main command loop |
 | `message.com` | Message bases |
+| `msgsave.com` | Small message-draft commit helper loaded after the full-screen editor |
+| `mail.com` | Private user-to-user e-mail |
+| `fse.com` | Native ATASCII full-screen editor loaded by `message.com` or `mail.com` |
+| `jobs.com` | Scheduled message compaction/rotation and file-index maintenance |
+| `fmail.com` | BBS Express! Pro ExpressNet-compatible packet preparation/import |
+| `fmnet.com` | ExpressNet handshake, credentials and XMODEM-CRC transport helper |
 | `files.com` | File bases and transfers |
 | `doors.com` | Access-filtered door catalog and launcher |
 | `bjack.com` | Blackjack game door with a session bankroll |
 | `slots.com` | Lucky Slots three-reel game door |
 | `config.com` | General, message-base, file-area and user administration (`CONFIG`) |
+| `jobconf.com` | Scheduled-job time, task flags, rotation limit and FMail node editor |
 | `init.com` | One-time creation of a new board (`INIT`) |
 | `RS232.COM` | Legacy Atari 850 bootstrap retained for reference |
 | `apetime.com` | Gets PC date/time from an APE, AspeQt or RespeQt SIO host; CONFIG checks whether it succeeded |
@@ -107,24 +114,30 @@ Type `D1:/init.com` at the exOS prompt and confirm the destructive warning. INIT
 only for a new board. It writes the default `D1:BBS.CFG` and
 `D1:eosauto.bat`, creates message base A as **GENERAL** at access level 1,
 allocates 100 sectors for that base, creates a 100-sector `USERS.DAT`, and
-allocates a 100-sector circular `CALLERS.DAT` plus `SYSTEM.MET`.
+allocates a 100-sector circular `CALLERS.DAT` plus `SYSTEM.MET`. `MAIL.DAT`
+is created automatically when a caller first opens private e-mail.
 
-Running INIT again replaces all message bases, users and caller history on
-the default D1: drives. Routine administration never requires INIT.
+Running INIT again replaces all message bases, users, private mail and caller
+history on the default D1: drives. Routine administration never requires INIT.
 
 ### Step 2: CONFIG
 
-Type `D1:/config.com`. Its main menu has four managers:
+Type `D1:/config.com`. Its main menu has six choices:
 
 1. **General Config** — the basic BBS, modem, drive and startup settings.
-2. **Message Bases** — list, add, edit, clear or remove any A–Z base. Editing
+2. **Message / FMail** — list, add, edit, clear or remove any A–Z base. Editing
    changes its name, description or minimum access level while retaining
    messages. Clear recreates the selected base and deletes its messages.
+   **F FMail Bases** opens `FMCONF.COM`, where each configured base can be
+   enabled or disabled for both ExpressNet export and import.
 3. **File Areas** — register a file already copied to the downloads drive,
    assign its controlled name/category/type/level and description, edit the
    entry, or remove the entry and physical file.
 4. **User Editor** — list, create, fully edit, approve, ban or remove users.
    A banned user is stored at level 0 and cannot log in.
+5. **Scheduled Jobs** — opens `JOBCONF.COM` to set the daily time, enabled
+   jobs and message retention.
+6. **RAMDISK Files** — opens `RDCONF.COM`.
 
 In General Config, at least review **1 SYSOP**, **13 R DRIVER**, **16 CLOCK**, **17 RAM CACHE**, and the
 four drive settings. Press **S** there to write `D1:BBS.CFG` and
@@ -159,8 +172,8 @@ sysop are forced to level 9.
 | 5 | Baud rate | 19200 (code 15) | Speed between the Atari and the modem: 300, 1200, 2400, 4800, 9600 or 19200 |
 | 6 | Modem init | `ATE0 Q0 V1 S2=255 S4=24 S7=15` | Sent after `ATZ` when the BBS starts waiting for a call. Keep echo off (`E0`) and textual result codes enabled (`Q0 V1`) |
 | 7 | Download chunk | 1024 bytes | Bytes read from the disk at a time during a download |
-| 8 | XMODEM buffer | 8 blocks | Blocks of 128 bytes received before they are written to the disk during an XMODEM upload |
-| 9 | Users/callers drive | `D1:` | `SYSTEM.MET`, `USERS.DAT`, `CALLERS.DAT` |
+| 8 | Legacy XMODEM buffer | 8 blocks | Retained in `BBS.CFG` for compatibility; native XMODEM/YMODEM overlays perform their own disk buffering |
+| 9 | Users/callers drive | `D1:` | `SYSTEM.MET`, `USERS.DAT`, `CALLERS.DAT`, `MAIL.DAT` |
 | 10 | Default messages path | `D1:` | Default for new bases and fallback for legacy boards without `AREAS.CFG` |
 | 11 | Text screens drive | `D1:` | Paired `.TXT` and `.ATA` versions of `WELC`, `BULL`, `FUNC`, `HELP`, `MESGM`, `FILEM`, `NEWU` |
 | 12 | Downloads catalog/default | `D1:` | Central `FILES.DAT`, default file-area paths, and legacy fallback |
@@ -194,6 +207,8 @@ commits `AREAS.CFG`, and only then removes the old three files. The rebuild
 keeps names, access, message numbers, counts, high-number state and allocation
 while compacting killed and superseded bodies. Clear deletes every message in
 the chosen base and asks for its new allocation. Remove deletes the base.
+**F FMail Bases** opens the FMail editor; its paged A–Z screen controls which
+configured message bases participate in ExpressNet.
 
 ### File Areas
 
@@ -270,7 +285,7 @@ D1:wfc.com
    starts the BBS module chain. With setting 15 on, the WFC line
    is prefixed with `X`.
 
-With RAM cache on, run CONFIG item 5 (`RAMDISK FILES`) to open `RDCONF.COM`.
+With RAM cache on, run CONFIG item 6 (`RAMDISK FILES`) to open `RDCONF.COM`.
 It measures the installed O: volume, shows whether the selection fits, and
 allows individual files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
 `.IG` groups to be toggled. The batch prints every copy as
@@ -340,6 +355,75 @@ CONFIG item 13 to NONE and start REMMS followed by WFC.
 
 The clock then runs from the computer's frame counter (50 or 60 per
 second, PAL or NTSC is detected), and the date changes at midnight.
+
+### Scheduled maintenance and FMail
+
+CONFIG item 5 opens `JOBCONF.COM`. Set a 24-hour start time, select the
+message, file-index, and FMail jobs, and set the number of active messages to
+retain in each base. A retain
+count of 0 compacts obsolete message bodies without rotating active messages.
+The shipped schedule is 03:00 but is disabled until the sysop enables and
+saves it.
+
+WFC checks the schedule only while idle. At or after the configured time it
+records that calendar date before leaving WFC, closes the modem device, and
+loads `JOBS.COM`. Consequently, a restart later the same day does not repeat
+the job. Message maintenance rewrites each base with active messages only and
+keeps the newest configured count. File maintenance rebuilds `FILES.DAT` from
+the controlled files found in the six registered file areas. FMail then runs
+`FMAIL.COM` and `FMNET.COM` once per configured peer before returning to WFC.
+
+Choose CONFIG item 2 and then **F FMail Bases**. `FMCONF.COM` provides the
+complete FMail configuration: board name, location/host, local node number,
+message-base participation, and list/add/edit/remove operations for up to
+eight peers. Its base screen has two A–Z pages; select a configured base letter
+to toggle it, then press **S**. A base marked ON can be exported and can receive
+messages through a peer's import map. OFF prevents both directions.
+
+`FMCONF.COM` writes this ATASCII `D1:FMAIL.CFG` representation:
+
+```text
+MUTINREX FMAIL 2
+MY BOARD
+CHICAGO, IL
+1
+100
+23
+45
+SECRET
+ATDT15551212,24554
+ATDT15551212,24556
+YYYYYYYYYYYYYYYYYYYYYYYYYY
+ABCDEFGHIJKLMNOPQRSTUVWXYZ
+```
+
+The header is signature, local board name, location, and peer count (0–8).
+Each peer has eight lines: peer node, the user number assigned by that peer,
+the user number assigned locally to the peer, password (maximum 15
+characters), download dial command, upload dial command, a 26-character A–Z
+export mask, and a 26-character import map. For OldguyNET, both commands call
+hub node 1: the download command targets the shared listener and the upload
+command targets the listener reserved for this node. The hub never dials the
+board. `Y` or `1` exports that local base. Each import-map position names the
+local destination base for the corresponding remote base; use a nonletter
+such as `-` to ignore it. Peer node numbers must be nonzero.
+The editor retains the export-mask line for compatibility, but once
+`FMBASE.CFG` exists, the Message Bases ON/OFF selections are authoritative.
+Do not hand-edit either file during a job.
+
+The link implements the BBS Express! Professional ExpressNet credential
+frame, ACK/EOT negotiation, CRC request, native 128-byte XMODEM-CRC transfer, and
+the native `M` message record. Source/path routing is preserved in
+`FMAIL.RTE` to avoid echo loops. Mutineer-eX stores up to the first 16 chunks
+of an imported message because its native message format has a 16-line limit.
+`FMAIL.PTR`, `FMAIL.RTE`, `FMAIL.RUN`, `INCOMING.DAT`, and `X_node.DAT` are
+managed by the modules and should not be edited while a job is running.
+
+Compatibility follows the scheduled NETPREP/NETCALL/NETUPDT workflow in the
+[original BBS Express! Professional manual](https://archive.org/details/bbs-express-professional-orion-micro-systems)
+and the [wire format captured and tested against Pro 2.0b, 3.1c, and
+5.0b](https://www.a8preservation.com/#/bbsexpress/bep-expressnet). Mutineer-eX
+supports its native A–Z base range rather than Express! Pro's bases above 26.
 
 ### The waiting screen
 
@@ -512,8 +596,8 @@ record automatically.
 | exOS reports `File D1:NAME.sys 170` | Native EOSFS names are case-sensitive and DEVICE appends lowercase `.sys`. Use the packaged `RVRFULL.sys`, `RVRTWOW.sys` or `NHAND.sys` name exactly |
 | The modem answers but WFC remains at `RING 1` | Use the current `REMMS.COM` and `WFC.COM`. REMMS requires modem result codes; keep `Q0 V1` in CONFIG item 6 so the modem reports `CONNECT` in text form |
 | `ERROR- 2` immediately when loading CONFIG | The disk has an older CONFIG.COM that used a 16 KB rewrite buffer; rebuild with `python tools/build.py` and copy the new program |
-| `ERROR- 2` immediately when loading a BBS module | A custom build omitted `src/fixed_strings.asm` or was linked below REMMS; rebuild with `python tools/build.py` and copy all five core modules |
-| `ERROR 162 CREATING D1:CALLERS.DAT` during INIT | The disk is full, usually because an older INIT was run again without releasing the existing database chains. Use the current `INIT.COM`; it explicitly deletes `CALLERS.DAT`, `USERS.DAT` and `SYSTEM.MET` before recreating them. |
+| `ERROR- 2` immediately when loading a BBS module | A custom build omitted `src/fixed_strings.asm` or was linked below REMMS; rebuild with `python tools/build.py` and copy all core modules, including `fse.com` |
+| `ERROR 162 CREATING D1:CALLERS.DAT` during INIT | The disk is full, usually because an older INIT was run again without releasing the existing database chains. Use the current `INIT.COM`; it explicitly deletes `CALLERS.DAT`, `USERS.DAT`, `MAIL.DAT` and `SYSTEM.MET` before recreating them. |
 | `ERROR 165 CREATING D1:AREAS.CFG` during INIT | SpartaDOS X 4.49e (fixed in 4.49f) cannot rename files from programs, so INIT 1.0.16 and older stop at this step. The current INIT writes `AREAS.CFG` directly, and CONFIG and the game doors copy the file instead whenever a rename fails. Use the current programs, or update SDX to 4.49f or later |
 | `ls -la` shows no files and `INIT` gives error 170 | Rebuild the disk with the current `tools/build.py`, then run `python tools/sdfs.py check disk/mutinrex-eos-v<VERSION>.atr`; Mutineer-eX requires EOSFS v2 revision `$47` |
 | `ls -la` gives a disk error | The work image is damaged. Rebuild it, or use `python tools/sdfs.py check` to identify directory, extent-map or bitmap corruption |

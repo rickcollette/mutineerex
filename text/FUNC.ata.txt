@@ -4,6 +4,7 @@
 
 [A] ASCII/ATASCII    [B] Bulletin
 [C] Caller List      [D] Doors
+[E] Private E-Mail
 [F] File Areas       [G] Goodbye
 [H] Help File        [L] Line Feeds
 [M] Message Areas    [T] Time and Date

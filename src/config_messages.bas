@@ -10,6 +10,7 @@ FUNC MessageBaseManager()
     PRINT " L LIST BASES"
     PRINT " A ADD BASE"
     PRINT " E EDIT BASE"
+    PRINT " F FMAIL BASES"
     PRINT " C CLEAR ALL MESSAGES"
     PRINT " R REMOVE BASE"
     PRINT " X BACK"
@@ -22,6 +23,8 @@ FUNC MessageBaseManager()
       AddBase()
     ELIF In$ = "E"
       EditBase()
+    ELIF In$ = "F"
+      RUN "D1:fmconf.com"
     ELIF In$ = "C"
       ClearBase()
     ELIF In$ = "R"

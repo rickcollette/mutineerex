@@ -24,7 +24,7 @@ Written by CONFIG and read by the BBS and CONFIG
 | 6 | XIO 36 baud code (8=300, 10=1200, 12=2400, 13=4800, 14=9600, 15=19200) | `15` |
 | 7 | Modem init string | `ATE0 Q0 V1 S2=255 S4=24 S7=15` |
 | 8 | Download chunk, bytes | `1024` |
-| 9 | XMODEM buffer, blocks | `8` |
+| 9 | Legacy XMODEM buffer, retained for compatibility | `8` |
 | 10 | Data drive | `D1:` |
 | 11 | Messages drive | `D1:` |
 | 12 | Text drive | `D1:` |
@@ -63,6 +63,59 @@ malformed live file through a valid backup. If neither copy is valid, the BBS
 stops with a configuration error. If both files are absent, legacy boards use
 the message and downloads roots from `BBS.CFG`; the registry is created when
 INIT or CONFIG first saves area-specific settings.
+
+## JOBS.CFG and JOBS.STA (always D1:)
+
+`JOBS.CFG` is written by `JOBCONF.COM` and `FMCONF.COM`. It contains seven
+ATASCII lines:
+
+1. `MUTINREX JOBS 1`;
+2. scheduler enabled, 1 or 0;
+3. hour, 0–23;
+4. minute, 0–59;
+5. job bit mask: 1 messages, 2 file index, 4 FMail;
+6. newest active messages retained per base, 0–9999 (0 means compact only);
+7. local ExpressNet node number, 0–65535, edited by `FMCONF.COM`.
+
+`JOBS.STA` is the scheduler's three-line journal: `MUTINREX JOBSTATE 1`, a
+packed date (`two-digit year * 512 + month * 32 + day`), and result (0
+success, 1 running/failed). WFC writes it before launching a job so a reset
+cannot cause the same day's outbound calls to repeat.
+
+## ExpressNet FMail files
+
+`FMAIL.CFG` starts with `MUTINREX FMAIL 2`, local board name, location, and a
+peer count from 0 through 8. Each peer contributes eight lines: node number,
+remote-assigned user number, locally assigned user number, password, download
+dial command, upload dial command, 26-byte export mask, and 26-byte import
+map. See the Sysop Guide for an example.
+
+`FMBASE.CFG`, written by CONFIG's Message / FMail manager, has two lines:
+`MUTINREX FMBASE 1` and exactly 26 `Y`/`N` characters for bases A–Z. An ON
+base participates in both export and import. When this file is absent, an
+upgraded board falls back to the legacy per-peer export masks in `FMAIL.CFG`;
+after it is saved, the global base selection is authoritative.
+
+`FMAIL.PTR` begins with `MUTINREX FMAILPTR 1`, followed by eight slots. Each
+slot stores its peer node and 26 highest-exported native message numbers.
+`FMAIL.RTE` is binary, with fixed 313-byte records: local base byte, local
+message number little-endian, source node little-endian, board and location
+Pascal strings, then the 256-byte node path. These routing records prevent a
+message from being returned to a node already in its path.
+
+Outbound packets are named `X_node.DAT` on the configured data drive; inbound
+transfer uses `INCOMING.DAT`. `FMAIL.RUN` is a transient four-line module
+handoff containing signature, peer index, link result, and aggregate failure.
+All three are managed automatically.
+
+An ExpressNet packet is a sequence of records. Each begins with `M` (`$4D`),
+a little-endian length excluding the first four bytes, and remote base number
+1–26. The following 406 bytes are the Express! Professional header: subject
+at record offset 4, from 30, to 51, time 72, date 83, screen width 97, edit
+flag 98, chunk count 99, source node 100, board 102, location 128, and the
+128-node path at 154. Body chunks follow as one length byte and that many data
+bytes. The transport wraps the stream in 128-byte XMODEM blocks with CRC-16/
+CCITT (polynomial `$1021`, initial value 0).
 
 ## eosauto.bat (D1:)
 
@@ -163,6 +216,30 @@ treated as level 9. A line containing only `*` follows the last record; the
 remaining preallocated bytes are unused. Older grow-as-needed files without
 the marker remain readable and receive a marker when updated.
 
+## MAIL.DAT (data drive)
+
+Created on first use by `MAIL.COM`. The first ATASCII line is the signature
+`MUTINREX MAIL 1`. Each following private-mail record is:
+
+```
+status      + unread, - read, * deleted
+id          global decimal mail number, 1 through 9999
+from        sender's registered user name
+to          recipient's canonical registered user name
+date        MM/DD/YYYY
+time        HH:MM:SS
+subject     up to 33 characters
+lines       body line count, 1 through 16
+line 1      up to 120 characters
+...
+```
+
+Records are append-only and IDs are not reused. Reading changes `+` to `-`
+in place; deleting changes the status to `*`. `MAIL.COM` lists, reads and
+deletes a record only when its `to` field matches the current logged-in user,
+without regard to case. A recipient must still be an active level 1–9 entry
+in `USERS.DAT` when mail is sent. There is no sent-folder copy.
+
 ## CALLERS.DAT (data drive)
 
 Made by INIT as 100 sectors of empty lines (124 zero bytes and an EOL,
@@ -248,6 +325,18 @@ The text of killed and modified messages stays in the file until CONFIG moves
 the base. A path or access-level move rebuilds the active index and data,
 preserves numbering, counters and allocation, and compacts those obsolete
 bodies.
+
+### `MSGEDIT.TMP` (data drive, transient)
+
+`MESSAGE.COM` or `MAIL.COM` creates this internal ATASCII handoff before
+loading `FSE.COM`. Its lines are signature (`MUTINREX EDIT 2`), state (`EDIT`,
+`SAVE` or `ABORT`), return-app ID, index record (`0` for a new message), message number, subject,
+author, recipient, body-line count and up to 16 body lines. Return-app 9 means
+`MAIL.COM`; 10 means the message-only `MSGSAVE.COM` commit helper. `FSE.COM`
+changes the state, rewrites the body and reloads that return module, which
+consumes and deletes the draft. An `EDIT` draft resumes if the saver handoff
+continues after an interrupted editor load. This is not a message-base or mail
+database file and should not be edited.
 
 ## Text screens (text drive)
 

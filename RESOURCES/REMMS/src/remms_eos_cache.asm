@@ -234,3 +234,10 @@ remms_cache_zp_save
         dta a(0)
 remms_cache_unit_save
         dta b(0)
+
+; Shared H: no-op INIT entry. This used to occupy the last retired API bytes;
+; keep the behavior while freeing those fixed bytes for transfer discovery.
+remms_h_init
+        ldy #CIO_SUCC
+        tya
+        rts

@@ -1,5 +1,6 @@
 INCLUDE "module_common.bas"
 ModuleImage = 6
+BufReserve = 2300
 INCLUDE "module_env.bas"
 
 AttachModule(6)
@@ -8,11 +9,11 @@ DoorLoop()
 IF Lost
   FileName$ = "D1:wfc.com"
   Q1 = ResolveCachePath()
-  RunModule(FileName$, 1, "WFC")
+  RunModule(1)
 ENDIF
 FileName$ = "D1:mainbbs.com"
 Q1 = ResolveCachePath()
-RunModule(FileName$, 3, "MAINBBS")
+RunModule(3)
 
 INCLUDE "clock.bas"
 INCLUDE "remms.bas"

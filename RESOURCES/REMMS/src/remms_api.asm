@@ -74,10 +74,12 @@ remms_fifo_reset
 ; Keeping them here leaves enough resident tail room for the RIP block sender.
 remms_xfer_get_byte_impl
         jmp remms_get_impl
-remms_h_init
-        ldy #CIO_SUCC
-        tya
-        rts
+; Matched native workers need the service-table address, but this compact
+; REMMS build intentionally has no legacy page-three discovery mirror.
+; Publish the pointer in the final retired API bytes at RemmsApi+93.
+remms_xfer_table_pointer
+        dta a(remms_xfer_native_table)
+        dta b(0)
 
         org REMMS_PUBLIC
 

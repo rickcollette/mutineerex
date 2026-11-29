@@ -28,7 +28,7 @@ import sdfs  # noqa: E402
 
 
 CORE = ("wfc", "mainbbs", "message", "files", "doors")
-PROGRAMS = CORE + ("bjack", "slots")
+PROGRAMS = CORE + ("jobs", "fmail", "fmnet", "bjack", "slots")
 SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
 

@@ -1,5 +1,7 @@
 INCLUDE "module_common.bas"
 ModuleImage = 5
+' Preserve $8900-$9C1F for the native XMODEM/YMODEM overlay.
+BufReserve = 14000
 INCLUDE "module_env.bas"
 INCLUDE "areas_runtime.bas"
 Q1 = USR(@BIND_AREA_STRINGS)
@@ -11,11 +13,11 @@ IF Lost
   SaveSystemMeta()
   FileName$ = "D1:wfc.com"
   Q1 = ResolveCachePath()
-  RunModule(FileName$, 1, "WFC")
+  RunModule(1)
 ENDIF
 FileName$ = "D1:mainbbs.com"
 Q1 = ResolveCachePath()
-RunModule(FileName$, 3, "MAINBBS")
+RunModule(3)
 
 INCLUDE "clock.bas"
 INCLUDE "remms.bas"

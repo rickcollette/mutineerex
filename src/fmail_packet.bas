@@ -1,0 +1,275 @@
+' BBS Express! Pro ExpressNet packet codec. Record offsets include the
+' four-byte M/length/base envelope; the copied Pro slot begins at offset 4.
+
+FUNC FmailRecNum(R)
+  N = 0
+  FOR I = 0 TO 3 : N = N * 10 + PEEK(ADR(Buf) + (R - 1) * 40 + I) - 48 : NEXT I
+  RETURN N
+ENDFUNC
+
+FUNC PutPacketString(Offset, MaxLen)
+  N = LEN(S$)
+  IF N > MaxLen THEN N = MaxLen
+  Pkt(Offset) = N
+  IF N > 0 THEN MOVE ADR(S$) + 1, ADR(Pkt) + Offset + 1, N
+ENDFUNC
+
+FUNC ReadPacketString(Offset, MaxLen)
+  N = Pkt(Offset)
+  IF N > MaxLen THEN N = MaxLen
+  S$ = ""
+  IF N > 0
+    POKE ADR(S$), N
+    MOVE ADR(Pkt) + Offset + 1, ADR(S$) + 1, N
+  ENDIF
+ENDFUNC
+
+FUNC ExpressTime()
+  H = VAL(MTime$[1, 2])
+  IF H = 0 THEN Q1 = 12 ELSE Q1 = H
+  IF Q1 > 12 THEN Q1 = Q1 - 12
+  S$ = " " : S$ =+ STR$(100 + Q1)[2]
+  S$ =+ MTime$[3, 6]
+  IF H >= 12 THEN S$ =+ "p" ELSE S$ =+ "a"
+ENDFUNC
+
+FUNC ExpressDate()
+  M = VAL(MDate$[1, 2])
+  S$ = "??? " : S$ =+ MDate$[4, 2] : S$ =+ "-"
+  IF M = 1 THEN S$ =+ "Jan"
+  IF M = 2 THEN S$ =+ "Feb"
+  IF M = 3 THEN S$ =+ "Mar"
+  IF M = 4 THEN S$ =+ "Apr"
+  IF M = 5 THEN S$ =+ "May"
+  IF M = 6 THEN S$ =+ "Jun"
+  IF M = 7 THEN S$ =+ "Jul"
+  IF M = 8 THEN S$ =+ "Aug"
+  IF M = 9 THEN S$ =+ "Sep"
+  IF M = 10 THEN S$ =+ "Oct"
+  IF M = 11 THEN S$ =+ "Nov"
+  IF M = 12 THEN S$ =+ "Dec"
+  S$ =+ "-" : S$ =+ MDate$[9, 2]
+ENDFUNC
+
+FUNC NativeTime()
+  H = VAL(S$[2, 2])
+  Q1 = PEEK(ADR(S$) + 10)
+  IF (Q1 = 80 OR Q1 = 112) AND H < 12 THEN H = H + 12
+  IF (Q1 = 65 OR Q1 = 97) AND H = 12 THEN H = 0
+  MTime$ = STR$(100 + H)[2] : MTime$ =+ S$[4, 6]
+ENDFUNC
+
+FUNC MonthNumber()
+  T$ = UCASE$(S$[8, 3])
+  IF T$ = "JAN" THEN RETURN 1
+  IF T$ = "FEB" THEN RETURN 2
+  IF T$ = "MAR" THEN RETURN 3
+  IF T$ = "APR" THEN RETURN 4
+  IF T$ = "MAY" THEN RETURN 5
+  IF T$ = "JUN" THEN RETURN 6
+  IF T$ = "JUL" THEN RETURN 7
+  IF T$ = "AUG" THEN RETURN 8
+  IF T$ = "SEP" THEN RETURN 9
+  IF T$ = "OCT" THEN RETURN 10
+  IF T$ = "NOV" THEN RETURN 11
+  RETURN 12
+ENDFUNC
+
+FUNC NativeDate()
+  M = MonthNumber()
+  MDate$ = STR$(100 + M)[2] : MDate$ =+ "/"
+  MDate$ =+ S$[5, 2] : MDate$ =+ "/20" : MDate$ =+ S$[12, 2]
+ENDFUNC
+
+FUNC FindFmailRoute(Base, Number)
+  Q2 = 0
+  CLOSE #6 : OPEN #6, 4, 0, "D1:FMAIL.RTE"
+  IF ERR() <> 1 THEN CLOSE #6 : RETURN 0
+  DO
+    BGET #6, ADR(Route), 313
+    Code = ERR() : Got = DPEEK($3A8)
+    IF Got = 0 THEN EXIT
+    IF Got <> 313 THEN EXIT
+    IF Route(0) = Base AND Route(1) + 256 * Route(2) = Number
+      Q2 = 1
+      EXIT
+    ENDIF
+  LOOP
+  CLOSE #6
+  RETURN Q2
+ENDFUNC
+
+FUNC NodeInPacket(Node)
+  IF Pkt(100) + 256 * Pkt(101) = Node THEN RETURN 1
+  FOR I = 0 TO 127
+    N = Pkt(154 + I * 2) + 256 * Pkt(155 + I * 2)
+    IF N = 0 THEN RETURN 0
+    IF N = Node THEN RETURN 1
+  NEXT I
+  RETURN 0
+ENDFUNC
+
+FUNC SetPacketRoute(Base, Number)
+  IF FindFmailRoute(Base, Number)
+    MOVE ADR(Route) + 3, ADR(Pkt) + 100, 310
+    RETURN
+  ENDIF
+  Pkt(100) = JobSetting(5) & 255 : Pkt(101) = JobSetting(5) / 256
+  LoadFmailHeader()
+  S$ = Name$ : PutPacketString(102, 25)
+  S$ = Addr$ : PutPacketString(128, 25)
+  Pkt(154) = JobSetting(5) & 255 : Pkt(155) = JobSetting(5) / 256
+  Pkt(156) = $1F : Pkt(157) = 1
+ENDFUNC
+
+FUNC SaveFmailRoute(Base, Number)
+  Route(0) = Base
+  Route(1) = Number & 255 : Route(2) = Number / 256
+  FOR I = 0 TO 127
+    N = Pkt(154 + I * 2) + 256 * Pkt(155 + I * 2)
+    IF N = 0
+      Pkt(154 + I * 2) = JobSetting(5) & 255
+      Pkt(155 + I * 2) = JobSetting(5) / 256
+      EXIT
+    ENDIF
+  NEXT I
+  MOVE ADR(Pkt) + 100, ADR(Route) + 3, 310
+  CLOSE #6 : OPEN #6, 9, 0, "D1:FMAIL.RTE"
+  IF ERR() <> 1 THEN CLOSE #6 : OPEN #6, 8, 0, "D1:FMAIL.RTE"
+  IF ERR() = 1 THEN BPUT #6, ADR(Route), 313
+  CLOSE #6
+ENDFUNC
+
+FUNC LoadFmailMessage(R)
+  Sect = PEEK(ADR(Buf) + (R - 1) * 40 + 37) * 256 + PEEK(ADR(Buf) + (R - 1) * 40 + 38)
+  Bt = PEEK(ADR(Buf) + (R - 1) * 40 + 39)
+  POINT #2, Sect, Bt
+  INPUT #2, MsgNo$ : INPUT #2, Subj$ : INPUT #2, MDate$
+  INPUT #2, MTime$ : INPUT #2, From$ : INPUT #2, ToWho$
+  INPUT #2, MsgLines
+  St = ERR()
+  IF St <> 1 THEN RETURN 0
+  IF MsgLines > 16 THEN MsgLines = 16
+  FOR I = 1 TO MsgLines
+    INPUT #2, S$
+    IF LEN(S$) > 120 THEN S$ = S$[1, 120]
+    MOVE ADR(S$), ADR(MsgText) + (I - 1) * 121, LEN(S$) + 1
+  NEXT I
+  RETURN ERR() = 1
+ENDFUNC
+
+FUNC AppendExpressRecord(Base, Number)
+  MSET ADR(Pkt), 410, 0
+  Pkt(0) = 77 : Pkt(3) = Base + 1
+  S$ = Subj$ : PutPacketString(4, 25)
+  S$ = From$ : PutPacketString(30, 20)
+  S$ = ToWho$ : PutPacketString(51, 20)
+  ExpressTime() : PutPacketString(72, 10)
+  ExpressDate() : PutPacketString(83, 13)
+  Pkt(97) = 40 : Pkt(98) = 0
+  FOR I = 1 TO MsgLines
+    N = PEEK(ADR(MsgText) + (I - 1) * 121)
+    IF N = 0
+      INC Chunks : INC Body
+    ELSE
+      Pos = 0
+      WHILE Pos < N
+        Part = N - Pos : IF Part > 75 THEN Part = 75
+        INC Chunks : Body = Body + Part + 1 : Pos = Pos + Part
+      WEND
+    ENDIF
+  NEXT I
+  Pkt(99) = Chunks
+  SetPacketRoute(Base, Number)
+  RecLen = 406 + Body
+  Pkt(1) = RecLen & 255 : Pkt(2) = RecLen / 256
+  BPUT #7, ADR(Pkt), 410
+  IF ERR() <> 1 THEN RETURN 0
+  FOR I = 1 TO MsgLines
+    N = PEEK(ADR(MsgText) + (I - 1) * 121)
+    IF N = 0
+      PUT #7, 0
+    ELSE
+      Pos = 0
+      WHILE Pos < N
+        Part = N - Pos : IF Part > 75 THEN Part = 75
+        PUT #7, Part
+        BPUT #7, ADR(MsgText) + (I - 1) * 121 + 1 + Pos, Part
+        Pos = Pos + Part
+      WEND
+    ENDIF
+  NEXT I
+  RETURN ERR() = 1
+ENDFUNC
+
+FUNC ReadIndexFile()
+  CLOSE #1 : OPEN #1, 4, 0, MIF$
+  St = ERR() : BufLen = 0
+  IF St <> 1 THEN CLOSE #1 : RETURN 0
+  DO
+    N = BufSize - BufLen : IF N > 255 THEN N = 255
+    IF N <= 0 THEN St = 18 : EXIT
+    BGET #1, ADR(Buf) + BufLen, N
+    Code = ERR() : Got = DPEEK($358) : BufLen = BufLen + Got
+    IF Code <> 1 OR Got = 0 THEN EXIT
+  LOOP
+  CLOSE #1
+  IF St <> 18 AND Code = 136 THEN St = 1
+  RETURN St = 1 AND BufLen MOD 40 = 0
+ENDFUNC
+
+FUNC PrepareFmailPeer(Peer)
+  Slot = PointerSlot(PeerNode)
+  IF Slot < 0 THEN RETURN 0
+  FileName$ = DataDrive$ : FileName$ =+ "X_" : FileName$ =+ STR$(PeerNode) : FileName$ =+ ".DAT"
+  CLOSE #7 : OPEN #7, 9, 0, FileName$
+  IF ERR() <> 1 THEN CLOSE #7 : OPEN #7, 8, 0, FileName$
+  IF ERR() <> 1 THEN CLOSE #7 : RETURN 0
+  FOR Base = 0 TO 25
+    Q1 = FMask(Base) = 89 OR FMask(Base) = 49
+    IF JobSetting(6) THEN Q1 = BasePresent(Base) & 2
+    IF Q1
+      IF BasePresent(Base) & 1
+        ReadBaseMeta(Base)
+        IF St = 1 AND ReadIndexFile()
+          NRec = BufLen / 40
+          CLOSE #2 : OPEN #2, 4, 0, MDF$
+          IF ERR() = 1
+            High = FPtr(Slot * 26 + Base)
+            FOR R = 1 TO NRec
+              N = FmailRecNum(R)
+              IF N > High THEN High = N
+              IF N > FPtr(Slot * 26 + Base)
+                IF FindFmailRoute(Base, N)
+                  MOVE ADR(Route) + 3, ADR(Pkt) + 100, 310
+                  Q1 = NodeInPacket(PeerNode)
+                ELSE
+                  Q1 = 0
+                ENDIF
+                IF NOT Q1
+                  IF LoadFmailMessage(R)
+                    IF AppendExpressRecord(Base, N) THEN INC Sent ELSE CLOSE #2 : CLOSE #7 : RETURN 0
+                  ENDIF
+                ENDIF
+              ENDIF
+            NEXT R
+            CLOSE #2
+            FPtr(Slot * 26 + Base) = High
+          ENDIF
+        ENDIF
+      ENDIF
+    ENDIF
+  NEXT Base
+  CLOSE #7
+  PRINT "  NODE "; PeerNode; ": "; Sent; " MESSAGE(S) QUEUED"
+  RETURN 1
+ENDFUNC
+
+FUNC FmailPrepareAll()
+  PRINT "BUILD EXPRESSNET PACKETS"
+  Good = 1
+  FOR P = 1 TO FmailPeers
+    IF NOT LoadFmailPeer(P) OR NOT PrepareFmailPeer(P) THEN Good = 0
+  NEXT P
+  RETURN Good
+ENDFUNC

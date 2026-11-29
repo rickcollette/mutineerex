@@ -304,9 +304,47 @@ FUNC EnterMessage()
   ENDIF
   ToWho$ = L$[1, 40]
   MsgLines = 0
-  PRINT #ModemCh; "Enter Message, Two <RETURN>s when done."
-  AddLines()
-  IF EditorMenu() THEN SaveMessage(0)
+  IF AMode OR LocalMode
+    Q5 = 0
+    StartScreenEditor()
+  ELSE
+    PRINT #ModemCh; "Enter Message, Two <RETURN>s when done."
+    AddLines()
+    IF EditorMenu() THEN SaveMessage(0)
+  ENDIF
+ENDFUNC
+
+' Saves the message envelope and body for the independently loaded ATASCII
+' editor. FSE.COM rewrites this draft and returns through MSGSAVE.COM.
+FUNC StartScreenEditor()
+  FileName$ = DataDrive$
+  FileName$ =+ "MSGEDIT.TMP"
+  CloseModem()
+  CLOSE #FileCh
+  XIO 33, #FileCh, 0, 0, FileName$
+  OPEN #FileCh, 8, 0, FileName$
+  PRINT #FileCh; "MUTINREX EDIT 2"
+  PRINT #FileCh; "EDIT"
+  PRINT #FileCh; 10
+  PRINT #FileCh; Q5
+  PRINT #FileCh; MsgNo$
+  PRINT #FileCh; Subj$
+  PRINT #FileCh; From$
+  PRINT #FileCh; ToWho$
+  PRINT #FileCh; MsgLines
+  FOR Q1 = 1 TO MsgLines
+    PRINT #FileCh; $(ADR(MsgText) + (Q1 - 1) * 121)
+  NEXT Q1
+  St = ERR()
+  CLOSE #FileCh
+  OpenModem()
+  IF St <> 1
+    PRINT #ModemCh; "CAN'T START EDITOR, ERROR "; St
+    RETURN
+  ENDIF
+  FileName$ = "D1:fse.com"
+  Q1 = ResolveCachePath()
+  RunModule(8)
 ENDFUNC
 
 ' The menu of the message editor.  Returns 1 to save the message
@@ -563,5 +601,10 @@ FUNC ModifyMessage()
   GLine()
   IF L$ <> "" THEN Subj$ = L$[1, 33]
   IF Lost THEN RETURN
-  IF EditorMenu() THEN SaveMessage(F)
+  IF AMode OR LocalMode
+    Q5 = F
+    StartScreenEditor()
+  ELSE
+    IF EditorMenu() THEN SaveMessage(F)
+  ENDIF
 ENDFUNC

@@ -88,7 +88,7 @@ FUNC LaunchDoor()
     PRINT #ModemCh; "DOOR FILE NOT FOUND: "; FileName$
     RETURN
   ENDIF
-  RunModule(FileName$, 7, BaseName$)
+  RunModule(7)
 ENDFUNC
 
 FUNC DoorLoop()

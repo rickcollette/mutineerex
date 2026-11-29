@@ -211,17 +211,20 @@ Runtime BASIC modules use the session pointer from resident locator
 | `+139..+158` | lifecycle, event, CIO, text, and ownership telemetry |
 | `+159..+160` | answer-rings setting (`1..9`) and current ring count |
 | `+163..+337` | versioned transfer/file-store control workspace |
+| `+317..+323` | Mutineer-eX saved calendar/clock after transfer completion |
 | `+338..+339` | transfer mark-session token |
 | `+340..+351` | message service control block |
 
 ## Concurrent R: Buffer And XMODEM Helper
 
-XIO 40 uses a 128-byte concurrent input buffer at `$03FD..$047C`. XMODEM and
-YMODEM load native transfer protocol binaries under `transfer/build` through
-APPMGR. They use the REMMS transfer service table published in the discovery
-record, leaving protocol bytes on the raw API.
+XIO 40 uses a 128-byte concurrent input buffer at `$03FD..$047C`. The build
+relocates the XMODEM and YMODEM workers from `RESOURCES/transfer` into flat
+overlays at `$8900`. FMNET and FILES load them before the binary exchange and
+invoke the direct entry through the XFR1 workspace. The workers discover the
+MEMLO-protected `RLOC` record, use REMMS's published native service table, and
+leave protocol bytes on the raw API; no page-three mirror or APPMGR is used.
 
-`REMMS.COM` and the protocol COM files are a matched build set. Package and
+`REMMS.COM` and the four protocol overlay files are a matched build set. Package and
 validate them together; the resident end must remain at or below `$3CFF`.
 REMMS 1.10, including the embedded unified TD clock, ends exactly at the
 authoritative `$3CFF` ceiling. The BASIC memory check independently enforces

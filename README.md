@@ -16,6 +16,7 @@ delete) and a setup program.
 | [docs/MODULES.md](docs/MODULES.md) | REMMS ABI, resident session handoff, module flow and door contract |
 | [docs/FILE-FORMATS.md](docs/FILE-FORMATS.md) | Every data file on the work disk, byte by byte |
 | [docs/EOS-ERROR-2-REPRO.md](docs/EOS-ERROR-2-REPRO.md) | Resolved exOS startup/REMMS ABI diagnosis, exact launch sequence, live memory values and debugger address map |
+| [hub/oldguynet/README.md](hub/oldguynet/README.md) | Linux Go node 1 hub and native ExpressNet/FMAIL router for OldguyNET |
 
 ## Quick start
 
@@ -31,7 +32,7 @@ Clone `https://github.com/rickcollette/mutinrex.git`, then:
    `RVRFULL.sys`, `RVRTWOW.sys` and `NHAND.sys`.
    CONFIG item 16 can select manual entry, APETime, the current
    JIFFY value, or an R-Time 8 and rewrites the clock setup automatically.
-   CONFIG item 17 can use exOS's `O:` RAM disk; CONFIG item 5 opens RDCONF's
+   CONFIG item 17 can use exOS's `O:` RAM disk; CONFIG item 6 opens RDCONF's
    capacity-aware individual and extension-group cache picker. Altirra 1088K
    is recommended.
 2. Mount the matching image as D1:. On SpartaDOS X, CONFIG item 13 can select
@@ -54,11 +55,12 @@ Clone `https://github.com/rickcollette/mutinrex.git`, then:
 
 | Path | Contents |
 |------|----------|
-| `src/wfc.bas`, `src/mainbbs.bas`, `src/message_module.bas`, `src/files_module.bas`, `src/doors_module.bas` | The five independently loaded core BBS modules; WFC includes login/register |
+| `src/wfc.bas`, `src/mainbbs.bas`, `src/message_module.bas`, `src/msgsave_module.bas`, `src/mail_module.bas`, `src/fse_module.bas`, `src/files_module.bas`, `src/doors_module.bas` | The independently loaded caller-facing BBS modules; MAIL provides private user-to-user e-mail, FSE is the native ATASCII editor, MSGSAVE commits edited message drafts, and WFC includes login/register and the idle scheduler |
+| `src/jobs_module.bas`, `src/fmail_module.bas`, `src/fmnet_module.bas` | Scheduled message/file maintenance and BBS Express! Pro ExpressNet-compatible FMail packet/link modules |
 | `src/door_blackjack.bas`, `src/door_slots.bas`, `text/DOORS.dat` | Blackjack and Lucky Slots doors plus their catalog |
 | `src/remms.bas`, `RESOURCES/REMMS/` | exBASIC client and full REMMS 1.10/session-9 source, including all current communications drivers |
 | `src/fixed_strings.asm` | Compact string storage plus the exBASIC-to-REMMS USR ABI adapters shared by the modules |
-| `src/config.bas`, `src/config_*.bas`, `src/rdconf.bas` | CONFIG administration console, its four managers, and the offline RAM-disk planner/picker |
+| `src/config.bas`, `src/config_*.bas`, `src/jobconf.bas`, `src/fmconf.bas`, `src/rdconf.bas` | CONFIG administration console, scheduled-job editor, ExpressNet/FMail editor, and offline RAM-disk planner/picker |
 | `src/init.bas` | One-time INIT program for a new board |
 | `lib/settings.bas` | Settings shared by the BBS and CONFIG (`D1:BBS.CFG`) |
 | `text/*.txt`, `text/*.ata` | Paired ASCII and native ATASCII text screens; TEST.UDL.txt is the sample download source |
@@ -107,10 +109,12 @@ non-fast-forward branches, and existing releases rather than overwriting them.
 
 ## Status
 
-Ported: the BBS (`AMIS.BBS`) as five REMMS modules, with separate INIT
+Ported: the BBS (`AMIS.BBS`) as independently loaded REMMS modules, with separate INIT
 and CONFIG utilities. CONFIG compacts active message data when a base path or
-access level is moved; the original standalone message-file compactor
-(also named `MESSAGE.COM` on the 1983 disk; the new module now uses that
-filename) is still not ported. Also not ported are `CALLERS.COM` (trims the callers list),
+access level is moved, while the daily scheduler can compact/rotate every base,
+rebuild the file catalog, and exchange ExpressNet FMail. The original
+standalone message-file compactor (also named `MESSAGE.COM` on the 1983 disk;
+the new module now uses that filename) is superseded by this maintenance job.
+Still not ported are `CALLERS.COM` (trims the callers list),
 `EXPAND.BAS` (makes the data files bigger) and `AUTODIAL` (a phone list
 editor, not part of the BBS).

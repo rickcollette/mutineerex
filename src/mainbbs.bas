@@ -1,5 +1,6 @@
 INCLUDE "module_common.bas"
 ModuleImage = 3
+BufReserve = 2300
 INCLUDE "module_env.bas"
 
 AttachModule(3)
@@ -8,7 +9,7 @@ MainBbsLoop()
 SaveSystemMeta()
 FileName$ = "D1:wfc.com"
 Q1 = ResolveCachePath()
-RunModule(FileName$, 1, "WFC")
+RunModule(1)
 
 INCLUDE "clock.bas"
 INCLUDE "remms.bas"

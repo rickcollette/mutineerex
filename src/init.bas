@@ -22,8 +22,8 @@ PRINT "       Mutineer-eX 1.0.17 INIT"
 PRINT "       ----------------------"
 PRINT
 PRINT "THIS CREATES A NEW BOARD ON D1:."
-PRINT "IT REPLACES MESSAGE, USER AND CALLER"
-PRINT "DATA ALREADY ON THE DEFAULT DRIVES."
+PRINT "IT REPLACES MESSAGE, USER, MAIL AND"
+PRINT "CALLER DATA ON THE DEFAULT DRIVES."
 PRINT
 PRINT "CONTINUE (Y/N) >";
 IF NOT InitYes() THEN END
@@ -44,6 +44,8 @@ F$ = MsgDrive$ : F$ =+ "MESSAGE.M??" : XIO 33, #1, 0, 0, F$
 F$ = DataDrive$ : F$ =+ "CALLERS.DAT" : XIO 33, #1, 0, 0, F$
 F$ = DataDrive$ : F$ =+ "USERS.DAT" : XIO 33, #1, 0, 0, F$
 F$ = DataDrive$ : F$ =+ "SYSTEM.MET" : XIO 33, #1, 0, 0, F$
+F$ = DataDrive$ : F$ =+ "MAIL.DAT" : XIO 33, #1, 0, 0, F$
+F$ = DataDrive$ : F$ =+ "MSGEDIT.TMP" : XIO 33, #1, 0, 0, F$
 
 F$ = MsgDrive$ : F$ =+ "MESSAGE.DA1"
 CLOSE #1

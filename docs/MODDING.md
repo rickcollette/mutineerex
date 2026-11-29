@@ -67,6 +67,15 @@ src/wfc.bas        wait for call/local logon/quit plus login/register
 src/login_flow.bas terminal negotiation and login/register flow
 src/mainbbs.bas    main BBS command loop
 src/message_module.bas  message bases
+src/msgsave_module.bas  small FSE message-draft commit helper
+src/message_commit.bas  minimal writer used only by MSGSAVE
+src/mail_module.bas     private user-to-user e-mail
+src/mail.bas            inbox, recipient validation, send/read/delete
+src/fse_module.bas      independently loaded ATASCII text editor
+src/jobs_module.bas     scheduled message/file maintenance
+src/fmail_module.bas    ExpressNet packet preparation and import
+src/fmnet_module.bas    ExpressNet dial/host and native XMODEM handoff
+src/fse_editor.bas      full-screen editing and draft handoff
 src/files_module.bas    file bases and transfers
 src/doors_module.bas    access-filtered door catalog and launcher
 src/door_loop.bas       DOORS.DAT parsing, listing and launch flow
@@ -78,12 +87,15 @@ src/remms.bas      REMMS discovery, API and session handoff
 src/clock.bas      the clock and calendar
 src/modem.bas      R: device, caller input/output, text sending, log check
 src/files.bas      reading files into Buf, CONFIG, the F command
-src/messages.bas   message index, reading, writing, editor, K and M
+src/messages.bas   message index, reading, writing, FSE launch, K and M
 src/callers.bas    CALLERS.DAT and the C command
-src/transfer.bas   D and U, text and XMODEM
+src/transfer.bas   D and U, text plus native XMODEM/YMODEM handoff
+RESOURCES/transfer native XMODEM/YMODEM workers and shared protocol core
 src/users.bas      accounts: login, registration, passwords
 src/session.bas    start up, waiting for calls, logon, command menu, chat
 src/config.bas     CONFIG.COM main administration menu
+src/jobconf.bas    standalone scheduled-job editor
+src/fmconf.bas     standalone FMail identity, peer and message-base editor
 src/config_*.bas   general, message-base, file-area and user managers
 src/init.bas       INIT.COM one-time default board creation
 lib/settings.bas   the settings and BBS.CFG, shared by both programs

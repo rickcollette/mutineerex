@@ -1,0 +1,30 @@
+INCLUDE "module_common.bas"
+ModuleImage = 8
+BufReserve = 2300
+INCLUDE "module_env.bas"
+
+AttachModule(8)
+IF NOT LoadEditorDraft()
+  PRINT #ModemCh; "EDITOR DRAFT ERROR"
+  FileName$ = DataDrive$
+  FileName$ =+ "MSGEDIT.TMP"
+  CloseModem()
+  CLOSE #FileCh
+  XIO 33, #FileCh, 0, 0, FileName$
+  OpenModem()
+ELSE
+  Q1 = 0
+  IF AMode OR LocalMode THEN Q1 = FullScreenEditor()
+  IF Lost THEN Q1 = 0
+  IF NOT SaveEditorDraft(Q1) THEN PRINT #ModemCh; "EDITOR SAVE ERROR"
+ENDIF
+IF NextApp = 9 THEN FileName$ = "D1:mail.com" ELSE FileName$ = "D1:msgsave.com"
+Q1 = ResolveCachePath()
+IF NextApp = 9 THEN RunModule(9) ELSE RunModule(10)
+
+INCLUDE "clock.bas"
+INCLUDE "remms.bas"
+INCLUDE "module_support.bas"
+INCLUDE "modem.bas"
+INCLUDE "chat.bas"
+INCLUDE "fse_editor.bas"

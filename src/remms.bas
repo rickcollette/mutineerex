@@ -88,6 +88,11 @@ FUNC RemmsConsole()
   RETURN USR(@REMMS_CALL0, RemmsApi + 24)
 ENDFUNC
 
+' Clear the post-disk input pause/typeahead before a raw binary protocol.
+FUNC RemmsInputReady()
+  RETURN USR(@REMMS_CALL1, RemmsApi + 45, 0)
+ENDFUNC
+
 FUNC RemmsCommand(Command$)
   LOCAL K
   FOR K = 1 TO LEN(Command$)
@@ -134,6 +139,11 @@ FUNC RemmsLoadSession()
   ENDIF
   CurrentApp = PEEK(RemmsSession + 102)
   NextApp = PEEK(RemmsSession + 161)
+  IF PEEK(RemmsSession + 323) = 67
+    Month = PEEK(RemmsSession + 317) : Day = PEEK(RemmsSession + 318)
+    Year = PEEK(RemmsSession + 319) : Hour = PEEK(RemmsSession + 320)
+    Minute = PEEK(RemmsSession + 321) : Second = PEEK(RemmsSession + 322)
+  ENDIF
   RemmsSetControls()
 ENDFUNC
 
@@ -169,6 +179,12 @@ FUNC RemmsSaveSession()
   ENDIF
   POKE RemmsSession + 102, CurrentApp
   POKE RemmsSession + 161, NextApp
+  IF Year > 0
+    POKE RemmsSession + 317, Month : POKE RemmsSession + 318, Day
+    POKE RemmsSession + 319, Year : POKE RemmsSession + 320, Hour
+    POKE RemmsSession + 321, Minute : POKE RemmsSession + 322, Second
+    POKE RemmsSession + 323, 67
+  ENDIF
 ENDFUNC
 
 FUNC RemmsApplyRoute()
@@ -183,14 +199,26 @@ FUNC RemmsApplyRoute()
   ENDIF
 ENDFUNC
 
-FUNC RunModule(Path$, App, Module$)
-  LOCAL K, CachePrefix
-  LOCAL Source$
+FUNC RunModule(App)
+  LOCAL K
+  T$ = "MODULE"
+  IF App = 1 THEN T$ = "WFC"
+  IF App = 3 THEN T$ = "MAINBBS"
+  IF App = 4 THEN T$ = "MESSAGE"
+  IF App = 5 THEN T$ = "FILES"
+  IF App = 6 THEN T$ = "DOORS"
+  IF App = 7 THEN T$ = BaseName$
+  IF App = 8 THEN T$ = "ATASCII EDITOR"
+  IF App = 9 THEN T$ = "E-MAIL"
+  IF App = 10 THEN T$ = "MESSAGE SAVE"
+  IF App = 11 THEN T$ = "SCHEDULED JOBS"
+  IF App = 12 THEN T$ = "EXPRESSNET FMAIL"
+  IF App = 13 THEN T$ = "EXPRESSNET LINK"
   NextApp = App
   RemmsSaveSession()
   POKE RemmsSession + 161, App
   PRINT #ModemCh,
-  PRINT #ModemCh; "Preparing "; Module$; "... ";
+  PRINT #ModemCh; "Preparing "; T$; "... ";
   FOR K = 1 TO 12
     IF K MOD 4 = 1 THEN PUT #ModemCh, 124
     IF K MOD 4 = 2 THEN PUT #ModemCh, 47
@@ -201,22 +229,13 @@ FUNC RunModule(Path$, App, Module$)
   NEXT K
   PUT #ModemCh, 124
   PRINT #ModemCh,
-  Source$ = Path$
-  CachePrefix = 0
-  IF LEN(Path$) > 2
-    IF UCASE$(Path$[1, 2]) = "O:" THEN CachePrefix = 2
-    IF UCASE$(Path$[1, 3]) = "DO:" THEN CachePrefix = 3
-  ENDIF
-  IF CachePrefix > 0
-    Source$ = "RAMDISK:"
-    IF LEN(Path$) > CachePrefix THEN Source$ =+ Path$[CachePrefix + 1, LEN(Path$) - CachePrefix]
-  ENDIF
-  PRINT #ModemCh; "Loading "; Module$; " from "; Source$; "..."
+  PRINT #ModemCh; "Loading "; T$; " from "; FileName$; "..."
   ' Leave the real load message visible while RUN blocks in filesystem I/O.
   PAUSE 5
+  IF SerialReady AND NOT LocalMode AND PEEK(RemmsSession + 87) = 1 THEN Q1 = RemmsSuspend()
   CLOSE #ModemCh
   CLOSE #KbdCh
-  RUN Path$
-  PRINT "CAN'T RUN "; Path$; ", ERROR "; ERR()
+  RUN FileName$
+  PRINT "CAN'T RUN "; FileName$; ", ERROR "; ERR()
   END
 ENDFUNC

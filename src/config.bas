@@ -44,10 +44,11 @@ DO
   PRINT "     ------------------------"
   PRINT
   PRINT " 1 GENERAL CONFIG"
-  PRINT " 2 MESSAGE BASES"
+  PRINT " 2 MESSAGE / FMAIL"
   PRINT " 3 FILE AREAS"
   PRINT " 4 USER EDITOR"
-  PRINT " 5 RAMDISK FILES"
+  PRINT " 5 SCHEDULED JOBS"
+  PRINT " 6 RAMDISK FILES"
   PRINT
   PRINT " Q QUIT"
   PRINT
@@ -61,10 +62,12 @@ DO
     FileAreaManager()
   ELIF In$ = "4"
     UserEditor()
-  ELIF In$ = "5"
+  ELIF In$ = "5" OR In$ = "6"
     IF Changed
       PRINT "SAVE GENERAL SETTINGS FIRST"
       PAUSE 90
+    ELIF In$ = "5"
+      RUN "D1:jobconf.com"
     ELSE
       RUN "D1:rdconf.com"
     ENDIF

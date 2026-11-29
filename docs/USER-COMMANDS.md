@@ -21,7 +21,7 @@ What a caller sees when calling a Mutineer-eX board, and the commands.
 5. The **command prompt**:
 
 ```
-A,B,C,D,F,G,H,L,M,T,W,X,Y,Z, or ? >
+A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >
 ```
 
 Type **M** for the message-area submenu or **F** for the file-area
@@ -47,6 +47,7 @@ same line, after one character: `R 5-9`, `K 12`.
 | B | Bulletin | Shows the bulletin again |
 | C | Callers | Lists the callers from a date (MM/DD/YYYY, years 2000–2099) |
 | D | Doors | Lists doors available at your access level and launches one |
+| E | E-mail | Opens your private inbox; list, read, send, or delete mail between active registered users |
 | F | File areas | Opens the file-area submenu |
 | G | Good-bye | Leave comments for the sysop if you want, and hang up |
 | H | Help | Explains the commands |
@@ -59,11 +60,21 @@ same line, after one character: `R 5-9`, `K 12`.
 | Z | User level | Level 9: changes an account's access level; level 0 disables the account |
 | ? | Commands | The list of commands |
 
+## Private e-mail commands
+
+The E command opens your inbox and immediately lists its messages. A `+`
+marks unread mail. At the e-mail prompt, use **L** to list the inbox, **R** to
+read a mail number, **S** to send mail to an active registered user, **D** to
+delete one of your mail records, or **X** to return to the main menu. Mail is
+private to the addressed account; the sender does not receive a sent-folder
+copy. ATASCII and local users compose mail in the full-screen editor. ASCII
+users enter up to 16 lines and use a blank line to finish, then confirm send.
+
 ## Message-area commands
 
 | Cmd | Name | What it does |
 |-----|------|--------------|
-| E | Enter | Writes a new message: subject, recipient (RETURN = ALL), then the lines, two RETURNs to end, then **A**dd, **E**dit a line, **L**ist, **Q**uit (drop it) or **S**ave |
+| E | Enter | Writes a new message. ATASCII/local callers get the full-screen editor; ASCII callers enter lines, use two RETURNs to finish, then choose **A**dd, **E**dit, **L**ist, **Q**uit or **S**ave |
 | J | Jump base | Lists accessible message bases and selects one |
 | K | Kill | Deletes one of **your** messages (levels 8 and 9 can moderate any) |
 | M | Modify | Changes the subject and lines of one of **your** messages; it keeps its number |
@@ -73,11 +84,18 @@ same line, after one character: `R 5-9`, `K 12`.
 | X | Main menu | Returns to the main command prompt |
 | ? | Commands | Repeats the message-area menu |
 
+The ATASCII full-screen editor uses the cursor keys to move through 16 logical
+lines of up to 120 characters. The column window changes at columns 41 and 81.
+RETURN moves to the start of the next line, DELETE erases the previous
+character, SHIFT-DELETE clears the current line, ESC quotes the next ATASCII
+control/graphics byte, CTRL-S saves, and CTRL-X aborts. An ATASCII end-of-line
+cannot be quoted because message records use it as their line delimiter.
+
 ## File-area commands
 
 | Cmd | Name | What it does |
 |-----|------|--------------|
-| D | Download | Sends an accessible controlled file: give its full `NAME.CTL`, then Y for XMODEM or N to list it as text |
+| D | Download | Sends an accessible controlled file: give its full `NAME.CTL`, then choose XMODEM-CRC, YMODEM, or text |
 | F | Files | Lists accessible files in the current exclusive area with wrapped descriptions; Text Files is selected when the file area opens |
 | I | Info | Compatibility alias for F |
 | J | Area | Selects Text Files, Games, Applications, Tools, Archivers, or Unknown, then lists that exclusive storage area |
@@ -110,9 +128,8 @@ CTRL-X stops the list and asks again; RETURN goes back to the prompt.
 
 ## Transfers
 
-XMODEM is the original checksum XMODEM with 128 byte blocks. The board
-pads the last block with bytes whose value is the number of bytes used
-in it and removes that padding on upload, so files keep their exact
-size between Mutineer-eX boards and Atari terminal programs of the time that
-use the same convention (AMODEM). Download in ATASCII mode for binary
-files.
+XMODEM-CRC uses 128-byte blocks and CRC-16/XMODEM checking. Because classic
+XMODEM does not transmit a file length, its final block uses the conventional
+CTRL-Z padding. YMODEM sends the filename and exact byte length and supports
+1K data blocks, so it is preferred when the terminal supports it. Both are
+native 6502 transfer workers; text mode remains available for readable files.

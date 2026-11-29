@@ -27,6 +27,7 @@ Spec$ = ""
 Name$ = ""
 Addr$ = ""
 Prompt$ = ""
+PeerUpload$ = ""
 NowDate$ = ""
 NowTime$ = ""
 MsgNo$ = ""
@@ -62,22 +63,22 @@ FileName$ = ""
 ' module.  EOS leaves MEMTOP at $9C1F while its cartridge is mapped; making
 ' every module reserve both buffers caused exBASIC ERROR- 2 at startup.
 Q1 = 0
-IF ModuleImage = 4 THEN Q1 = 1935
+IF ModuleImage = 4 OR ModuleImage = 8 OR ModuleImage = 9 OR ModuleImage = 10 OR ModuleImage = 12 THEN Q1 = 1935
 DIM MsgText(Q1) BYTE
 Q1 = 0
-IF ModuleImage = 5 THEN Q1 = 131
+IF ModuleImage = 5 OR ModuleImage = 12 THEN Q1 = 131
 DIM Blk(Q1) BYTE
 DIM BaseLevel(25) BYTE
 DIM BasePresent(25) BYTE
 
 DATA MonthDays() BYTE = 0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
 
-IF FRE() > 32000
+IF FRE() > 30000 + BufReserve
   BufSize = 30000
-ELIF FRE() > 2556
+ELIF FRE() > BufReserve + 256
   ' Manifest lookup, module progress text, and the resident EOS O: bridge all
   ' need transient string/compiler headroom during every module transition.
-  BufSize = FRE() - 2300
+  BufSize = FRE() - BufReserve
 ELSE
   ' A 256-byte buffer is enough for the WFC screens and caller records and
   ' avoids unsigned wraparound when the EOS cartridge leaves little memory.

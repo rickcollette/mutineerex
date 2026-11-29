@@ -40,15 +40,19 @@ FUNC DoMainCommand(C)
   ELIF C = 77
     FileName$ = "D1:message.com"
     Q1 = ResolveCachePath()
-    RunModule(FileName$, 4, "MESSAGE")
+    RunModule(4)
+  ELIF C = 69
+    FileName$ = "D1:mail.com"
+    Q1 = ResolveCachePath()
+    RunModule(9)
   ELIF C = 70
     FileName$ = "D1:files.com"
     Q1 = ResolveCachePath()
-    RunModule(FileName$, 5, "FILES")
+    RunModule(5)
   ELIF C = 68
     FileName$ = "D1:doors.com"
     Q1 = ResolveCachePath()
-    RunModule(FileName$, 6, "DOORS")
+    RunModule(6)
   ELIF C = 89
     Yell()
   ELIF C = 71
@@ -93,7 +97,7 @@ FUNC SwitchMode()
   RemmsSetControls()
   OpenModem()
   PRINT #ModemCh; "HIT <RETURN>";
-  C = GetChr()
+  C = GetRawChr()
   IF C <> 155 THEN AMode = 0
   RemmsSetControls()
   OpenModem()

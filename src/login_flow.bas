@@ -4,14 +4,21 @@ FUNC LoginCaller()
   LOCAL C, User
   OpenModem()
   PRINT #ModemCh; "HIT <RETURN> ";
+  NoEcho = 1
   DO
-    C = GetChr()
-    IF Lost THEN RETURN 0
+    C = GetRawChr()
+    IF Lost THEN NoEcho = 0 : RETURN 0
+    IF C = 253 THEN NoEcho = 0 : RETURN 3
     IF C = 155
+      NoEcho = 0
+      AMode = 32
+      RemmsSetControls()
+      OpenModem()
       PRINT #ModemCh,
       EXIT
     ENDIF
     IF C = 13 OR C = 141
+      NoEcho = 0
       AMode = 0
       RemmsSetControls()
       OpenModem()
