@@ -148,9 +148,11 @@ both lowercase startup files. Cold-restart after changing item 13.
 
 Type `D1:/remms.com` then `D1:/wfc.com` (or restart the computer to let exOS start them), and when the waiting screen
 appears press **SELECT**: this logs you on at the keyboard (local mode).
-Press RETURN, enter the sysop account name you set in CONFIG, answer Y to
-register, and choose a 4 character password. Do this before allowing public
-calls: the first account registered is user 1 and is always level 9.
+Press RETURN; the Atari keyboard supplies native ATASCII RETURN 155, so local
+mode selects the `.ATA` screens. Enter the sysop account name you set in
+CONFIG, answer Y to register, and choose a 4 character password. Do this before
+allowing public calls: the first account registered is user 1 and is always
+level 9.
 
 The configured sysop name can only be registered at the keyboard, never by a
 caller. Both user 1 and the configured account are always level 9 and cannot
@@ -560,7 +562,13 @@ are written in braces:
 | `{NOEOL}` | At the very end: the file has no final RETURN |
 
 ATASCII graphics belong in `.ata`; use an ASCII alternative in `.txt`.
-The BBS selects the correct version after detecting the terminal.
+The BBS selects the version at the connection's `HIT <RETURN>` prompt. It
+reads that byte raw: ATASCII `$9B` (155) selects `.ATA`; ASCII `$0D` (13) or
+high-bit `$8D` (141) selects `.TXT`. Ordinary unrelated bytes before RETURN are
+ignored. ASCII callers are then asked whether they require line feeds. The
+detected choice is kept through every module load. Main command A can correct
+it with a one-byte switch: `$9B` selects ATASCII and any other byte selects
+ASCII.
 
 Downloads use `NAME.CTL`, with a one-to-seven character name. C is category
 (`G` game, `A` application, `T` tool, `R` archiver, `U` unknown), T is type
@@ -603,6 +611,7 @@ record automatically.
 | `ls -la` gives a disk error | The work image is damaged. Rebuild it, or use `python tools/sdfs.py check` to identify directory, extent-map or bitmap corruption |
 | `CAN'T OPEN R:` during a call | The R: device stopped answering; the call ends |
 | The caller is dropped at once | Turn Carrier watch off in CONFIG |
+| An ATASCII caller receives plain `.TXT` screens, or an ASCII caller receives ATASCII graphics | At `HIT <RETURN>`, verify that the terminal sends native `$9B` for ATASCII or `$0D`/`$8D` for ASCII. Main command A prompts for a one-byte correction: `$9B` means ATASCII and anything else means ASCII. If every client is wrong, update `WFC.COM`, `MAINBBS.COM`, and `REMMS.COM` together. |
 | `SYSTEM ERROR --- TRY AGAIN.` | A required `.TXT` or `.ATA` screen is missing or a disk error; the log shows the error and filename |
 | `PRINTER LOG OFF, ERROR 138` | No printer: the log is off until the next start. Set Printer log OFF in CONFIG to stop trying |
 | `ERROR- 19` when loading the BBS | DOS or the R: handler uses memory where the program loads; type `MEM` to see MEMLO, then rebuild with a higher start address (`-S:` option, see MODDING.md) |

@@ -11,9 +11,9 @@ LogCh = 4
 DIM LocalMode, AMode, LMode, XMode, Lost, Bye, LogOk
 DIM ControlChar(2) BYTE, Il
 DIM MSect, MByte, Msgs, HMsg
-DIM BufSize, BufLen, BFlag, NoteSect, NoteByte, St, MsgLines
+DIM BufSize, BufLen, St, MsgLines
 DIM From, Upto, Dir, NoEcho, RawText, UserLevel, CfgStatus
-DIM ActiveBase, FileCategory, RemmsApi, RemmsPublic, RemmsSession, SerialReady
+DIM ActiveBase, RemmsApi, RemmsPublic, RemmsSession, SerialReady
 DIM CurrentApp, NextApp, UserNumber
 DIM Q1, Q2, Q3, Q4, Q5, Q6
 
@@ -65,9 +65,6 @@ FileName$ = ""
 Q1 = 0
 IF ModuleImage = 4 OR ModuleImage = 8 OR ModuleImage = 9 OR ModuleImage = 10 OR ModuleImage = 12 THEN Q1 = 1935
 DIM MsgText(Q1) BYTE
-Q1 = 0
-IF ModuleImage = 5 OR ModuleImage = 12 THEN Q1 = 131
-DIM Blk(Q1) BYTE
 DIM BaseLevel(25) BYTE
 DIM BasePresent(25) BYTE
 

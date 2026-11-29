@@ -1,7 +1,8 @@
 INCLUDE "module_common.bas"
 ModuleImage = 12
-BufReserve = 3400
+BufReserve = 3532
 INCLUDE "module_env.bas"
+DIM Blk(131) BYTE
 INCLUDE "areas_runtime.bas"
 INCLUDE "jobs_settings.bas"
 INCLUDE "job_state.bas"

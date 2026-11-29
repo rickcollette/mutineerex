@@ -105,13 +105,10 @@ ENDFUNC
 
 ' Reads one character without terminal translation.  Terminal negotiation
 ' must not depend on the current AMode value: the byte being read decides it.
+' The caller commits the detected AMode immediately after this returns.
 FUNC GetRawChr()
-  LOCAL Mode, C
-  Mode = AMode
   AMode = 32
-  C = GetChr()
-  AMode = Mode
-  RETURN C
+  RETURN GetChr()
 ENDFUNC
 
 ' Reads a raw byte from the modem without showing it, or -1 after Limit

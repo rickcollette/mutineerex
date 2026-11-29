@@ -4,6 +4,8 @@
 ' MSGEDIT.TMP is an internal handoff shared by MESSAGE, MAIL, FSE and MSGSAVE:
 ' signature, state, index record, subject, from, to, line count and body.
 
+DIM NoteSect, NoteByte
+
 FUNC LoadEditorDraft()
   FileName$ = DataDrive$
   FileName$ =+ "MSGEDIT.TMP"

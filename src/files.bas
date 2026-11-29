@@ -2,6 +2,10 @@
 ' Disk files
 ' ====================================================================
 
+' Only the FILES module needs this selector.  Keeping it here avoids spending
+' one of exBASIC's 256 variable slots in every unrelated live module.
+DIM FileCategory
+
 ' Reads the file FileName$ into Buf (RFILE of the original).
 ' The modem is closed during the disk access and opened again.
 ' Returns 1, or the error code after telling the caller

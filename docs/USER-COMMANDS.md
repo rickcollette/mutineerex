@@ -4,10 +4,13 @@ What a caller sees when calling a Mutineer-eX board, and the commands.
 
 ## Logging on
 
-1. **HIT <RETURN>** — the board finds out your terminal: an Atari
-   terminal (ATASCII) sends RETURN as 155, any other terminal (ASCII)
-   sends 13. ASCII callers are asked **Do you require Line Feeds**: answer
-   Y if all the text appears on one line.
+1. **HIT <RETURN>** — this is where the board detects the terminal mode.
+   It reads the RETURN byte without translating it: native ATASCII RETURN is
+   155 (`$9B`), while ASCII RETURN is 13 (`$0D`). High-bit ASCII RETURN 141
+   (`$8D`) is also accepted as ASCII. Ordinary unrelated input received before
+   RETURN is ignored. ATASCII selects the native `.ATA` graphics screens.
+   ASCII selects the `.TXT` screens and asks **Do you require Line Feeds**;
+   answer Y if all the text appears on one line.
 2. The **welcome screen**.
 3. **Enter your Name** — at least 3 characters.
    * A registered user then gives the **Password** (4 characters, shown
@@ -43,7 +46,7 @@ same line, after one character: `R 5-9`, `K 12`.
 
 | Cmd | Name | What it does |
 |-----|------|--------------|
-| A | ASCII/ATASCII | Switches the character set. The board asks you to hit RETURN: an Atari terminal answers in ATASCII and the board switches to ATASCII |
+| A | ASCII/ATASCII | Switches the mode with one raw key: 155 selects ATASCII; any other byte selects ASCII. Press only RETURN at the prompt |
 | B | Bulletin | Shows the bulletin again |
 | C | Callers | Lists the callers from a date (MM/DD/YYYY, years 2000–2099) |
 | D | Doors | Lists doors available at your access level and launches one |

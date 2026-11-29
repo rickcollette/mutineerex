@@ -347,6 +347,12 @@ ATASCII graphics or inverse characters. ASCII terminals receive `.TXT`;
 ATASCII terminals and local mode receive `.ATA`. `MESGM` and `FILEM` are
 the message-area and file-area menus.
 
+The choice is made at the connection's `HIT <RETURN>` prompt from the
+untranslated input byte: `$9B` selects ATASCII, while `$0D` or high-bit `$8D`
+selects ASCII. The selected mode persists across module loads. `.TXT` bytes are
+streamed in REMMS mode 33 so their CR endings remain ASCII and the caller's
+optional LF setting is honored; `.ATA` bytes are streamed natively in mode 32.
+
 ## Controlled files (configured file-area paths)
 
 Files use `NAME.CTL`: a name of one to seven letters/digits, followed by a

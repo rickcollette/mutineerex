@@ -91,6 +91,22 @@ app. Published BASIC scratch byte `+96` records Mutineer-eX local-login mode;
 | 12 | ExpressNet packet preparation/import (`FMAIL`) |
 | 13 | ExpressNet credentials and XMODEM-CRC link helper (`FMNET`) |
 
+### Terminal-mode handoff
+
+WFC begins each call with `AMode = 32` only to keep the connection path raw;
+that initial value is not treated as the detection result. At `HIT <RETURN>`,
+`LoginCaller()` uses `GetRawChr()` so REMMS returns the original byte regardless
+of the current `AMode`. Native ATASCII RETURN `$9B` (155) commits mode 32.
+ASCII CR `$0D` (13), including high-bit `$8D` (141), commits mode 0 and leads
+to the line-feed question. Ordinary unrelated pre-RETURN bytes are ignored.
+
+The committed `AMode` and `LMode` values are stored at session offsets `+84`
+and `+85`; every subsequently loaded module restores them before caller I/O.
+Consequently `.ATA` versus `.TXT` selection and access to the ATASCII
+full-screen editor remain stable across module loads. Main command `A` replaces
+the stored mode for the rest of the call using one raw byte: `$9B` selects
+ATASCII and any other byte selects ASCII.
+
 WFC checks the job schedule only while no caller is active. At or after the
 configured time it records the date before leaving WFC, closes R:, and loads
 JOBS once for that calendar day. JOBS compacts/rotates message bases, rebuilds
@@ -105,7 +121,10 @@ COMMON; they are reloaded from REMMS on every module entry.
 
 Normal caller I/O goes through REMMS-routed E:. REMMS owns the R: IOCB,
 answers on `RING`, detects `CONNECT`/`NO CARRIER`, mirrors online output to
-the Atari screen, and restores the caller route after a module load. Native
+the Atari screen, and restores the caller route after a module load. After
+negotiation, ordinary ASCII input uses REMMS translated text input, while
+ATASCII input remains native. Raw input remains reserved for negotiation and
+binary protocols. Native
 XMODEM/YMODEM overlays occupy `$8900-$9C1F` only while a transfer is active
 and select the remote-only route so binary bytes are not echoed locally.
 

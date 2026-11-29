@@ -6,6 +6,8 @@
 ' marks the end (CSect/CByte).  When a record doesn't fit at the end of
 ' the file it is written at the start.
 ' The records read back are kept in From$ (name), ToWho$ (city), MDate$
+
+DIM NoteSect, NoteByte
 ' and MTime$.
 
 ' Writes the record of the caller and the end marker; returns the error

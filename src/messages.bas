@@ -7,6 +7,8 @@
 ' message number.  Base IDs are A through Z and the last extension digit
 ' is the minimum access level.
 
+DIM NoteSect, NoteByte
+
 ' Builds and sends the list of message bases visible at the user's level
 FUNC ListMessageBases()
   LOCAL K

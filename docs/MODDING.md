@@ -103,20 +103,21 @@ lib/areas.bas      validating/writing AREAS.CFG for offline tools
 lib/areas_runtime.bas compact read-only resolver for live modules/RDCONF
 ```
 
-`main.bas` includes the others at its end. The order matters for
-globals (see [Variables](#variables)).
+Each live `*_module.bas` entry point includes the shared environment and the
+source files it needs. Include order matters for globals (see
+[Variables](#variables)). `main.bas` and `session.bas` retain the older
+single-image organization as reference; the production build uses the
+separately compiled modules above.
 
 ### Flow
 
 ```
-main:  Init()                      date/time, SYSTEM.MET, K:, P:
-       DO
-         WaitRing()                hang up, ATZ, wait for a ring/SELECT/OPTION
-         Session()                 one call
-           Logon()                 terminal type, WELC, UserLogin(), LogCaller(), BULL
-           DO: prompt, GLine(), DoCommand(letter) LOOP until Bye or Lost
-       LOOP
-       SaveSystemMeta()
+WFC:     WaitForCall()             wait for CONNECT, SELECT, OPTION or a job
+           LoginCaller()           raw terminal detection, WELC, login, BULL
+             RunModule(3)
+MAINBBS: MainBbsLoop()             prompt, GLine(), DoMainCommand(letter)
+             RunModule(4/5/6/9)    message, file, door or private-mail module
+          goodbye/lost carrier -> RunModule(1) -> WFC
 ```
 
 Main commands are dispatched by `DoMainCommand`; the message, file and door
@@ -131,9 +132,10 @@ commands with `GOTO MAIN`; here they just `RETURN`.
 | `LocalMode` | 1 when the sysop is logged on at the keyboard; the "modem" channel is then E: |
 | `Lost` | Set when the line is lost (error 139), idle too long, or R: fails. Every input function returns at once (GetChr returns 24, CTRL-X) and the session ends |
 | `Bye` | Set by G; ends the session |
-| `AMode`, `LMode` | R: translation (32 = none, ATASCII; 0 = ASCII) and line feeds (64) |
+| `AMode` | Caller encoding/output mode: 32 = raw native ATASCII, 0 = translated ASCII. Mode 33 is used only while streaming a `.TXT` screen raw while still honoring `LMode` |
+| `LMode` | ASCII line-feed setting: 0 = CR only, 64 = append LF. It does not affect native ATASCII `$9B` screen data |
 | `XMode` | Expert mode |
-| `Bel`, `Bs`, `Del` | The bell, backspace and delete line codes of the caller's terminal |
+| `ControlChar(0..2)` | Canonical ATASCII bell, backspace and delete-line controls. REMMS translates them for an ASCII caller |
 | `Il` | Maximum length of the next `GLine` |
 | `L$` | The line the caller typed (from `GLine`); also the command line |
 | `Name$`, `Addr$`, `UserLevel` | The logged on user and access level 1–9 |
@@ -161,16 +163,35 @@ commands with `GOTO MAIN`; here they just `RETURN`.
   `CloseModem()`, and open it again with `OpenModem()` before talking to
   the caller. The R: concurrent mode and SIO disk access can't run at the
   same time. `ReadFile()` does it by itself.
-* `OpenModem()` sets the translation and line feeds from `AMode` and
-  `LMode`: call it again after changing them.
+* `OpenModem()` publishes `AMode` and `LMode` to REMMS and restores the caller
+  route: call it again after changing either value.
 * Read the caller with `GetChr()` (one character) or `GLine()` (a line in
   `L$`), never with `GET #ModemCh` directly: they handle the local
   keyboard, the lost line and the idle time.
+* Use `GetRawChr()` only when the byte itself identifies a protocol or
+  terminal mode. It forces `AMode = 32` and calls `GetChr()` through REMMS's
+  raw-input path; therefore negotiation never depends on the mode it is trying
+  to discover. The caller must commit the detected `AMode` immediately.
 * Send long text with `SendBuf()` (Buf), `SendRaw()` or `SendLine()`:
   they send 8 characters at a time and let the caller pause (CTRL-S) or
   stop (CTRL-X). Short lines can use `PRINT #ModemCh`.
 * After a loop that waits for the caller, test `Lost`.
 * `PRINT #ModemCh,` (with the comma) sends only an end of line.
+
+### Terminal negotiation
+
+`LoginCaller()` prints `HIT <RETURN>` once and reads with `GetRawChr()`.
+Ordinary unrelated bytes before RETURN are ignored without repainting the
+prompt. Raw `$9B` (155) sets `AMode = 32` and selects ATASCII. Raw `$0D` (13),
+or its high-bit form `$8D` (141), sets `AMode = 0` and selects ASCII. ASCII
+callers are then asked whether they require line feeds; a yes answer sets
+`LMode = 64`.
+
+Do not replace this read with `GetChr()` or `RemmsTextGet()`. Translated text
+input canonicalizes ASCII CR to ATASCII EOL, destroying the information that
+distinguishes the two terminal modes. Main command `A` also uses `GetRawChr()`,
+but it is a one-byte switch rather than the connection loop: `$9B` selects
+ATASCII and any other byte selects ASCII.
 
 ## 3. exBASIC limits that shape the code
 
@@ -220,12 +241,18 @@ of every function, share a table of 512 bytes (2 bytes each, 6 for a
 floating point variable). The compiler stops with `too many variables`
 when it is full.
 
-The BBS is effectively at that ceiling: about 510 of the 512 bytes are
-used, leaving one ordinary 2-byte slot. Before adding a parameter or
-`LOCAL`, reuse an existing scratch/global value when its lifetime cannot
-overlap, or convert a leaf function to `Q1`–`Q6`. The caller-list batching,
-for example, reuses `Buf`, `Dir`, `From` and `Upto` instead of allocating a
-second record table and counters.
+The tightest maintained images are `MESSAGE.COM` and `FMAIL.COM`: each uses
+504 of the 512 bytes, leaving four ordinary 2-byte slots. The build reads the
+compiler labels and enforces an 8-byte minimum for both. Before adding a
+parameter or `LOCAL`, reuse an existing scratch/global value when its lifetime
+cannot overlap, or convert a leaf function to `Q1`–`Q6`. The caller-list
+batching, for example, reuses `Buf`, `Dir`, `From` and `Upto` instead of
+allocating a second record table and counters.
+
+Keep declarations with the feature that owns them. `FileCategory`, `Blk`, and
+the `NOTE`/`POINT` scratch pair `NoteSect`/`NoteByte` are deliberately declared
+only in modules that use them; putting them back in `module_env.bas` spends
+variable slots in every live module.
 
 To save room, the small functions that call no other function
 (`UpdateClock`, `NextDay`, `RecNum`, `ParseRange`, `SameName`,
@@ -303,7 +330,10 @@ FileName$ = TextDrive$ : FileName$ =+ "NAME"
 ShowTextFile()
 ```
 
-`ShowTextFile` appends `.TXT` or `.ATA` for the detected terminal. Use
+`ShowTextFile` appends `.TXT` when `AMode = 0` or `.ATA` when the detected
+mode is ATASCII. While sending `.TXT`, `SendBuf()` temporarily uses mode 33 so
+the file's ASCII CR bytes remain raw and the caller's `LMode` remains active.
+Use
 `tools/atascii.py` to convert a binary `.ata` file to and from an editable
 brace-notation file.
 

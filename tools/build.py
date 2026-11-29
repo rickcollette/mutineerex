@@ -248,6 +248,11 @@ WFC_ARRAY_BYTES = 1 + 1 + 26 + 26 + 13
 WFC_HEAP_RESERVE = 1450
 RDCONF_ARRAY_BYTES = 4608 + 186 + 192 + 96 + 255 + 3
 RDCONF_HEAP_SAFETY = 2048
+VARIABLE_TABLE_BYTES = 512
+VARIABLE_HEADROOM = {
+    "src/message_module.bas": 8,
+    "src/fmail_module.bas": 8,
+}
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import atascii  # noqa: E402
@@ -398,10 +403,11 @@ def compile_program(src, out, modules):
         # keeps the EOS-cartridge heap margin while fixed buffers hold the
         # known-size global strings.
         cmd.append("-no-native")
-    # Keep debugger symbols/listings for the two programs whose available
-    # memory is constrained by the mapped EOS cartridge.  WFC's symbols are
-    # also the canonical address map for diagnosing the startup ERROR- 2.
-    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/RDCONF.XEX", "build/FMNET.XEX"):
+    # Keep debugger symbols/listings for programs whose memory layout is
+    # audited below or constrained by the mapped EOS cartridge. WFC's symbols
+    # are also the canonical address map for diagnosing startup ERROR- 2.
+    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/RDCONF.XEX",
+               "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX"):
         cmd.append("-g")
     cmd += [path(src)] + [path(module) for module in modules]
     print(">", os.path.basename(src))
@@ -411,6 +417,28 @@ def compile_program(src, out, modules):
             print("  " + line)
     if result.returncode != 0:
         sys.exit("compile failed: " + src)
+    if src in VARIABLE_HEADROOM:
+        audit_variable_headroom(src, out, VARIABLE_HEADROOM[src])
+
+
+def audit_variable_headroom(src, out, minimum):
+    """Require spare exBASIC variable slots in the two tightest modules."""
+    label_file = os.path.splitext(path(out))[0] + ".lbl"
+    with open(label_file, encoding="ascii") as f:
+        labels = f.read()
+    start_match = re.search(
+        r"^al\s+([0-9A-Fa-f]+)\s+\.EXB_VARS$", labels, re.MULTILINE)
+    end_match = re.search(
+        r"^al\s+([0-9A-Fa-f]+)\s+\.EXB_VARS_END$", labels, re.MULTILINE)
+    if start_match is None or end_match is None:
+        sys.exit("cannot audit variable table: " + src)
+    used = int(end_match.group(1), 16) - int(start_match.group(1), 16)
+    free = VARIABLE_TABLE_BYTES - used
+    print("  variable table: %d/%d bytes (%d free)" %
+          (used, VARIABLE_TABLE_BYTES, free))
+    if free < minimum:
+        sys.exit("variable-table headroom below %d bytes: %s has %d" %
+                 (minimum, src, free))
 
 
 def assemble(source, output, defines=()):

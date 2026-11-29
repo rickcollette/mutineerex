@@ -32,6 +32,11 @@ D1:WFC.COM
 Use `RVRTWOW.COM` or `NHAND.COM` in the first line for those interfaces. If
 the emulator or another SDX driver already provides R:, omit the first line.
 
+Terminal mode is detected by WFC, not by the selected SDX backend. At the
+single `HIT <RETURN>` prompt, WFC reads the untranslated byte: `$9B` selects
+native ATASCII graphics, while `$0D` or high-bit `$8D` selects ASCII. This
+requires matched current copies of `REMMS.COM`, `WFC.COM`, and `MAINBBS.COM`.
+
 Run `CONFIG.COM` and `INIT.COM` before normal operation. CONFIG writes the
 shared `BBS.CFG`. RDCONF detects `SDX.ENV` and writes an SDX-native
 `AUTOEXEC.BAT`; it does not write EOS startup files. With RAM cache enabled,

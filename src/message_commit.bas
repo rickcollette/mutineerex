@@ -1,5 +1,7 @@
 ' Minimal message writer used after FSE returns a completed draft.
 
+DIM NoteSect, NoteByte
+
 FUNC CommitStoreLine(K)
   IF LEN(S$) > 120 THEN S$ = S$[1, 120]
   MOVE ADR(S$), ADR(MsgText) + (K - 1) * 121, LEN(S$) + 1

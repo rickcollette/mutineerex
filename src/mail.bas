@@ -4,6 +4,8 @@
 ' MAIL.DAT is append-only. A one-character status is changed in place:
 ' + unread, - read, * deleted. Only the addressed logged-in user is shown.
 
+DIM NoteSect, NoteByte
+
 FUNC SetMailPath()
   FileName$ = DataDrive$
   FileName$ =+ "MAIL.DAT"
