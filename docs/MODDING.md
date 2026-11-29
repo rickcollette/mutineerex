@@ -33,6 +33,12 @@ exbasic -t:atari -I:src -I:lib -S:16384 -no-native -g -o build/WFC.XEX src/wfc.b
 installation folder and uses `tools/mads.exe` for REMMS. Set `EXBASIC` or
 `MADS` to use other copies. The standalone exBASIC archive can be extracted
 directly into `tools/exbasic` when Studio is not installed.
+`FILES`, `JOBS` and `FMAIL` are pinned to the compiler's known-good hot-path
+native layout without extended instructions. Automatic optimization tries
+larger layouts that cannot fit below `$BC20` before choosing that same result.
+The build rejects any `ld65: Error` diagnostic even when exBASIC later exits
+successfully, so an intermediate overflow cannot be mistaken for a clean
+build or silently return after future source growth.
 The 16 MB ATR is built from scratch as native EOSFS v2 revision `$47`. Its
 boot sectors, 63-entry extent-map header, allocation hint, optimizer and skew
 fields match an image made by exOS 0.4's `FORMAT /QQ`. `build.py` checks those

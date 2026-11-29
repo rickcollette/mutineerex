@@ -379,10 +379,12 @@ def compile_program(src, out, modules):
         # The message/mail editors are over the address-space limit when
         # their hottest paths are expanded to native 6502; bytecode is smaller.
         cmd.append("-no-native")
-    if src == "src/files_module.bas":
+    if src in ("src/files_module.bas", "src/jobs_module.bas",
+               "src/fmail_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
-        # so they emit ld65 overflow errors before the successful candidate.
+        # so these larger modules emit ld65 overflow errors before the
+        # successful candidate.
         # Select that known-good candidate directly: one link, no false
         # overflow diagnostics, and the same hot-path native code as before.
         cmd += ["-native:hot", "-no-ext"]
@@ -412,11 +414,14 @@ def compile_program(src, out, modules):
     cmd += [path(src)] + [path(module) for module in modules]
     print(">", os.path.basename(src))
     result = subprocess.run(cmd, capture_output=True, text=True)
-    for line in (result.stdout + result.stderr).splitlines():
+    diagnostics = result.stdout + result.stderr
+    for line in diagnostics.splitlines():
         if not line.startswith(("BAS compile", "ASM assemble", "LINK")):
             print("  " + line)
     if result.returncode != 0:
         sys.exit("compile failed: " + src)
+    if "ld65: Error:" in diagnostics:
+        sys.exit("compiler tried a failed link layout: " + src)
     if src in VARIABLE_HEADROOM:
         audit_variable_headroom(src, out, VARIABLE_HEADROOM[src])
 
