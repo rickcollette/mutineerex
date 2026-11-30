@@ -40,7 +40,7 @@ ENDIF
 
 DO
   CLS
-  PRINT "     Mutineer-eX 1.0.18 CONFIG"
+  PRINT "     Mutineer-eX 1.0.19 CONFIG"
   PRINT "     ------------------------"
   PRINT
   PRINT " 1 GENERAL CONFIG"
