@@ -12,6 +12,12 @@ of EOS `.sys` names:
 | Two-wire R-Verter | `RVRTWOW.COM` |
 | FujiNet N: | `NHAND.COM` |
 
+The Atari-to-modem rate is fixed by the backend and is the same for AT
+commands and connected data: 9600 baud for the 850, 19200 for R-Verter
+(FujiNet has no serial line). Set the modem's serial port to that rate, or let
+it autobaud, and keep it there after CONNECT; do not let the modem follow the
+connection speed.
+
 Load exactly one backend, then the matched REMMS core and WFC. For an Atari
 850 with a WiModem232/32, use:
 

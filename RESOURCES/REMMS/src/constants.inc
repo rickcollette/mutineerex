@@ -36,11 +36,14 @@ REMMS_ROUTE_BOTH   = 2
 REMMS_R_IOCB = 5*16
 REMMS_K_IOCB = 4*16
 REMMS_R_OPEN_AUX = $0D
-; The 850 defines selectors 14 and 15 as 9600 baud. Altirra 4.40 full
-; emulation requires selector 15 for modem command responses and selector 14
-; for the connected data stream.
+; One DTE rate for the whole call: waiting, AT commands and connected data all
+; use selector 14. A modem locks its serial rate to the AT commands it hears,
+; so changing selectors after CONNECT would garble the caller. Selector 14 is
+; 9600 on every 850 firmware and RHND850; RVRHAND maps it to 19200; NHAND has
+; no line rate. Never select above 15: AUX1 bits 4-7 are word size/stop bits,
+; and Altirra's extended-rate option turns other encodings into 57.6K+.
 REMMS_R_BAUD_CODE = 14
-REMMS_R_WAIT_BAUD_CODE = 15
+REMMS_R_WAIT_BAUD_CODE = 14
 REMMS_R_TIMEOUT = 240
 ; XIO 34 control mask used by the established REMMS/MOE open sequence.
 ; Block output is not used while waiting for calls.
@@ -52,6 +55,9 @@ REMMS_R_CAP_DTR      = $02
 REMMS_R_CAP_CARRIER  = $04
 REMMS_R_CAP_HANGUP   = $08
 REMMS_R_CAP_DRAIN    = $10
+; Network backend (NHAND): no POKEY serial stream, so disk SIO is safe while
+; R: stays open. Without it, native transfers suspend R: around disk CIO.
+REMMS_R_CAP_NETWORK  = $40
 REMMS_R_CAP_850_DEFAULT = $1F
 ; The external concurrent input buffer occupies the otherwise unused page-four
 ; printer buffer ($03FD-$047C).  A full 128 bytes prevents an XMODEM frame from

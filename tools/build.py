@@ -261,6 +261,9 @@ VARIABLE_HEADROOM = {
     "src/message_module.bas": 8,
     "src/fmail_module.bas": 8,
 }
+# Modules that load the native XMODEM/YMODEM overlay at $8900 over their own
+# memory (see LoadTransferOverlay and FMNET).
+OVERLAY_LOADERS = ("src/files_module.bas", "src/fmnet_module.bas")
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import atascii  # noqa: E402
@@ -389,8 +392,12 @@ def compile_program(src, out, modules):
         # The message/mail editors are over the address-space limit when
         # their hottest paths are expanded to native 6502; bytecode is smaller.
         cmd.append("-no-native")
-    if src in ("src/files_module.bas", "src/jobs_module.bas",
-               "src/fmail_module.bas"):
+    if src == "src/files_module.bas":
+        # FILES loads the native XMODEM/YMODEM overlay at $8900-$9C1F, so its
+        # code, fixed strings and first heap arrays must end below $8900
+        # (audited by audit_overlay_clearance). Bytecode keeps them there.
+        cmd.append("-no-native")
+    if src in ("src/jobs_module.bas", "src/fmail_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
         # so these larger modules emit ld65 overflow errors before the
@@ -419,7 +426,8 @@ def compile_program(src, out, modules):
     # audited below or constrained by the mapped EOS cartridge. WFC's symbols
     # are also the canonical address map for diagnosing startup ERROR- 2.
     if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/RDCONF.XEX",
-               "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX"):
+               "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX",
+               "build/FILES.XEX"):
         cmd.append("-g")
     cmd += [path(src)] + [path(module) for module in modules]
     print(">", os.path.basename(src))
@@ -434,6 +442,35 @@ def compile_program(src, out, modules):
         sys.exit("compiler tried a failed link layout: " + src)
     if src in VARIABLE_HEADROOM:
         audit_variable_headroom(src, out, VARIABLE_HEADROOM[src])
+    if src in OVERLAY_LOADERS:
+        audit_overlay_clearance(src, out)
+
+
+def audit_overlay_clearance(src, out):
+    """Keep live module data out of the transfer overlay's load area.
+
+    The overlay is read into $8900-$9C1F while the module is resident. Its
+    variables and persistent fixed strings must end below $8900; only the
+    per-command scratch buffers from FIXED_STRING_SCRATCH upward (and the
+    heap above them) may be overwritten. Otherwise a download or upload
+    silently replaces FileName$, SystemFile$ and friends with overlay code.
+    """
+    label_file = os.path.splitext(path(out))[0] + ".lbl"
+    with open(label_file, encoding="ascii") as f:
+        labels = f.read()
+    found = {}
+    for name in ("FIXED_STRING_SCRATCH", "EXB_FREE"):
+        match = re.search(r"^al\s+([0-9A-Fa-f]+)\s+\.%s$" % name,
+                          labels, re.MULTILINE)
+        if match is None:
+            sys.exit("cannot audit overlay clearance (%s): %s" % (name, src))
+        found[name] = int(match.group(1), 16)
+    scratch = found["FIXED_STRING_SCRATCH"]
+    print("  overlay clearance: live data ends $%04X (%d bytes below $%04X)"
+          % (scratch, XFER_OVERLAY_BASE - scratch, XFER_OVERLAY_BASE))
+    if scratch > XFER_OVERLAY_BASE:
+        sys.exit("%s: live data reaches $%04X, inside the transfer overlay "
+                 "at $%04X" % (src, scratch, XFER_OVERLAY_BASE))
 
 
 def audit_variable_headroom(src, out, minimum):

@@ -69,6 +69,11 @@ FileName$ = ""
 ' Allocate only the large work areas used by this independently loaded
 ' module.  EOS leaves MEMTOP at $9C1F while its cartridge is mapped; making
 ' every module reserve both buffers caused exBASIC ERROR- 2 at startup.
+' In FILES the heap starts inside the transfer overlay's $8900-$9C1F load
+' area, so every heap array there is overwritten by a download or upload.
+' Keep only per-command scratch on the heap of an overlay-loading module;
+' state that must survive (StartOption, ControlChar) is bound to fixed
+' storage by BIND_FIXED_STRINGS.
 Q1 = 0
 IF ModuleImage = 4 OR ModuleImage = 8 OR ModuleImage = 9 OR ModuleImage = 10 OR ModuleImage = 12 THEN Q1 = 1935
 DIM MsgText(Q1) BYTE

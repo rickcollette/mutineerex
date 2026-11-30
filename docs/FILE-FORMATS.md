@@ -27,7 +27,7 @@ effect after the next cold start/cache rebuild.
 | 3 | Printer log, 1 or 0 | `1` |
 | 4 | Carrier watch, 1 or 0 | `1` |
 | 5 | Idle hang-up, minutes | `5` |
-| 6 | XIO 36 baud code (8=300, 10=1200, 12=2400, 13=4800, 14=9600, 15=19200) | `15` |
+| 6 | Unused, kept for layout (the serial rate is fixed by the R: backend) | `14` |
 | 7 | Modem init string | `ATE0 Q0 V1 S2=255 S4=24 S7=15` |
 | 8 | Download chunk, bytes | `1024` |
 | 9 | Legacy XMODEM buffer, retained for compatibility | `8` |

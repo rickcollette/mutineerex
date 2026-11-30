@@ -61,7 +61,16 @@ FUNC ShowGeneralMenu()
   PRINT " 2 PRINTER "; OnOff$(UsePrinter)
   PRINT " 3 CARRIER "; OnOff$(CarrierWatch)
   PRINT " 4 IDLE    "; IdleMinutes; " MIN"
-  PRINT " 5 BAUD    "; BaudName(BaudCode)
+  ' The serial rate is fixed by the R: driver (REMMS uses XIO 36 code 14 for
+  ' the whole call): 9600 on the 850, 19200 on R-Verter and FujiNet.
+  PRINT " 5 BAUD    ";
+  IF RDriver = 1
+    PRINT "9600"
+  ELIF RDriver = 0
+    PRINT "SET BY R: DRIVER"
+  ELSE
+    PRINT "19200"
+  ENDIF
   PRINT " 6 MODEM   "; ModemInit$
   PRINT " 7 DL CHUNK "; ChunkSize
   PRINT " 8 XMODEM   "; NumSect; " BLOCKS"
@@ -98,14 +107,6 @@ FUNC ClockName$(Source)
   RETURN "MANUAL"
 ENDFUNC
 
-FUNC BaudName(Code)
-  LOCAL I
-  FOR I = 0 TO 5
-    IF BaudCodes(I) = Code THEN RETURN BaudRates(I)
-  NEXT I
-  RETURN 0
-ENDFUNC
-
 FUNC EditSetting(N)
   LOCAL I
   PRINT
@@ -120,11 +121,8 @@ FUNC EditSetting(N)
   ELIF N = 4
     IdleMinutes = AskNumber(IdleMinutes, 1, 60) : Changed = 1
   ELIF N = 5
-    FOR I = 0 TO 5
-      PRINT I + 1; " = "; BaudRates(I)
-    NEXT I
-    I = AskNumber(0, 1, 6)
-    IF I > 0 THEN BaudCode = BaudCodes(I - 1) : Changed = 1
+    PRINT "BAUD IS SET BY MODEM SETUP (13)"
+    PAUSE 90
   ELIF N = 6
     PRINT "MODEM INIT >";
     INPUT ; In$

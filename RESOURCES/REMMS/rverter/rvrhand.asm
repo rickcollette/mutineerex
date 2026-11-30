@@ -129,7 +129,7 @@ rvr_tx_byte_save     dta b(0)
 rvr_wait_start       dta b(0)
 rvr_handshake_mask   dta b(0)
 rvr_line_retries     dta b(0)
-rvr_baud_divisor     dta a(86)
+rvr_baud_divisor     dta a(40)
 rvr_old_pokmsk       dta b(0)
 rvr_old_sskctl       dta b(0)
 rvr_old_invec        dta a(0)
@@ -819,10 +819,10 @@ rvr_done_irq
 
 rvr_baud_table
         dta a(2976,19661,17891,15727,11925,8128,6646,5958)
-        ; Altirra's modem command channel remains at 9600 even when the
-        ; negotiated connection rate is 19200. REMMS uses selector 15 while
-        ; waiting/issuing AT commands and selector 14 after CONNECT.
-        dta a(2976,1484,739,490,366,179,40,86)
+        ; R-Verter runs one fixed 19200-baud DTE rate for AT commands and
+        ; connected data alike, so the modem never sees a mid-call rate change.
+        ; Selectors 14 and 15 are both 19200 (divisor 40, about 19040 baud).
+        dta a(2976,1484,739,490,366,179,40,40)
 
 ; ---------------------------------------------------------------------------
 ; Installation

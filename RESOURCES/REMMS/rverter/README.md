@@ -53,9 +53,10 @@ Both profiles implement the subset REMMS owns:
 
 - `OPEN "R:"` with AUX1 `$0D`;
 - XIO 38 `$20` raw transport;
-- XIO 36 with the standard baud table through selector 13; selector 15 uses
-  the modem's 9600-baud command/wait channel and selector 14 uses the
-  negotiated 19200-baud connected channel;
+- XIO 36 with the standard baud table through selector 13; selectors 14 and
+  15 are both 19200 baud. REMMS uses selector 14 for waiting, AT commands and
+  connected data, so the modem's DTE rate never changes during a call. Set the
+  modem's serial port to 19200 (or autobaud);
 - XIO 40 using the caller's external receive buffer;
 - raw `GET`/`PUT`, queue-length `STATUS`, bounded transmit drain, and `CLOSE`;
 - XIO 42 identification in `DVSTAT`: `R`, `V`, version 1, capability flags;

@@ -23,7 +23,7 @@ FUNC DefaultSettings()
   UsePrinter = 1                        ' log the activity on P:
   CarrierWatch = 1                      ' R: reports a lost carrier
   IdleMinutes = 5                       ' hang up after this long idle
-  BaudCode = 15                         ' XIO 36 code, 15 = 19200 baud
+  BaudCode = 14                         ' unused: rate is fixed per R: driver
   ModemInit$ = "ATE0 Q0 V1 S2=255 S4=24 S7=15"
   ChunkSize = 1024                      ' bytes read for a download
   NumSect = 8                           ' XMODEM blocks before a write

@@ -60,8 +60,8 @@ The build uses the filesystem writer synchronized from exOS v0.4. The files:
 |------|------------|
 | `remms.com` | Full REMMS 1.10 resident modem routing and session-9 handoff |
 | `RHND850.COM` | SDX resident R: handler for a real or emulated Atari 850 |
-| `RVRFULL.sys` | EOS device for a full-handshake R-Verter (`$1F` capabilities) |
-| `RVRTWOW.sys` | EOS device for a two-wire R-Verter (`$19` capabilities) |
+| `RVRFULL.sys` | EOS device for a full-handshake R-Verter at 19200 baud (`$1F` capabilities) |
+| `RVRTWOW.sys` | EOS device for a two-wire R-Verter at 19200 baud (`$19` capabilities) |
 | `NHAND.sys` | EOS device mapping REMMS R: operations to a FujiNet N: TCP listener |
 | `TDAPE.COM` | Transient direct APETime helper from the matched REMMS source |
 | `wfc.com` | Wait for call plus login and registration; starts the module chain |
@@ -178,7 +178,7 @@ end; the prompt is repeated until they type one.
 | 2 | Printer log | ON | Log the activity on P:. If the printer doesn't answer, the BBS turns the log off by itself and says so on the screen |
 | 3 | Carrier watch | ON | The R: handler reports a lost carrier (error 139) and the BBS hangs up. Turn it off if the modem or emulator has no carrier detect |
 | 4 | Idle hang-up | 5 minutes | Hang up when the caller types nothing for this long |
-| 5 | Baud rate | 19200 (code 15) | Speed between the Atari and the modem: 300, 1200, 2400, 4800, 9600 or 19200 |
+| 5 | Baud rate | Set by modem setup | Speed between the Atari and the modem, fixed by the R: backend chosen in item 13: 9600 for the 850, 19200 for R-Verter and FujiNet. It is the same for AT commands and connected data, so set the modem's serial port to that rate (or autobaud) |
 | 6 | Modem init | `ATE0 Q0 V1 S2=255 S4=24 S7=15` | Sent after `ATZ` when the BBS starts waiting for a call. Keep echo off (`E0`) and textual result codes enabled (`Q0 V1`) |
 | 7 | Download chunk | 1024 bytes | Bytes read from the disk at a time during a download |
 | 8 | Legacy XMODEM buffer | 8 blocks | Retained in `BBS.CFG` for compatibility; native XMODEM/YMODEM overlays perform their own disk buffering |

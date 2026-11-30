@@ -31,6 +31,16 @@ REMMS_XFER_BEGIN_BINARY
         jmp remms_xfer_begin_binary_impl
 REMMS_XFER_END_BINARY
         jmp remms_xfer_end_binary_impl
+; Disk ownership for serial backends (850, R-Verter): any SIO command ends
+; the 850's concurrent mode and disk SIO needs the serial vectors, so a
+; transfer releases the stream around each disk CIO exactly as BASIC's
+; CloseModem/OpenModem do. Network backends (REMMS_R_CAP_NETWORK) skip it.
+REMMS_XFER_SUSPEND
+        jmp remms_suspend_impl
+REMMS_XFER_RESUME
+        lda #REMMS_OPEN_RESUME
+        sta remms_session_block+REMMS_S_OPEN_POLICY
+        jmp remms_open_impl
 
 remms_xfer_claim_impl
         lda remms_session_block+REMMS_XFR_SIGNATURE+0

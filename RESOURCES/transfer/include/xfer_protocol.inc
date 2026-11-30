@@ -7,6 +7,9 @@ PROTO_BASE = $7000
 REMMS_LOCATOR = $3EB0
 REMMS_XFR_BASE = 163
 REMMS_API_XFER_TABLE_PTR = 93
+; remms_r_caps: the R: backend's XIO 42 capability byte, at session+111.
+REMMS_SESSION_R_CAPS = 111
+REMMS_R_CAP_NETWORK = $40
 DOSVEC = $000A
 RUNAD = $02E0
 COMTAB_LBUF = 63
@@ -21,11 +24,6 @@ ICAX2 = IOCB+$0B
 CIOV = $E456
 FR0 = $D4
 VCOUNT = $D40B
-POKMSK = $10
-SSKCTL = $0232
-POKEY = $D200
-IRQEN = $D20E
-SKCTL = $D20F
 
 CIO_OPEN = 3
 CIO_GETCHR = 7
@@ -79,6 +77,8 @@ XFER_SERVICE_CANCEL = 27
 XFER_SERVICE_FLUSH_IN = 30
 XFER_SERVICE_BEGIN = 36
 XFER_SERVICE_END = 39
+XFER_SERVICE_SUSPEND = 42
+XFER_SERVICE_RESUME = 45
 
 SOH = $01
 STX = $02
@@ -122,9 +122,7 @@ xfer_drop_args
         bne xfer_drop_args
 xfer_args_done
         jsr xfer_save_zero_page
-        ; Loading this overlay uses disk SIO after the 850 entered concurrent
-        ; mode. Re-arm POKEY before the first native modem service call.
-        jsr xfer_restore_concurrent_io
+        jsr xfer_select_disk_mode
         jsr xfer_load_discovery
         jsr xfer_seed_request_if_needed
         bcs xfer_entry_done
@@ -134,7 +132,7 @@ xfer_args_done
 xfer_protocol_direct_entry
         cld
         jsr xfer_save_zero_page
-        jsr xfer_restore_concurrent_io
+        jsr xfer_select_disk_mode
         jsr xfer_load_discovery
         jsr xfer_seed_request_if_needed
         bcs xfer_entry_done
@@ -556,7 +554,23 @@ cmd_copy_done
         jsr xfer_tcb_put
         rts
 
+; A serial backend's R: stream may still be released after disk CIO (see
+; disk_ciov). Rebuild it before any REMMS service, so GET/PUT/STATUS always
+; see a live stream; one release/resume pair then covers a whole block.
 xfer_call_service_y
+        bit xfer_suspended
+        bpl xfer_call_active
+        pha
+        tya
+        pha
+        lda #0
+        sta xfer_suspended
+        ldy #XFER_SERVICE_RESUME
+        jsr xfer_call_active
+        pla
+        tay
+        pla
+xfer_call_active
         pha
         clc
         tya
@@ -708,48 +722,51 @@ xfer_turnaround_scanline
         ;##TRACE "XFER settle end v=%u" db(VCOUNT)
         rts
 
-; Disk SIO reprograms the POKEY timers used by the 850 concurrent handler.
-; XIO 40 for REMMS's fixed 9600-baud selector returns this nine-byte register
-; image. Restore it after every disk CIO while retaining the handler's active
-; vectors, buffers, and live modem connection.
-xfer_restore_concurrent_io
-        php
-        sei
-        ldx #8
-xfer_restore_pokey_loop
-        lda xfer_connected_pokey,x
-        sta POKEY,x
-        dex
-        bpl xfer_restore_pokey_loop
-        lda SSKCTL
-        and #$07
-        ora #$70
-        sta SSKCTL
-        sta SKCTL
-        lda POKMSK
-        ora #$30
-        sta POKMSK
-        sta IRQEN
-        plp
+; Disk CIO during a transfer. A serial backend (850, R-Verter) cannot share
+; the SIO bus with its live stream: any SIO command frame ends the 850's
+; concurrent mode, and disk SIO needs the serial vectors R-Verter owns. Those
+; backends release R: through REMMS (as BASIC's CloseModem does) before the
+; first disk CIO of a run and leave it released; xfer_call_service_y resumes
+; it before the next modem service, and the handler re-arms POKEY. XMODEM is
+; half duplex, so the peer is silent while we read or write a block.
+; A network backend (NHAND, REMMS_R_CAP_NETWORK) has no POKEY stream: every
+; R: operation is an OS SIO call at the standard 19200-baud bus rate, so disk
+; CIO needs no release and leaves nothing to restore. Read REMMS's copy of the
+; backend's XIO 42 capability byte through the locator (bit 6 -> bit 7).
+xfer_select_disk_mode
+        clc
+        lda REMMS_LOCATOR+12
+        adc #REMMS_SESSION_R_CAPS
+        sta xfer_mode_caps+1
+        lda REMMS_LOCATOR+13
+        adc #0
+        sta xfer_mode_caps+2
+xfer_mode_caps
+        lda $FFFF
+        asl
+        sta xfer_network
+        lda #0
+        sta xfer_suspended
         rts
 
-; Preserve CIO's complete result across the hardware restore.
+; CIO's complete result (A, X, Y, flags) is returned unchanged.
 disk_ciov
-        jsr CIOV
-        php
-        pha
-        tya
+        bit xfer_network
+        bmi disk_ciov_released
+        bit xfer_suspended
+        bmi disk_ciov_released
         pha
         txa
         pha
-        jsr xfer_restore_concurrent_io
+        ldy #XFER_SERVICE_SUSPEND
+        jsr xfer_call_service_y
+        lda #$80
+        sta xfer_suspended
         pla
         tax
         pla
-        tay
-        pla
-        plp
-        rts
+disk_ciov_released
+        jmp CIOV
 
 disk_copy_path
         ldy #XFER_PATH_LEN
@@ -2845,7 +2862,8 @@ crc_update_next
 xfer_table_ptr dta a(0)
 xfer_block_ptr dta a(0)
 xfer_saved_zero_page dta b(0,0,0,0,0,0)
-xfer_connected_pokey dta b($56,$A0,$00,$A0,$56,$A0,$00,$A0,$78)
+xfer_network dta b(0)
+xfer_suspended dta b(0)
 cmd_index dta b(0)
 cmd_char dta b(0)
 cmd_copy_base dta b(0)

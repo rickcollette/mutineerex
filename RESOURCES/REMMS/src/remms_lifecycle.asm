@@ -759,7 +759,11 @@ remms_status_online
         bmi remms_status_fail
         lda #REMMS_ERR_NONE
         sta remms_last_error
+        ; The carrier probe in remms_r_status can move the last pending byte
+        ; (a lone CR) from the handler into the FIFO. GET serves the FIFO
+        ; first, so report it too, or that byte waits for the next keystroke.
         lda remms_raw_ready
+        ora remms_fifo_count
         beq remms_status_waiting
         lda #1
         clc

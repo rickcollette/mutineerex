@@ -7,9 +7,6 @@
 INCLUDE "settings.bas"
 INCLUDE "areas.bas"
 
-DATA BaudCodes() BYTE = 8, 10, 12, 13, 14, 15
-DATA BaudRates() WORD = 300, 1200, 2400, 4800, 9600, 19200
-
 DIM Changed, Choice, Value, Status, Count, K, Found
 DIM MSect, MByte, CSect, CByte, Msgs, HMsg, BaseId, BaseMin, UserLevel
 DIM Blank(124) BYTE

@@ -87,6 +87,7 @@ FUNC FmailLoadNativeXfer(Direction)
 ENDFUNC
 
 FUNC FmailRunNativeXfer(Operation)
+  LOCAL Ok
   N = LEN(FileName$) : IF N < 1 OR N > 63 THEN RETURN 0
   POKE RemmsSession + 168, Operation
   POKE RemmsSession + 169, 2
@@ -96,7 +97,11 @@ FUNC FmailRunNativeXfer(Operation)
   POKE RemmsSession + 192, N
   FOR I = 1 TO N : POKE RemmsSession + 192 + I, PEEK(ADR(FileName$) + I) : NEXT I
   Q1 = USR(@REMMS_NATIVE_CALL0, DPEEK($890C))
-  RETURN PEEK(RemmsSession + 171) = 8 AND PEEK(RemmsSession + 172) = 0
+  Ok = PEEK(RemmsSession + 171) = 8 AND PEEK(RemmsSession + 172) = 0
+  ' A serial backend's R: can still be released after the overlay's last
+  ' disk CIO; rebuild it before the next modem exchange.
+  IF PEEK(RemmsPublic + 24) = 4 THEN Q1 = RemmsResume()
+  RETURN Ok
 ENDFUNC
 
 FUNC ValidatePeerCredential()

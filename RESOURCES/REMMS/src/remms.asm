@@ -32,6 +32,7 @@ REMMS_PAGER_KEY_OTHER      = 7
 
 ; Authoritative discovery contract.  Unlike the legacy page-three mirror,
 ; this record is covered by MEMLO and survives every DOS executable load.
+        ert *>REMMS_LOCATOR     ; resident code must not run into the locator
         org REMMS_LOCATOR
 remms_locator_record
         dta c'RLOC'

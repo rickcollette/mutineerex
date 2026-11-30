@@ -49,7 +49,15 @@ FUNC AskFileName()
     RETURN
   ENDIF
   Q2 = FileStorageArea(L$)
-  IF Q2 < 0 OR ResolveFileArea(Q2) <> 1
+  Q3 = -1
+  IF Q2 >= 0
+    ' AREAS.CFG is read from disk: release the 850/R-Verter concurrent
+    ' stream first, as ListFiles does, or the disk SIO breaks the line.
+    CloseModem()
+    Q3 = ResolveFileArea(Q2)
+    OpenModem()
+  ENDIF
+  IF Q3 <> 1
     PRINT #ModemCh; "FILE AREA CONFIGURATION ERROR"
     RETURN
   ENDIF
@@ -122,7 +130,14 @@ FUNC RunNativeTransfer(Direction, Protocol)
   POKE RemmsSession + 165, 82 : POKE RemmsSession + 166, 49
   POKE RemmsSession + 167, 1
   POKE RemmsSession + 168, Direction
-  POKE RemmsSession + 169, Protocol
+  ' Request protocol 1 is checksum XMODEM and 2 is XMODEM-CRC (the header
+  ' family ID stays 1). The menu offers XMODEM-CRC, so an upload requests
+  ' CRC with "C"; a download already follows the receiver's request.
+  IF Protocol = 1
+    POKE RemmsSession + 169, 2
+  ELSE
+    POKE RemmsSession + 169, Protocol
+  ENDIF
   POKE RemmsSession + 170, 0
   POKE RemmsSession + 171, 1
   POKE RemmsSession + 172, 0 : POKE RemmsSession + 173, 0 : POKE RemmsSession + 174, 0
@@ -136,6 +151,13 @@ FUNC RunNativeTransfer(Direction, Protocol)
     Q1 = USR(@REMMS_NATIVE_CALL0, DPEEK(RemmsApi + 93) + 3)
   ENDIF
   Q1 = RemmsRoute(2)
+  ' A serial backend's R: can still be released after the overlay's last
+  ' disk CIO; rebuild it before anything else reaches the caller.
+  OpenModem()
+  ' Discard protocol leftovers (a late ACK after a repeated "C", trailing
+  ' EOT/CAN) so they are not read as the next command.
+  PAUSE 30
+  DrainInput(0)
   RETURN Good
 ENDFUNC
 

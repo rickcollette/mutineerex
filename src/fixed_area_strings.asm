@@ -1,5 +1,7 @@
 ; Area-path strings are linked only into WFC, MESSAGE, and FILES. Keeping
 ; them out of MAINBBS and door programs preserves those modules' EOS heap.
+; These are per-command work buffers: they follow FIXED_STRING_SCRATCH, so
+; in FILES a native transfer overlay at $8900 may overwrite them.
 
         .export BIND_AREA_STRINGS
         .import fb_str_AREAPATH, fb_str_AREALINE

@@ -88,7 +88,7 @@ LF              = 10
 NH_CLOSED = 0
 NH_COMMAND = 1
 NH_DATA = 2
-NH_CAPS = $19                  ; external buffer, hangup, drain; no DTR/CRX
+NH_CAPS = $59                  ; external buffer, hangup, drain, network ($40); no DTR/CRX
 
         blk reloc main
 

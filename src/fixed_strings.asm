@@ -7,6 +7,7 @@
 ; string assignment, comparison, INPUT/PRINT and ADR operations.
 
         .export BIND_FIXED_STRINGS, REMMS_CALL0, REMMS_CALL1, REMMS_NATIVE_CALL0
+        .export FIXED_STRING_SCRATCH
 
         .import fb_str_SYSOPNAME, fb_str_MODEMINIT
         .import fb_str_DATADRIVE, fb_str_MSGDRIVE
@@ -21,56 +22,89 @@
         .import fb_str_BASENAME, fb_str_BASEDESC, fb_str_CTRLMSG
         .import fb_str_MIF, fb_str_MDF, fb_str_CDF
         .import fb_str_USERFILE, fb_str_SYSTEMFILE, fb_str_USERPASS
+        .import fb_var_STARTOPTION, fb_var_CONTROLCHAR
 
-.macro bind var, buffer
-        lda     #<buffer
-        sta     var
-        lda     #>buffer
-        sta     var+1
-        lda     #0
-        sta     buffer          ; empty string: length byte is zero
-.endmacro
-
+; Point each exBASIC string variable at its fixed buffer and make it empty.
+; A table plus one loop is ~300 bytes smaller than unrolled stores, which
+; matters to WFC's EOS-cartridge heap (HEAPA is page aligned after the code).
+;
+; DIM'd arrays live on the exBASIC heap, which in FILES starts above $8900
+; where the transfer overlay loads. The small arrays that must survive a
+; transfer are repointed at fixed storage below FIXED_STRING_SCRATCH; this
+; runs after their DIM, and the loop below clears them.
         .code
 .proc BIND_FIXED_STRINGS
-        bind fb_str_SYSOPNAME,  buf_sysopname
-        bind fb_str_MODEMINIT,  buf_modeminit
-        bind fb_str_DATADRIVE,  buf_datadrive
-        bind fb_str_MSGDRIVE,   buf_msgdrive
-        bind fb_str_TEXTDRIVE,  buf_textdrive
-        bind fb_str_FILEDRIVE,  buf_filedrive
-        bind fb_str_CFGFILE,    buf_cfgfile
-        bind fb_str_CFGTAG,     buf_cfgtag
-        bind fb_str_L,          buf_l
-        bind fb_str_S,          buf_s
-        bind fb_str_T,          buf_t
-        bind fb_str_SPEC,       buf_spec
-        bind fb_str_NAME,       buf_name
-        bind fb_str_ADDR,       buf_addr
-        bind fb_str_PROMPT,     buf_prompt
-        bind fb_str_PEERUPLOAD, buf_peerupload
-        bind fb_str_NOWDATE,    buf_nowdate
-        bind fb_str_NOWTIME,    buf_nowtime
-        bind fb_str_MSGNO,      buf_msgno
-        bind fb_str_SUBJ,       buf_subj
-        bind fb_str_MARKER,     buf_marker
-        bind fb_str_MDATE,      buf_mdate
-        bind fb_str_MTIME,      buf_mtime
-        bind fb_str_FROM,       buf_from
-        bind fb_str_TOWHO,      buf_towho
-        bind fb_str_FILENAME,   buf_filename
-        bind fb_str_BASENAME,   buf_basename
-        bind fb_str_BASEDESC,   buf_basedesc
-        bind fb_str_CTRLMSG,    buf_ctrlmsg
-        bind fb_str_MIF,        buf_mif
-        bind fb_str_MDF,        buf_mdf
-        bind fb_str_CDF,        buf_cdf
-        bind fb_str_USERFILE,   buf_userfile
-        bind fb_str_SYSTEMFILE, buf_systemfile
-        bind fb_str_USERPASS,   buf_userpass
+        ldx     #0
+@next:  lda     bind_table,x            ; variable slot
+        sta     @lo+1
+        clc
+        adc     #1
+        sta     @hi+1
+        lda     bind_table+1,x
+        sta     @lo+2
+        adc     #0
+        sta     @hi+2
+        lda     bind_table+2,x          ; buffer
+        sta     @clr+1
+@lo:    sta     $FFFF
+        lda     bind_table+3,x
+        sta     @clr+2
+@hi:    sta     $FFFF
+        lda     #0
+@clr:   sta     $FFFF                   ; empty string: length byte is zero
+        inx
+        inx
+        inx
+        inx
+        cpx     #bind_table_end - bind_table
+        bne     @next
+        ldx     #arr_end - arr_startoption - 1
+@zero:  sta     arr_startoption,x       ; A is still zero
+        dex
+        bpl     @zero
         ldx     #0
         rts
 .endproc
+
+bind_table:
+        .word   fb_str_SYSOPNAME,   buf_sysopname
+        .word   fb_str_MODEMINIT,   buf_modeminit
+        .word   fb_str_DATADRIVE,   buf_datadrive
+        .word   fb_str_MSGDRIVE,    buf_msgdrive
+        .word   fb_str_TEXTDRIVE,   buf_textdrive
+        .word   fb_str_FILEDRIVE,   buf_filedrive
+        .word   fb_str_CFGFILE,     buf_cfgfile
+        .word   fb_str_CFGTAG,      buf_cfgtag
+        .word   fb_str_L,           buf_l
+        .word   fb_str_S,           buf_s
+        .word   fb_str_T,           buf_t
+        .word   fb_str_SPEC,        buf_spec
+        .word   fb_str_NAME,        buf_name
+        .word   fb_str_ADDR,        buf_addr
+        .word   fb_str_PROMPT,      buf_prompt
+        .word   fb_str_PEERUPLOAD,  buf_peerupload
+        .word   fb_str_NOWDATE,     buf_nowdate
+        .word   fb_str_NOWTIME,     buf_nowtime
+        .word   fb_str_MSGNO,       buf_msgno
+        .word   fb_str_SUBJ,        buf_subj
+        .word   fb_str_MARKER,      buf_marker
+        .word   fb_str_MDATE,       buf_mdate
+        .word   fb_str_MTIME,       buf_mtime
+        .word   fb_str_FROM,        buf_from
+        .word   fb_str_TOWHO,       buf_towho
+        .word   fb_str_FILENAME,    buf_filename
+        .word   fb_str_BASENAME,    buf_basename
+        .word   fb_str_BASEDESC,    buf_basedesc
+        .word   fb_str_CTRLMSG,     buf_ctrlmsg
+        .word   fb_str_MIF,         buf_mif
+        .word   fb_str_MDF,         buf_mdf
+        .word   fb_str_CDF,         buf_cdf
+        .word   fb_str_USERFILE,    buf_userfile
+        .word   fb_str_SYSTEMFILE,  buf_systemfile
+        .word   fb_str_USERPASS,    buf_userpass
+        .word   fb_var_STARTOPTION, arr_startoption
+        .word   fb_var_CONTROLCHAR, arr_controlchar
+bind_table_end:
 
 ; REMMS 1.10 deliberately publishes the Atari BASIC USR convention: its
 ; entry points pull an argument count and arguments from the CPU stack and
@@ -142,6 +176,12 @@ remms_value:   .word 0
 
 ; One length byte followed by the maximum number of characters.
 ; HEAPA is below EXB_FREE, so FRE() automatically excludes these buffers.
+;
+; FILES and FMNET load the native transfer overlay at $8900-$9C1F, over the
+; top of their own HEAPA. Everything a transfer must preserve comes first;
+; only per-command scratch (L$, S$, T$, Spec$, then the area-path work
+; buffers linked after this file) may extend past $8900. tools/build.py
+; audits FIXED_STRING_SCRATCH <= $8900 for every overlay-loading module.
         .segment "HEAPA"
 buf_sysopname:  .res 41         ; 40
 buf_modeminit:  .res 81         ; 80
@@ -151,10 +191,6 @@ buf_textdrive:  .res 31         ; 30
 buf_filedrive:  .res 31         ; 30
 buf_cfgfile:    .res 17         ; 16
 buf_cfgtag:     .res 15         ; MUTINREX CFG 1 (14)
-buf_l:          .res 121        ; 120, original L$
-buf_s:          .res 256        ; unrestricted disk/work input
-buf_t:          .res 121        ; 120, original TEMP$
-buf_spec:       .res 121        ; command number list
 buf_name:       .res 41         ; 40
 buf_addr:       .res 41         ; 40
 buf_prompt:     .res 46         ; 45
@@ -178,3 +214,12 @@ buf_cdf:        .res 49         ; callers path
 buf_userfile:   .res 49         ; users path
 buf_systemfile: .res 49         ; system metadata path
 buf_userpass:   .res 7          ; PASSWORD,LEVEL while reading
+arr_startoption: .res 3         ; StartOption(2) BYTE
+arr_controlchar: .res 3         ; ControlChar(2) BYTE
+arr_end:
+; Per-command scratch: nothing here survives a native transfer.
+FIXED_STRING_SCRATCH:
+buf_l:          .res 121        ; 120, original L$
+buf_s:          .res 256        ; unrestricted disk/work input
+buf_t:          .res 121        ; 120, original TEMP$
+buf_spec:       .res 121        ; command number list
