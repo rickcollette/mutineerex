@@ -3,8 +3,9 @@
 ' ====================================================================
 ' USERS.DAT is a text file with three lines for each user: name, city
 ' and PASSWORD,LEVEL (letters are stored in uppercase). Level 0 disables
-' an account. User record 1
-' and the configured sysop are always level 9.
+' an account. The configured sysop is always level 9. The first account
+' is stored at level 9 only when it is made at the BBS keyboard; a remote
+' caller who registers on an empty board starts at level 1 like anyone.
 ' The sysop can edit it on a PC with tools/atascii.py.
 
 ' True if S$ and Name$ are the same name, ignoring upper/lower case
@@ -48,7 +49,7 @@ FUNC FindUser()
             Name$ = From$
             Addr$ = T$[1, 40]
             UserPass$ = S$[1, 4]
-            IF Dir = 1 OR NameIsSysop() THEN UserLevel = 9
+            IF NameIsSysop() THEN UserLevel = 9
             EXIT
           ENDIF
         ENDIF
@@ -93,6 +94,22 @@ FUNC GetPassword()
   NoEcho = 0
 ENDFUNC
 
+' True when L$ is safe to show to other callers and on the console:
+' characters 32-124 only (ATASCII 125-127 clear the screen, delete and
+' tab) and no space at either end.  Names and cities are shown to others,
+' so they must not carry escape sequences or screen controls, or pass for
+' another user's name.
+FUNC PlainLine()
+  Q2 = LEN(L$)
+  Q5 = ADR(L$)
+  IF PEEK(Q5 + 1) = 32 OR PEEK(Q5 + Q2) = 32 THEN RETURN 0
+  FOR Q1 = 1 TO Q2
+    Q3 = PEEK(Q5 + Q1)
+    IF Q3 < 32 OR Q3 > 124 THEN RETURN 0
+  NEXT Q1
+  RETURN 1
+ENDFUNC
+
 ' Registers Name$ as a new user.  Returns 1 when done
 FUNC Register()
   Il = 40
@@ -100,7 +117,7 @@ FUNC Register()
     PRINT #ModemCh; "From City,State >";
     GLine()
     IF Lost THEN RETURN 0
-    IF LEN(L$) >= 3 THEN EXIT
+    IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
   LOOP
   Addr$ = L$
   PRINT #ModemCh; "You are "; Name$
@@ -144,8 +161,9 @@ FUNC Register()
     IF ERR() <> 1 THEN EXIT
     INC Dir
   LOOP
+  ' The first account is the sysop only when made at the BBS keyboard
   BFlag = 0
-  IF Dir = 0 THEN BFlag = 1
+  IF Dir = 0 AND LocalMode THEN BFlag = 1
   POINT #FileCh, NoteSect, NoteByte
   PRINT #FileCh; Name$
   PRINT #FileCh; Addr$
@@ -194,7 +212,7 @@ FUNC UserLogin()
       PRINT #ModemCh; "Enter your Name >";
       GLine()
       IF Lost THEN RETURN 0
-      IF LEN(L$) >= 3 THEN EXIT
+      IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
     LOOP
     Name$ = L$
     IF FindUser()
@@ -287,18 +305,12 @@ FUNC ManageUsers()
   St = ERR()
   BufLen = 0
   BFlag = 0
-  Upto = 0
   IF St = 1
     DO
       INPUT #FileCh, S$
       IF ERR() <> 1 THEN EXIT
       IF S$ = "*" THEN EXIT
-      INC Upto
       SameTarget()
-      IF Dir AND Upto = 1 AND From <> 9
-        BFlag = 2
-        EXIT
-      ENDIF
       T$ = S$
       IF BufLen + LEN(T$) + 1 > BufSize
         St = 162
@@ -349,9 +361,7 @@ FUNC ManageUsers()
     LogCheck()
   ENDIF
   OpenModem()
-  IF BFlag = 2
-    PRINT #ModemCh; "USER 1 IS ALWAYS LEVEL 9"
-  ELIF NOT BFlag
+  IF NOT BFlag
     PRINT #ModemCh; "USER NOT FOUND"
   ELIF St <> 1
     PRINT #ModemCh; "ERROR "; St; " UPDATING USERS"

@@ -39,6 +39,7 @@ ICAX2Z  = $002B
 MEMLO   = $02E7
 DVSTAT  = $02EA
 HATABS  = $031A
+RTCLOK1 = $13                  ; middle jiffy byte, ~4.3 s per step
 DCB     = $0300
 DDEVIC  = DCB
 DUNIT   = DCB+1
@@ -110,6 +111,8 @@ nh_rx_count     dta b(0)
 nh_cmd_pos      dta b(0)
 nh_cmd_code     dta b(0)
 nh_io_byte      dta b(0)
+nh_ring_tick    dta b(0)       ; RTCLOK1 at the last queued RING
+nh_drain_left   dta b(0)
 nh_count        dta a(0)
 nh_net_status   dta b(0,0,0,0) ; avail lo/hi, connected, extended error
 nh_reloc_vectors dta a(nh_table,nh_net_status,nh_io_byte,nh_listener_spec)
@@ -221,6 +224,17 @@ nh_status_data_poll
         bcs nh_status_return
         lda nh_net_status+2
         bne nh_status_data_connected
+        ; The peer closed the TCP session. Behave like a Hayes modem on carrier
+        ; loss: release the FujiNet client and return to command mode, then
+        ; report NO CARRIER once, so later AT commands get OK even if no
+        ; XIO 34 hangup follows.
+        jsr nh_close_client
+        lda #NH_COMMAND
+        sta nh_mode
+        lda #0
+        sta nh_cmd_pos
+        sta nh_cmd_code
+        jsr nh_clear_rx
         jmp nh_err_no_carrier
 nh_status_data_connected
         lda nh_net_status
@@ -239,6 +253,13 @@ nh_status_command
         bne nh_status_caller
         beq nh_status_report
 nh_status_caller
+        ; Ring at a modem's cadence, not on every poll. A pending peer that
+        ; queued RING per STATUS kept WFC's AT-sync drain busy forever while
+        ; a caller waited during modem initialization.
+        lda RTCLOK1
+        cmp nh_ring_tick
+        beq nh_status_report
+        sta nh_ring_tick
         jsr nh_queue_ring
 
 nh_status_report
@@ -389,6 +410,7 @@ nh_command_execute
 nh_command_answer
         jsr nh_accept
         bcs nh_command_no_carrier
+        jsr nh_drain_network
         lda #NH_DATA
         sta nh_mode
         jsr nh_queue_connect
@@ -437,6 +459,28 @@ nh_open_listener
 nh_sio_fail
         sec
         rts
+
+; FujiNet keeps its TCP receive buffer across client close and accept, so a
+; dropped caller's unread bytes would become the next caller's keystrokes.
+; Discard what is pending at answer time (bounded: 64 reads).
+nh_drain_network
+        lda nh_rx_capacity
+        beq nh_drain_done
+        lda #64
+        sta nh_drain_left
+nh_drain_loop
+        jsr nh_poll_network
+        bcs nh_drain_done
+        lda nh_net_status
+        ora nh_net_status+1
+        beq nh_drain_done
+        jsr nh_read_network
+        bcs nh_drain_done
+        jsr nh_clear_rx
+        dec nh_drain_left
+        bne nh_drain_loop
+nh_drain_done
+        jmp nh_clear_rx
 
 nh_poll_network
         lda #FN_NET
@@ -689,6 +733,9 @@ nh_install
         sta nh_mode
         sta nh_rx_capacity
         sta nh_rx_count
+        lda RTCLOK1
+        eor #$FF
+        sta nh_ring_tick
         ldx #0
         ldy #12
 nh_find_handler

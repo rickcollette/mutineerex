@@ -305,7 +305,7 @@ FUNC EditConfigUser()
     Pass$ = UCASE$(In$)
   ENDIF
   UserLevel = AskNumber(UserLevel, 0, 9)
-  IF Count = 1 OR UCASE$(OldName$) = UCASE$(SysopName$) OR UCASE$(NewName$) = UCASE$(SysopName$) THEN UserLevel = 9
+  IF UCASE$(OldName$) = UCASE$(SysopName$) OR UCASE$(NewName$) = UCASE$(SysopName$) THEN UserLevel = 9
   Target$ = OldName$
   RewriteConfigUser(0)
   IF Status = 1 THEN PRINT "USER UPDATED" ELSE ShowError()
@@ -319,12 +319,12 @@ FUNC SetConfigUserAccess(NewLevel)
   IF Target$ = "" THEN RETURN
   FindConfigUser()
   IF NOT Found THEN PRINT "USER NOT FOUND" : PauseForKey() : RETURN
-  IF NewLevel = 0 AND (Value = 1 OR UCASE$(Name$) = UCASE$(SysopName$))
+  IF NewLevel = 0 AND UCASE$(Name$) = UCASE$(SysopName$)
     PRINT "THE SYSOP CANNOT BE BANNED" : PauseForKey() : RETURN
   ENDIF
   NewName$ = Name$
   UserLevel = NewLevel
-  IF Value = 1 OR UCASE$(Name$) = UCASE$(SysopName$) THEN UserLevel = 9
+  IF UCASE$(Name$) = UCASE$(SysopName$) THEN UserLevel = 9
   Target$ = Name$
   RewriteConfigUser(0)
   IF Status = 1
@@ -342,7 +342,7 @@ FUNC RemoveConfigUser()
   IF Target$ = "" THEN RETURN
   FindConfigUser()
   IF NOT Found THEN PRINT "USER NOT FOUND" : PauseForKey() : RETURN
-  IF Value = 1 OR UCASE$(Name$) = UCASE$(SysopName$)
+  IF UCASE$(Name$) = UCASE$(SysopName$)
     PRINT "THE SYSOP CANNOT BE REMOVED" : PauseForKey() : RETURN
   ENDIF
   PRINT "REMOVE "; Name$; " (Y/N) >";

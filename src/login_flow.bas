@@ -8,7 +8,27 @@ FUNC LoginCaller()
   DO
     C = GetRawChr()
     IF Lost THEN NoEcho = 0 : RETURN 0
-    IF C = 253 THEN NoEcho = 0 : RETURN 3
+    ' Telnet clients such as SyncTERM open with IAC (255) negotiation, e.g.
+    ' IAC DO ($FD) SGA.  Skip the command and its option byte, or a whole
+    ' IAC SB ... IAC SE subnegotiation, so none of it is taken as a
+    ' terminal-type key.  No inbound peer sends a bare $FD here: ExpressNet
+    ' nodes always dial out to the hub.
+    IF C = 255
+      C = GetRawChr()
+      IF C >= 251 AND C <= 254
+        C = GetRawChr()
+      ELIF C = 250
+        DO
+          C = GetRawChr()
+          IF Lost THEN EXIT
+          IF C = 255
+            C = GetRawChr()
+            IF C = 240 OR Lost THEN EXIT
+          ENDIF
+        LOOP
+      ENDIF
+      C = 0
+    ENDIF
     IF C = 155
       NoEcho = 0
       AMode = 32

@@ -222,11 +222,15 @@ city        up to 40 characters
 password,level    4 uppercase characters, comma, access level 0 through 9
 ```
 
-Names are compared without regard to case. The first record is user 1 and is
-always treated as level 9; later users are appended at level 1. Every record
+Names are compared without regard to case. New users are appended at level
+1, except the first account made at the BBS keyboard (or in CONFIG), which is
+stored at level 9; a caller who registers on an empty board gets level 1. Every
+record
 must contain the comma and a level from 0 through 9. Level 0 is banned or
 disabled and cannot log in. The account named by the SysOp setting is always
-treated as level 9. A line containing only `*` follows the last record; the
+treated as level 9. Names and cities typed by callers contain only
+characters 32 through 124 and no space at either end. A line containing only
+`*` follows the last record; the
 remaining preallocated bytes are unused. Older grow-as-needed files without
 the marker remain readable and receive a marker when updated.
 

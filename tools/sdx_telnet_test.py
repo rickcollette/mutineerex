@@ -376,6 +376,12 @@ def main() -> int:
             # Real terminals may send negotiation bytes, escape sequences, or
             # an accidental key before RETURN.  Terminal detection must ignore
             # them without repainting and flooding the caller's screen.
+            # SyncTERM's telnet opening includes IAC DO ($FD), which once
+            # dropped the caller back to WFC without a hangup.
+            wire.sock.sendall(
+                b"\xff\xfd\x03\xff\xfb\x18\xff\xfb\x1f\xff\xfd\x01"
+                b"\xff\xfb\x00\xff\xfd\x00"
+            )
             wire.sock.sendall(b"xyz")
             wire.send_line("")
             wire.expect(b"Do you require Line Feeds", 30.0)

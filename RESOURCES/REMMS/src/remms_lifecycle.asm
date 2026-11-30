@@ -539,11 +539,14 @@ remms_r_xio_concurrent
 remms_close_impl
         lda #0
         sta remms_close_error_flag
-        lda remms_r_open
-        beq remms_close_physical_step
         lda remms_session_block+REMMS_S_ONLINE
         cmp #1
         bne remms_close_physical_step
+        ; A suspended call (module RUN, disk I/O) has already released R:
+        ; but is still online. It must be hung up too, or a logoff leaves the
+        ; caller connected and WFC's modem sync reaches them as data.
+        lda remms_r_open
+        beq remms_close_hangup_reopen
         ; XIO 34 is illegal while the 850 is in concurrent mode. End that
         ; stream, acquire a short block-mode session, drop DTR, then close.
         jsr remms_close_physical

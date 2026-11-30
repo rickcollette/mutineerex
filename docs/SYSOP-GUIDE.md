@@ -153,16 +153,20 @@ Type `D1:/remms.com` then `D1:/wfc.com` (or restart the computer to let exOS sta
 appears press **SELECT**: this logs you on at the keyboard (local mode).
 Press RETURN; the Atari keyboard supplies native ATASCII RETURN 155, so local
 mode selects the `.ATA` screens. Enter the sysop account name you set in
-CONFIG, answer Y to register, and choose a 4 character password. Do this before
-allowing public calls: the first account registered is user 1 and is always
-level 9.
+CONFIG, answer Y to register, and choose a 4 character password. The first
+account made at the keyboard is stored at level 9. A caller who registers
+first on an empty board gets level 1 like any other caller.
 
 The configured sysop name can only be registered at the keyboard, never by a
-caller. Both user 1 and the configured account are always level 9 and cannot
-be downgraded. Logged on with either, you can moderate every message and file
+caller. The configured account is always level 9 and cannot be downgraded.
+Logged on with a level 9 account, you can moderate every message and file
 and change user access levels with Z. CONFIG's User Editor can instead
-create the sysop before the first BBS run; the first user and the configured
-sysop are forced to level 9.
+create the sysop before the first BBS run; the first user it adds and the
+configured sysop are stored at level 9.
+
+Callers' names and cities may contain only printable characters (no escape
+codes, Atari screen controls or inverse characters) and no space at either
+end; the prompt is repeated until they type one.
 
 ## 4. CONFIG managers
 
@@ -252,8 +256,8 @@ cherries, triples, bells, bars and sevens. Each game starts a visit with
 
 New and Edit manage the complete three-line user record: name, city,
 four-character password and level. Approve sets level 1; Ban sets level 0;
-Remove deletes the record. User 1 and the configured sysop cannot be banned
-or removed and remain level 9.
+Remove deletes the record. The configured sysop cannot be banned or removed
+and remains level 9; other level 9 accounts, user 1 included, can be changed.
 
 ## 5. Running the board
 
@@ -498,8 +502,9 @@ exactly **4 characters** (letters are not case sensitive). A name not in
 chooses the password twice. Three wrong passwords end the call.
 
 `USERS.DAT` is a preallocated 100-sector file with three lines per user:
-name, city, and `PASSWORD,LEVEL`; `*` marks the end. User 1 is always level
-9 and later callers start at level 1. Use CONFIG's User Editor to list,
+name, city, and `PASSWORD,LEVEL`; `*` marks the end. Callers start at level
+1; only the first account made at the keyboard and the configured sysop are
+level 9. Use CONFIG's User Editor to list,
 create, rename, edit, approve, ban or remove accounts. The editor maintains
 the marker and allocation. Main command Z remains available to level-9
 operators for quick access-level changes.
