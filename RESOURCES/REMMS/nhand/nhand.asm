@@ -5,7 +5,7 @@
 ;   OPEN R:      -> OPEN N:TCP://:6507 (listening TCP server)
 ;   pending peer -> RING
 ;   ATA          -> NET_ACCEPT, CONNECT 19200
-;   GET/PUT      -> NET_READ/NET_WRITE
+;   GET/PUT      -> NET_READ/NET_WRITE (PUT is batched, see nh_flush_tx)
 ;   XIO 34/$80   -> NET_CLOSE_CLIENT (listener remains open)
 ;   XIO 43       -> FujiNet clock APETIME_GETTIME into the caller's 6-byte buf
 ;
@@ -89,6 +89,7 @@ NH_CLOSED = 0
 NH_COMMAND = 1
 NH_DATA = 2
 NH_CAPS = $59                  ; external buffer, hangup, drain, network ($40); no DTR/CRX
+NH_TX_SIZE = 32                ; tail of the XIO 40 buffer that batches output
 
         blk reloc main
 
@@ -113,9 +114,10 @@ nh_cmd_code     dta b(0)
 nh_io_byte      dta b(0)
 nh_ring_tick    dta b(0)       ; RTCLOK1 at the last queued RING
 nh_drain_left   dta b(0)
+nh_tx_count     dta b(0)
 nh_count        dta a(0)
 nh_net_status   dta b(0,0,0,0) ; avail lo/hi, connected, extended error
-nh_reloc_vectors dta a(nh_table,nh_net_status,nh_io_byte,nh_listener_spec)
+nh_reloc_vectors dta a(nh_table,nh_net_status,nh_listener_spec)
 
 ; ---------------------------------------------------------------------------
 ; CIO entries
@@ -157,6 +159,7 @@ nh_close
         bne nh_close_open
         jmp nh_err_not_open
 nh_close_open
+        jsr nh_flush_tx
         lda #0
         sta nh_opened
         jsr nh_clear_rx
@@ -206,8 +209,25 @@ nh_put_open
 nh_put_closed
         jmp nh_err_not_open
 
+; One FujiNet SIO command per output byte limited a connected caller to a few
+; dozen characters per second. Data bytes are queued and sent as one NET_WRITE
+; when the queue fills, at each CR, and before any STATUS (every input wait),
+; hangup or close, so prompts and echo still reach the caller at once.
 nh_put_data
-        jmp nh_write_byte
+        ldy nh_tx_count
+        lda nh_io_byte
+nh_tx_store
+        sta $FFFF,y
+        iny
+        sty nh_tx_count
+        cpy #NH_TX_SIZE
+        bcs nh_put_flush
+        cmp #CR
+        bne nh_put_queued
+nh_put_flush
+        jmp nh_flush_tx
+nh_put_queued
+        jmp nh_ok
 
 nh_status
         lda nh_opened
@@ -218,6 +238,9 @@ nh_status_open
         cmp #NH_DATA
         bne nh_status_command
 nh_status_data_poll
+        jsr nh_flush_tx
+        tya
+        bmi nh_status_return
         lda nh_rx_count
         bne nh_status_report
         jsr nh_poll_network
@@ -283,7 +306,9 @@ nh_status_return
 nh_special
         lda ICCOMZ
         cmp #XIO_IDENTIFY
-        beq nh_identify
+        bne nh_special_not_identify
+        jmp nh_identify
+nh_special_not_identify
         cmp #XIO_CLOCK
         bne nh_special_not_clock
         jmp nh_clock
@@ -307,12 +332,23 @@ nh_special_open
 nh_special_ok
         jmp nh_ok
 
+; XIO 40 lends one buffer: the head is the RX ring, the last NH_TX_SIZE bytes
+; are the output queue.
 nh_concurrent
         lda ICBLHZ
         bne nh_special_bad
         lda ICBLLZ
+        sec
+        sbc #NH_TX_SIZE
+        bcc nh_special_bad
         beq nh_special_bad
         sta nh_rx_capacity
+        clc
+        adc ICBALZ
+        sta nh_tx_store+1
+        lda ICBAHZ
+        adc #0
+        sta nh_tx_store+2
         lda ICBALZ
         sta nh_rx_load+1
         sta nh_rx_store+1
@@ -330,6 +366,7 @@ nh_control
         beq nh_special_ok
         cmp #$80
         bne nh_special_bad
+        jsr nh_flush_tx
         jsr nh_close_client
         lda #NH_COMMAND
         sta nh_mode
@@ -436,9 +473,9 @@ nh_open_listener
         sta DCOMND
         lda #SIO_WRITE
         sta DSTATS
-        lda nh_reloc_vectors+6
+        lda nh_reloc_vectors+4
         sta DBUFL
-        lda nh_reloc_vectors+7
+        lda nh_reloc_vectors+5
         sta DBUFH
         lda #0
         sta DBYTL
@@ -557,11 +594,17 @@ nh_read_fail
         sec
         rts
 
-nh_write_byte
-        lda #1
+; Send the queued output as one NET_WRITE. Returns the SIO status in Y.
+nh_flush_tx
+        lda nh_tx_count
+        bne nh_flush_send
+        ldy #CIO_SUCC
+        rts
+nh_flush_send
         sta nh_count
         lda #0
         sta nh_count+1
+        sta nh_tx_count
         lda #FN_NET
         sta DDEVIC
         lda #1
@@ -570,9 +613,9 @@ nh_write_byte
         sta DCOMND
         lda #SIO_WRITE
         sta DSTATS
-        lda nh_reloc_vectors+4
+        lda nh_tx_store+1
         sta DBUFL
-        lda nh_reloc_vectors+5
+        lda nh_tx_store+2
         sta DBUFH
         jsr nh_set_count
         jsr SIOV
@@ -634,6 +677,7 @@ nh_clear_rx
         sta nh_rx_head
         sta nh_rx_tail
         sta nh_rx_count
+        sta nh_tx_count
         rts
 
 nh_queue_byte
@@ -659,38 +703,23 @@ nh_queue_drop
         pla
         rts
 
+nh_queue_ring
+        ldx #nh_rsp_ring-nh_rsp_ok
+        bne nh_queue_text
+nh_queue_connect
+        ldx #nh_rsp_connect-nh_rsp_ok
+        bne nh_queue_text
+nh_queue_no_carrier
+        ldx #nh_rsp_no_carrier-nh_rsp_ok
+        bne nh_queue_text
 nh_queue_ok
         ldx #0
-nh_queue_ok_loop
+nh_queue_text
         lda nh_rsp_ok,x
         beq nh_queue_done
         jsr nh_queue_byte
         inx
-        bne nh_queue_ok_loop
-nh_queue_ring
-        ldx #0
-nh_queue_ring_loop
-        lda nh_rsp_ring,x
-        beq nh_queue_done
-        jsr nh_queue_byte
-        inx
-        bne nh_queue_ring_loop
-nh_queue_connect
-        ldx #0
-nh_queue_connect_loop
-        lda nh_rsp_connect,x
-        beq nh_queue_done
-        jsr nh_queue_byte
-        inx
-        bne nh_queue_connect_loop
-nh_queue_no_carrier
-        ldx #0
-nh_queue_nc_loop
-        lda nh_rsp_no_carrier,x
-        beq nh_queue_done
-        jsr nh_queue_byte
-        inx
-        bne nh_queue_nc_loop
+        bne nh_queue_text
 nh_queue_done
         rts
 
