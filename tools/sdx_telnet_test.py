@@ -620,7 +620,11 @@ def main() -> int:
             wire.send_line("T123")
             wire.expect(b"Type it again >", 45.0)
             wire.send_line("T123")
-            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0)
+            # Registration writes USERS.DAT, saves the caller, prints the
+            # welcome text and loads MAINBBS.  Over emulated FujiNet every
+            # output byte is its own SIO command (1-2 frames each), so this
+            # step measures 55-60 s on EOS; 60 s failed intermittently.
+            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0)
             toggle_start = len(wire.data)
             wire.send_line("L")
             wire.expect(b"LINE-FEED ON\r\n", 30.0, toggle_start)
@@ -758,6 +762,17 @@ def main() -> int:
                         address = hatabs[offset + 1] | hatabs[offset + 2] << 8
                         devices.append(f"{chr(hatabs[offset])}:${address:04X}")
                 failures.append("HATABS at failure: " + ", ".join(devices))
+                # Where the CPU is, plus a short trail of stack bytes (return
+                # addresses) to place it in REMMS, a handler, or BASIC.
+                mark = len(proc.debugger_text())
+                send_debugger_command(proc, "r")
+                time.sleep(0.3)
+                regs = [line.strip() for line in proc.debugger_text()[mark:].splitlines()
+                        if "A=" in line and "S=" in line]
+                if regs:
+                    sp = int(regs[-1].split("S=")[1][:2], 16)
+                    stack = read_memory(proc, 0x0100 + sp + 1, min(24, 0xFF - sp))
+                    failures.append(f"CPU at failure: {regs[-1]} stack={stack.hex(' ')}")
                 locator = read_memory(proc, 0x3EB0, 16)
                 public = locator[10] | locator[11] << 8
                 session = locator[12] | locator[13] << 8
