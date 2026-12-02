@@ -51,7 +51,6 @@ DO
   Choice = VAL(In$)
   IF Choice >= 1 AND Choice <= 6
     ToggleGroup(Choice - 1)
-    EnsureMandatorySelection()
   ELIF In$ = "P"
     PickFiles()
   ELIF In$ = "R"
@@ -123,31 +122,26 @@ FUNC EnsureMandatorySelection()
       IF PEEK(ADR(F$) + C) = 58 OR PEEK(ADR(F$) + C) = 47 OR PEEK(ADR(F$) + C) = 92 OR PEEK(ADR(F$) + C) = 62 THEN P = C
     NEXT C
     IF P > 0 AND P < LEN(F$)
+      Code = UCASE$(F$[1, P]) = UCASE$(TextDrive$)
       Name$ = UCASE$(F$[P + 1, LEN(F$) - P])
+      P = INSTR(Name$, ".")
       Status = 0
-      IF Name$ = "WFC.COM" OR Name$ = "MAINBBS.COM" OR Name$ = "MESSAGE.COM" THEN Status = 1
-      IF Name$ = "MSGSAVE.COM" OR Name$ = "MAIL.COM" OR Name$ = "FSE.COM" THEN Status = 1
-      IF Name$ = "FILES.COM" OR Name$ = "DOORS.COM" OR Name$ = "JOBS.COM" THEN Status = 1
-      IF Name$ = "FMAIL.COM" OR Name$ = "FMNET.COM" OR Name$ = "WFCLOAD.COM" THEN Status = 1
-      IF Name$ = "BJACK.COM" OR Name$ = "SLOTS.COM" OR Name$ = "REMMS.COM" THEN Status = 1
-      FOR G = 0 TO 7
-        IF G = 0 THEN T$ = "WFC"
-        IF G = 1 THEN T$ = "WELC"
-        IF G = 2 THEN T$ = "BULL"
-        IF G = 3 THEN T$ = "FUNC"
-        IF G = 4 THEN T$ = "HELP"
-        IF G = 5 THEN T$ = "MESGM"
-        IF G = 6 THEN T$ = "FILEM"
-        IF G = 7 THEN T$ = "NEWU"
-        S$ = T$ : S$ =+ ".ATA"
-        IF Name$ = S$ THEN Status = 1
-        S$ = T$ : S$ =+ ".TXT"
-        IF Name$ = S$ THEN Status = 1
-      NEXT G
-      IF Status
-        Selected(K) = 0
-        IF UCASE$(F$[1, P]) = UCASE$(TextDrive$) THEN Selected(K) = 1
+      IF P > 1
+        Ext$ = Name$[P + 1, LEN(Name$) - P]
+        T$ = "|" : T$ =+ Name$[1, P - 1] : T$ =+ "|"
+        IF Ext$ = "COM"
+          S$ = "|WFC|MAINBBS|MESSAGE|MSGSAVE|MAIL|FSE|"
+          IF INSTR(S$, T$) THEN Status = 1
+          S$ = "|FILES|DOORS|JOBS|FMAIL|FMNET|WFCLOAD|"
+          IF INSTR(S$, T$) THEN Status = 1
+          S$ = "|BJACK|SLOTS|REMMS|"
+          IF INSTR(S$, T$) THEN Status = 1
+        ELIF Ext$ = "ATA" OR Ext$ = "TXT"
+          S$ = "|WFC|WELC|BULL|FUNC|HELP|MESGM|FILEM|NEWU|"
+          IF INSTR(S$, T$) THEN Status = 1
+        ENDIF
       ENDIF
+      IF Status THEN Selected(K) = Code
     ENDIF
   NEXT K
 ENDFUNC
@@ -451,7 +445,6 @@ FUNC PickFiles()
     IF Choice >= 1 AND Choice <= 9
       K = Page * 9 + Choice - 1
       IF K < Count THEN Selected(K) = NOT Selected(K)
-      EnsureMandatorySelection()
     ELIF In$ = "N" AND (Page + 1) * 9 < Count
       INC Page
     ELIF In$ = "P" AND Page > 0
