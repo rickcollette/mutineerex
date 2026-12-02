@@ -11,11 +11,11 @@ IF NOT LoadSystemMeta() THEN END
 FileLoop()
 IF Lost
   SaveSystemMeta()
-  FileName$ = "D1:wfc.com"
+  FileName$ = TextDrive$ : FileName$ =+ "wfc.com"
   Q1 = ResolveCachePath()
   RunModule(1)
 ENDIF
-FileName$ = "D1:mainbbs.com"
+FileName$ = TextDrive$ : FileName$ =+ "mainbbs.com"
 Q1 = ResolveCachePath()
 RunModule(3)
 

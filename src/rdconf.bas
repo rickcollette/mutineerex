@@ -51,6 +51,7 @@ DO
   Choice = VAL(In$)
   IF Choice >= 1 AND Choice <= 6
     ToggleGroup(Choice - 1)
+    EnsureMandatorySelection()
   ELIF In$ = "P"
     PickFiles()
   ELIF In$ = "R"
@@ -108,6 +109,47 @@ FUNC CacheName$()
   NEXT Ch
   IF Q > 0 AND Q < LEN(Drive$) THEN RETURN Drive$[Q + 1, LEN(Drive$) - Q]
   RETURN ""
+ENDFUNC
+
+' Core modules and caller-facing screens are one system asset set. They come
+' from General Config's SYSTEM path and are mandatory whenever RAM cache is
+' enabled; similarly named files on another disk are not allowed to override
+' that configured source.
+FUNC EnsureMandatorySelection()
+  FOR K = 0 TO Count - 1
+    F$ = $(ADR(FileSpecs) + K * 48)
+    P = 0
+    FOR C = 1 TO LEN(F$)
+      IF PEEK(ADR(F$) + C) = 58 OR PEEK(ADR(F$) + C) = 47 OR PEEK(ADR(F$) + C) = 92 OR PEEK(ADR(F$) + C) = 62 THEN P = C
+    NEXT C
+    IF P > 0 AND P < LEN(F$)
+      Name$ = UCASE$(F$[P + 1, LEN(F$) - P])
+      Status = 0
+      IF Name$ = "WFC.COM" OR Name$ = "MAINBBS.COM" OR Name$ = "MESSAGE.COM" THEN Status = 1
+      IF Name$ = "MSGSAVE.COM" OR Name$ = "MAIL.COM" OR Name$ = "FSE.COM" THEN Status = 1
+      IF Name$ = "FILES.COM" OR Name$ = "DOORS.COM" OR Name$ = "JOBS.COM" THEN Status = 1
+      IF Name$ = "FMAIL.COM" OR Name$ = "FMNET.COM" OR Name$ = "WFCLOAD.COM" THEN Status = 1
+      IF Name$ = "BJACK.COM" OR Name$ = "SLOTS.COM" OR Name$ = "REMMS.COM" THEN Status = 1
+      FOR G = 0 TO 7
+        IF G = 0 THEN T$ = "WFC"
+        IF G = 1 THEN T$ = "WELC"
+        IF G = 2 THEN T$ = "BULL"
+        IF G = 3 THEN T$ = "FUNC"
+        IF G = 4 THEN T$ = "HELP"
+        IF G = 5 THEN T$ = "MESGM"
+        IF G = 6 THEN T$ = "FILEM"
+        IF G = 7 THEN T$ = "NEWU"
+        S$ = T$ : S$ =+ ".ATA"
+        IF Name$ = S$ THEN Status = 1
+        S$ = T$ : S$ =+ ".TXT"
+        IF Name$ = S$ THEN Status = 1
+      NEXT G
+      IF Status
+        Selected(K) = 0
+        IF UCASE$(F$[1, P]) = UCASE$(TextDrive$) THEN Selected(K) = 1
+      ENDIF
+    ENDIF
+  NEXT K
 ENDFUNC
 
 FUNC GroupExt$(N)
@@ -254,6 +296,7 @@ FUNC LoadManifest()
     IF K >= 0 THEN Selected(K) = 1
   LOOP
   CLOSE #1
+  EnsureMandatorySelection()
 ENDFUNC
 
 FUNC ParseDirectoryName()
@@ -408,6 +451,7 @@ FUNC PickFiles()
     IF Choice >= 1 AND Choice <= 9
       K = Page * 9 + Choice - 1
       IF K < Count THEN Selected(K) = NOT Selected(K)
+      EnsureMandatorySelection()
     ELIF In$ = "N" AND (Page + 1) * 9 < Count
       INC Page
     ELIF In$ = "P" AND Page > 0
@@ -466,8 +510,8 @@ FUNC WriteStartup()
             T$ = CacheName$()
             PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
             PRINT #1; "cp "; F$; " O:"; T$
-            IF UCASE$(F$) = "D1:WFC.COM" THEN WfcRam = 1
-            IF UCASE$(F$) = "D1:REMMS.COM" THEN RemmsRam = 1
+            IF UCASE$(T$) = "WFC.COM" THEN WfcRam = 1
+            IF UCASE$(T$) = "REMMS.COM" THEN RemmsRam = 1
             IF UCASE$(F$) = "D1:RS232.COM" THEN Handler850Ram = 1
             IF UCASE$(F$) = "D1:APETIME.COM" THEN ApeRam = 1
           ENDIF
@@ -487,7 +531,7 @@ FUNC WriteStartup()
   IF RemmsRam
     PRINT #1; "O:remms.com"
   ELSE
-    PRINT #1; "D1:remms.com"
+    PRINT #1; TextDrive$; "remms.com"
   ENDIF
   IF AutoStart
     IF StartOption(1) = 2
@@ -506,13 +550,13 @@ FUNC WriteStartup()
       IF WfcRam
         PRINT #1; "X DO:wfc.com"
       ELSE
-        PRINT #1; "X D1:wfc.com"
+        PRINT #1; "X "; TextDrive$; "wfc.com"
       ENDIF
     ELSE
       IF WfcRam
         PRINT #1; "DO:wfc.com"
       ELSE
-        PRINT #1; "D1:wfc.com"
+        PRINT #1; TextDrive$; "wfc.com"
       ENDIF
     ENDIF
   ENDIF
@@ -558,8 +602,8 @@ FUNC WriteSdxStartup()
             T$ = CacheName$()
             PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
             PRINT #1; "COPY "; F$; " O:"; T$
-            IF UCASE$(F$) = "D1:WFC.COM" THEN WfcRam = 1
-            IF UCASE$(F$) = "D1:REMMS.COM" THEN RemmsRam = 1
+            IF UCASE$(T$) = "WFC.COM" THEN WfcRam = 1
+            IF UCASE$(T$) = "REMMS.COM" THEN RemmsRam = 1
             IF UCASE$(F$) = "D1:RHND850.COM" THEN Handler850Ram = 1
             IF UCASE$(F$) = "D1:APETIME.COM" THEN ApeRam = 1
             IF RDriver = 1 AND UCASE$(F$) = "D1:RHND850.COM" THEN DriverRam = 1
@@ -587,7 +631,7 @@ FUNC WriteSdxStartup()
   IF RemmsRam
     PRINT #1; "O:REMMS.COM"
   ELSE
-    PRINT #1; "D1:REMMS.COM"
+    PRINT #1; TextDrive$; "REMMS.COM"
   ENDIF
   IF AutoStart
     IF StartOption(1) = 2
@@ -606,7 +650,7 @@ FUNC WriteSdxStartup()
     IF WfcRam
       PRINT #1; "O:WFC.COM"
     ELSE
-      PRINT #1; "D1:WFC.COM"
+      PRINT #1; TextDrive$; "WFC.COM"
     ENDIF
   ENDIF
   PRINT #1; "FI"
@@ -624,6 +668,7 @@ FUNC WriteBootFiles()
 ENDFUNC
 
 FUNC SaveManifest()
+  EnsureMandatorySelection()
   Needed = NeededSectors()
   IF Capacity > 0 AND Needed > Capacity
     PRINT "SELECTION DOES NOT FIT O:"

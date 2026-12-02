@@ -22,7 +22,7 @@ IF JobSetting(3) & 1 THEN IF NOT MaintainMessageBases() THEN JobOk = 0
 IF JobSetting(3) & 2 THEN IF NOT RebuildFileIndex() THEN JobOk = 0
 IF JobSetting(3) & 4
   Q1 = SaveJobState(JobOk = 0)
-  FileName$ = "D1:fmail.com"
+  FileName$ = TextDrive$ : FileName$ =+ "fmail.com"
   Q1 = ResolveCachePath()
   RunModule(12)
 ENDIF
@@ -31,7 +31,7 @@ PRINT
 IF JobOk THEN PRINT "ALL SCHEDULED JOBS COMPLETE" ELSE PRINT "ONE OR MORE JOBS FAILED"
 PAUSE 60
 LocalMode = 0
-FileName$ = "D1:wfc.com"
+FileName$ = TextDrive$ : FileName$ =+ "wfc.com"
 Q1 = ResolveCachePath()
 RunModule(1)
 

@@ -48,13 +48,21 @@ UserFile$ = ""
 SystemFile$ = ""
 UserPass$ = ""
 
-' EOS caches the immutable per-boot configuration beside the modules. A board
-' without that cache (including normal SDX D: operation) keeps the D1 source.
-CfgFile$ = "O:BBS.CFG"
+' D1:BBS.CFG is authoritative and tells us whether RAM caching is enabled.
+' Never probe O: while the option is off: a persistent/stale SDX RAM disk must
+' not override the configured disk IDs. EOS may use its copied configuration
+' only after the D1 setting explicitly enables the RAM cache.
+CfgFile$ = "D1:BBS.CFG"
 CfgStatus = LoadSettings()
-IF CfgStatus <> 1
-  CfgFile$ = "D1:BBS.CFG"
-  CfgStatus = LoadSettings()
+IF CfgStatus = 1 AND StartOption(2)
+  CfgFile$ = "O:BBS.CFG"
+  Q1 = LoadSettings()
+  IF Q1 = 1
+    CfgStatus = 1
+  ELSE
+    CfgFile$ = "D1:BBS.CFG"
+    CfgStatus = LoadSettings()
+  ENDIF
 ENDIF
 CDF$ = DataDrive$ : CDF$ =+ "CALLERS.DAT"
 UserFile$ = DataDrive$ : UserFile$ =+ "USERS.DAT"

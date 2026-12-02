@@ -40,10 +40,12 @@ D1:remms.com
 D1:wfc.com
 ```
 
-CONFIG setting 17 enables the platform RAM cache. RDCONF selects individual
-cache files or whole `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and `.IG` groups.
-At cold startup, `eosauto.bat` uses `cp` to populate the selected set and
-starts selected modules from RAM.
+CONFIG setting 17 enables the platform RAM cache. Core modules and standard
+`.ATA`/`.TXT` screens from the System drive are mandatory cache contents;
+RDCONF selects additional individual files or whole `.COM`, `.ATA`, `.TXT`,
+`.V52`, `.RIP`, and `.IG` groups. At cold startup, `eosauto.bat` uses `cp` to
+populate the set and starts the module chain from RAM. With caching disabled,
+the module chain and screens use the configured System drive without probing RAM.
 Database, message, and file area storage stays on its configured physical
 drive. The live message and file modules resolve `D1:AREAS.CFG` on each module
 load; CONFIG and INIT are offline owners of registry updates and migrations.

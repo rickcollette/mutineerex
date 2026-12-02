@@ -184,13 +184,13 @@ end; the prompt is repeated until they type one.
 | 8 | Legacy XMODEM buffer | 8 blocks | Retained in `BBS.CFG` for compatibility; native XMODEM/YMODEM overlays perform their own disk buffering |
 | 9 | Users/callers drive | `D1:` | `SYSTEM.MET`, `USERS.DAT`, `CALLERS.DAT`, `MAIL.DAT` |
 | 10 | Default messages path | `D1:` | Default for new bases and fallback for legacy boards without `AREAS.CFG` |
-| 11 | Text screens drive | `D1:` | Paired `.TXT` and `.ATA` versions of `WELC`, `BULL`, `FUNC`, `HELP`, `MESGM`, `FILEM`, `NEWU` |
+| 11 | System drive | `D1:` | Core BBS modules plus paired `.TXT` and `.ATA` versions of `WELC`, `BULL`, `FUNC`, `HELP`, `MESGM`, `FILEM`, `NEWU` |
 | 12 | Downloads catalog/default | `D1:` | Central `FILES.DAT`, default file-area paths, and legacy fallback |
 | 13 | Modem setup | EXISTING R: / NONE | On SDX, 850 + MODEM selects RHND850 for an Atari 850 with an attached modem such as WiModem232/32. R-VERTER FULL + MODEM means DTR/carrier wiring; R-VERTER 2-WIRE + MODEM means RX/TX only; FUJINET means the N: TCP server. EXISTING R: / NONE means a handler is already loaded, or local-only use. Cold-restart after changing this setting. |
 | 14 | Start the BBS | ON | The start-up batch starts the BBS, with the date and time of the EOS clock |
 | 15 | Start with X | OFF | Direct start fits because the BBS uses field-sized strings. Turn this on to switch the EOS cartridge off and give the message/file buffer 8 KB more room. |
 | 16 | Clock source | MANUAL | MANUAL asks at every BBS start; EOS/JIFFY trusts the current volatile clock; APETIME asks an APE-family SIO host; R-TIME 8 uses a persistent hardware/emulated RTC. |
-| 17 | RAM cache | OFF | Uses the platform RAM disk and copies the individually selected modules/assets during startup. EOS also caches the per-boot `BBS.CFG`; its authoritative copy and all databases remain on D1. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
+| 17 | RAM cache | OFF | Uses the platform RAM disk. Core modules and terminal screens are mandatory RAM contents; other assets remain individually selectable. With this OFF, modules and screens load only from the System drive in item 11. EOS also caches the per-boot `BBS.CFG`; its authoritative copy and all databases remain on D1. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
 
 A storage path is written like `D1:` or `D2:`. Folders use uppercase 8.3
 components, for example `D1:BBS>MESSAGES>`. CONFIG accepts `>` or `\`,
@@ -290,14 +290,16 @@ D1:wfc.com
    APETIME first runs `D1:apetime.com`; if its SIO host does not answer,
    the BBS falls back to the manual questions. R-TIME 8 requires the device
    to be present when EOS cold-starts.
-3. `D1:remms.com` installs the resident modem/session layer; `D1:wfc.com`
-   starts the BBS module chain. With setting 15 on, the WFC line
+3. `REMMS.COM` on the configured System drive installs the resident
+   modem/session layer; `WFC.COM` on that drive starts the BBS module chain.
+   With setting 15 on, the WFC line
    is prefixed with `X`.
 
 With RAM cache on, run CONFIG item 6 (`RAMDISK FILES`) to open `RDCONF.COM`.
 It measures the installed O: volume, shows whether the selection fits, and
-allows individual files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
-`.IG` groups to be toggled. The batch prints every copy as
+allows optional files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
+`.IG` groups to be toggled. Core BBS modules and the standard terminal
+screens on the configured System drive are always selected. The batch prints every copy as
 `COPYING source -> RAMDISK:file`, then loads REMMS's EOS-only CIO bridge.
 Shell commands use `O:` before that bridge and `DO:` afterward; exBASIC BBS
 programs use the installed `O:` device. A selected executable or screen that
@@ -311,8 +313,9 @@ are not recognized by EOS's RAM-disk driver.
 On the SDX image, RDCONF writes `AUTOEXEC.BAT` instead of the EOS files.
 SpartaDOS X installs its native RAM disk as shell drive `O:`; exBASIC/CIO uses
 the equivalent `DO:` path. `RAMCACHE.CFG` records that destination separately
-for every selected file, so the picker controls whether each module or asset
-loads from RAM (`[R]`) or its configured disk (`[D]`). The generated batch
+for every selected file. Core modules and standard screens load from RAM;
+optional assets follow the picker. With caching off, modules and screens load
+from the configured System drive and never probe `O:`/`DO:`. The generated batch
 opens a five-second maintenance window. Press any key to consume it and leave
 the sysop at the SDX prompt; with no input, startup continues into the BBS.
 When caching is enabled, SDX's RAM-disk driver provides `O:`. AUTOEXEC uses it

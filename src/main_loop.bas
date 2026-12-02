@@ -38,19 +38,19 @@ FUNC DoMainCommand(C)
     GetTime()
     PRINT #ModemCh; "TIME: "; NowTime$; "   DATE: "; NowDate$
   ELIF C = 77
-    FileName$ = "D1:message.com"
+    FileName$ = TextDrive$ : FileName$ =+ "message.com"
     Q1 = ResolveCachePath()
     RunModule(4)
   ELIF C = 69
-    FileName$ = "D1:mail.com"
+    FileName$ = TextDrive$ : FileName$ =+ "mail.com"
     Q1 = ResolveCachePath()
     RunModule(9)
   ELIF C = 70
-    FileName$ = "D1:files.com"
+    FileName$ = TextDrive$ : FileName$ =+ "files.com"
     Q1 = ResolveCachePath()
     RunModule(5)
   ELIF C = 68
-    FileName$ = "D1:doors.com"
+    FileName$ = TextDrive$ : FileName$ =+ "doors.com"
     Q1 = ResolveCachePath()
     RunModule(6)
   ELIF C = 89

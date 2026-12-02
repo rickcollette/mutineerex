@@ -32,7 +32,7 @@ IF St <> 1 OR S$ <> "MUTINREX EDIT 2" OR Q4 <> 10
 ELIF Spec$ = "EDIT"
   CLOSE #FileCh
   OpenModem()
-  FileName$ = "D1:fse.com"
+  FileName$ = TextDrive$ : FileName$ =+ "fse.com"
   Q1 = ResolveCachePath()
   RunModule(8)
 ELIF Spec$ = "ABORT"
@@ -64,7 +64,7 @@ ELSE
   IF St = 1 THEN CommitMessage(Q5) ELSE PRINT #ModemCh; "EDITOR DRAFT ERROR"
 ENDIF
 
-FileName$ = "D1:message.com"
+FileName$ = TextDrive$ : FileName$ =+ "message.com"
 Q1 = ResolveCachePath()
 RunModule(4)
 

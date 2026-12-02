@@ -36,7 +36,7 @@ IF FmailGood
   ENDIF
 ENDIF
 LocalMode = 0
-FileName$ = "D1:fmail.com"
+FileName$ = TextDrive$ : FileName$ =+ "fmail.com"
 Q1 = ResolveCachePath()
 RunModule(12)
 

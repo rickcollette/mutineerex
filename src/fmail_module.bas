@@ -57,7 +57,7 @@ ELSE
       CLOSE #1 : OPEN #1, 8, 0, "D1:FMAIL.RUN"
       PRINT #1; "MUTINREX FMAILRUN 1" : PRINT #1; Q6 : PRINT #1; Q5 : PRINT #1; Q4
       CLOSE #1
-      FileName$ = "D1:fmnet.com"
+      FileName$ = TextDrive$ : FileName$ =+ "fmnet.com"
       Q1 = ResolveCachePath()
       RunModule(13)
     ENDIF
@@ -66,7 +66,8 @@ ELSE
 ENDIF
 Q1 = SaveJobState(Q4 OR FmailGood = 0)
 LocalMode = 0
-FileName$ = "D1:wfcload.com"
+FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
+Q1 = ResolveCachePath()
 RunModule(1)
 
 INCLUDE "clock.bas"

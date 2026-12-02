@@ -33,7 +33,7 @@ IF NOT Lost
   PRINT #ModemCh; "LEAVING LUCKY SLOTS WITH "; Bankroll; " CREDITS."
 ENDIF
 
-FileName$ = "D1:doors.com"
+FileName$ = TextDrive$ : FileName$ =+ "doors.com"
 Q1 = ResolveCachePath()
 RunModule(6)
 

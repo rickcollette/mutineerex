@@ -5,7 +5,7 @@ means text followed by 155. Numbers are written as text, as `PRINT #`
 writes them.
 
 The bootstrap drives are set with CONFIG: *data* = setting 9, default
-*messages* = setting 10, *text* = setting 11, and the central download
+*messages* = setting 10, *system* (core modules and screens) = setting 11, and the central download
 catalog/default file root = setting 12. Per-base and per-area paths are in
 `D1:AREAS.CFG`.
 
@@ -33,13 +33,13 @@ effect after the next cold start/cache rebuild.
 | 9 | Legacy XMODEM buffer, retained for compatibility | `8` |
 | 10 | Data drive | `D1:` |
 | 11 | Messages drive | `D1:` |
-| 12 | Text drive | `D1:` |
+| 12 | System drive: core modules and terminal screens | `D1:` |
 | 13 | Downloads drive | `D1:` |
 | 14 | R: backend: 0 = existing/none, 1 = Atari 850 setup (`RHND850.COM` on SDX; legacy `RS232.COM` on exOS), 2 = RVRFULL, 3 = RVRTWOW, 4 = NHAND/FujiNet | `0` |
 | 15 | Start the BBS from `eosauto.bat`, 1 or 0 | `1` |
 | 16 | Start it with X (cartridge off), 1 or 0 | `0` |
 | 17 | Clock: 0 = manual, 1 = current EOS/JIFFY, 2 = APETime, 3 = R-Time 8 | `0` |
-| 18 | RAM cache: 1 = load selected files from their explicit EOS/SDX RAM-disk targets, 0 = use configured disk drives | `0` |
+| 18 | RAM cache: 1 = load mandatory core modules/screens and selected optional files from their explicit EOS/SDX RAM-disk targets, 0 = use configured disk drives only | `0` |
 
 ## AREAS.CFG (always D1:)
 
@@ -141,8 +141,9 @@ D1:mainbbs.com|DO:mainbbs.com
 
 RDCONF writes the first form on EOS and the second on SpartaDOS X, where
 exBASIC reaches drive O through the D: CIO handler. Version-1 source-only
-manifests remain readable and are upgraded on save. Executable/screen entries
-never probe or fall back to their disk source. `BBS.CFG` is the deliberate
+manifests remain readable and are upgraded on save. Core-module and standard
+screen mappings from the System drive are mandatory whenever caching is on;
+they never probe or fall back to their disk source. `BBS.CFG` is the deliberate
 exception described above because D1 remains authoritative. RDCONF accounts
 for file and directory overhead before allowing the manifest and startup files
 to be saved.

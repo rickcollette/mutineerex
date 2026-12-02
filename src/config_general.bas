@@ -76,7 +76,7 @@ FUNC ShowGeneralMenu()
   PRINT " 8 XMODEM   "; NumSect; " BLOCKS"
   PRINT " 9 DATA     "; DataDrive$
   PRINT "10 MESSAGES "; MsgDrive$
-  PRINT "11 TEXT     "; TextDrive$
+  PRINT "11 SYSTEM   "; TextDrive$
   PRINT "12 FILES    "; FileDrive$
   PRINT "13 MODEM SETUP "; RName$(RDriver)
   PRINT "14 AUTOSTART "; OnOff$(AutoStart)

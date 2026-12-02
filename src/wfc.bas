@@ -21,7 +21,7 @@ DO
     CurrentApp = 11
     NextApp = 11
     RemmsSaveSession()
-    FileName$ = "D1:jobs.com"
+    FileName$ = TextDrive$ : FileName$ =+ "jobs.com"
     Q1 = ResolveCachePath()
     RunModule(11)
   ENDIF
@@ -33,7 +33,7 @@ DO
   Q2 = LoginCaller()
   IF Q2 = 1
     RemmsSaveSession()
-    FileName$ = "D1:mainbbs.com"
+    FileName$ = TextDrive$ : FileName$ =+ "mainbbs.com"
     Q1 = ResolveCachePath()
     RunModule(3)
   ENDIF

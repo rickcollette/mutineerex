@@ -287,7 +287,7 @@ FUNC StartMailEditor()
   CLOSE #FileCh
   OpenModem()
   IF St <> 1 THEN PRINT #ModemCh; "CAN'T START EDITOR, ERROR "; St : RETURN
-  FileName$ = "D1:fse.com"
+  FileName$ = TextDrive$ : FileName$ =+ "fse.com"
   Q1 = ResolveCachePath()
   RunModule(8)
 ENDFUNC
@@ -355,7 +355,7 @@ FUNC ResumeMailEditor()
   IF Spec$ = "EDIT"
     CLOSE #FileCh
     OpenModem()
-    FileName$ = "D1:fse.com"
+    FileName$ = TextDrive$ : FileName$ =+ "fse.com"
     Q1 = ResolveCachePath()
     RunModule(8)
   ENDIF

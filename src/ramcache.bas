@@ -1,4 +1,6 @@
-' Resolve one configured source path through the explicit RAM-cache manifest.
+' Resolve a configured source path through the explicit RAM-cache manifest.
+' RDCONF makes core modules and terminal screens from the SYSTEM path
+' mandatory entries; optional files still follow the sysop's selections.
 ' FileName$ enters as the disk path.  It changes to O:<basename> only when
 ' that exact source is selected.  A selected file that failed to copy therefore
 ' fails visibly on O: instead of silently falling back to disk.

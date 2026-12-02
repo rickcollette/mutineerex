@@ -344,7 +344,7 @@ FUNC StartScreenEditor()
     PRINT #ModemCh; "CAN'T START EDITOR, ERROR "; St
     RETURN
   ENDIF
-  FileName$ = "D1:fse.com"
+  FileName$ = TextDrive$ : FileName$ =+ "fse.com"
   Q1 = ResolveCachePath()
   RunModule(8)
 ENDFUNC

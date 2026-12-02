@@ -18,7 +18,8 @@ ELSE
   IF Lost THEN Q1 = 0
   IF NOT SaveEditorDraft(Q1) THEN PRINT #ModemCh; "EDITOR SAVE ERROR"
 ENDIF
-IF NextApp = 9 THEN FileName$ = "D1:mail.com" ELSE FileName$ = "D1:msgsave.com"
+FileName$ = TextDrive$
+IF NextApp = 9 THEN FileName$ =+ "mail.com" ELSE FileName$ =+ "msgsave.com"
 Q1 = ResolveCachePath()
 IF NextApp = 9 THEN RunModule(9) ELSE RunModule(10)
 

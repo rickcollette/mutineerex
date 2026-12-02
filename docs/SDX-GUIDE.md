@@ -46,9 +46,11 @@ requires matched current copies of `REMMS.COM`, `WFC.COM`, and `MAINBBS.COM`.
 Run `CONFIG.COM` and `INIT.COM` before normal operation. CONFIG writes the
 shared `BBS.CFG`. RDCONF detects `SDX.ENV` and writes an SDX-native
 `AUTOEXEC.BAT`; it does not write EOS startup files. With RAM cache enabled,
-every selected `RAMCACHE.CFG` source has an explicit `DO:` runtime target.
+every `RAMCACHE.CFG` source has an explicit `DO:` runtime target. Core modules
+and standard terminal screens from the configured System drive are mandatory;
+other files are selected in RDCONF.
 AUTOEXEC copies it to shell drive `O:`, displays the copy, and starts the
-selected `.COM` backend, REMMS, and WFC from their configured disk or RAM
+selected `.COM` backend, REMMS, and WFC from the System disk or RAM
 locations. Before loading anything, the generated batch displays a five-second
 maintenance window. Press any key during that window to consume the key and
 drop to the SDX prompt; otherwise startup continues into the BBS. When RAM
