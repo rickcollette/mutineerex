@@ -5,12 +5,13 @@
 INCLUDE "settings.bas"
 INCLUDE "areas_runtime.bas"
 
-' 96 flat 8.3 candidates, each stored as a compact 48-byte string record.
-DIM FileSpecs(4607) BYTE
+' 88 flat 8.3 candidates, each stored as a compact 48-byte string record.
+' The smaller table leaves runtime string headroom with REMMS resident.
+DIM FileSpecs(4223) BYTE
 DIM AreaRoots(185) BYTE
-DIM FileSectors(95) WORD
-DIM Selected(95) BYTE
-DIM IoBuf(254) BYTE
+DIM FileSectors(87) WORD
+DIM Selected(87) BYTE
+DIM IoBuf(124) BYTE
 DIM Count, Status, K, J, G, Page, Choice, Capacity, Needed, Saved, Code
 DIM ExistingCount, ExistingUsed, FreeSectors, Got, Remain, P, C
 DIM WfcRam, RemmsRam, Handler850Ram, ApeRam, DriverRam, IsSdx
@@ -130,7 +131,7 @@ FUNC EnsureMandatorySelection()
         Ext$ = Name$[P + 1, LEN(Name$) - P]
         T$ = "|" : T$ =+ Name$[1, P - 1] : T$ =+ "|"
         IF Ext$ = "COM"
-          S$ = "|WFC|MAINBBS|MESSAGE|MSGSAVE|MAIL|FSE|"
+          S$ = "|WFC|LOGIN|MAINBBS|MESSAGE|MSGSAVE|MAIL|FSE|"
           IF INSTR(S$, T$) THEN Status = 1
           S$ = "|FILES|DOORS|JOBS|FMAIL|FMNET|WFCLOAD|"
           IF INSTR(S$, T$) THEN Status = 1
@@ -139,6 +140,8 @@ FUNC EnsureMandatorySelection()
         ELIF Ext$ = "ATA" OR Ext$ = "TXT"
           S$ = "|WFC|WELC|BULL|FUNC|HELP|MESGM|FILEM|NEWU|"
           IF INSTR(S$, T$) THEN Status = 1
+        ELIF Ext$ = "SCR" AND T$ = "|WFC|"
+          Status = 1
         ENDIF
       ENDIF
       IF Status THEN Selected(K) = Code
@@ -157,6 +160,8 @@ ENDFUNC
 
 FUNC ExtensionGroup(E$)
   E$ = UCASE$(E$)
+  ' The raw WFC screen-code template is a mandatory native screen asset.
+  IF E$ = "SCR" THEN RETURN 1
   FOR G = 0 TO 5
     IF E$ = GroupExt$(G) THEN RETURN G
   NEXT G
@@ -177,7 +182,7 @@ FUNC CountFileSectors(Path$)
   IF Code <> 1 THEN CLOSE #2 : RETURN 999
   Remain = 0
   DO
-    BGET #2, ADR(IoBuf), 255
+    BGET #2, ADR(IoBuf), 125
     Code = ERR()
     Got = 0
     IF Code = 1 THEN Got = DPEEK($348 + 32)
@@ -206,7 +211,7 @@ FUNC AddDirectoryLine(Path$)
   LOCAL N
   IF LEN(S$) < 17 THEN RETURN
   Ext$ = UCASE$(S$[11, 3])
-  IF ExtensionGroup(Ext$) < 0 OR Count > 95 THEN RETURN
+  IF ExtensionGroup(Ext$) < 0 OR Count > 87 THEN RETURN
   Name$ = ""
   P = 3
   FOR J = P TO P + 7
@@ -503,7 +508,7 @@ FUNC WriteStartup()
             T$ = CacheName$()
             PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
             PRINT #1; "cp "; F$; " O:"; T$
-            IF UCASE$(T$) = "WFC.COM" THEN WfcRam = 1
+            IF UCASE$(T$) = "WFCLOAD.COM" THEN WfcRam = 1
             IF UCASE$(T$) = "REMMS.COM" THEN RemmsRam = 1
             IF UCASE$(F$) = "D1:RS232.COM" THEN Handler850Ram = 1
             IF UCASE$(F$) = "D1:APETIME.COM" THEN ApeRam = 1
@@ -541,15 +546,15 @@ FUNC WriteStartup()
     ENDIF
     IF StartOption(0)
       IF WfcRam
-        PRINT #1; "X DO:wfc.com"
+        PRINT #1; "X DO:wfcload.com"
       ELSE
-        PRINT #1; "X "; TextDrive$; "wfc.com"
+        PRINT #1; "X "; TextDrive$; "wfcload.com"
       ENDIF
     ELSE
       IF WfcRam
-        PRINT #1; "DO:wfc.com"
+        PRINT #1; "DO:wfcload.com"
       ELSE
-        PRINT #1; TextDrive$; "wfc.com"
+        PRINT #1; TextDrive$; "wfcload.com"
       ENDIF
     ENDIF
   ENDIF
@@ -595,7 +600,7 @@ FUNC WriteSdxStartup()
             T$ = CacheName$()
             PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
             PRINT #1; "COPY "; F$; " O:"; T$
-            IF UCASE$(T$) = "WFC.COM" THEN WfcRam = 1
+            IF UCASE$(T$) = "WFCLOAD.COM" THEN WfcRam = 1
             IF UCASE$(T$) = "REMMS.COM" THEN RemmsRam = 1
             IF UCASE$(F$) = "D1:RHND850.COM" THEN Handler850Ram = 1
             IF UCASE$(F$) = "D1:APETIME.COM" THEN ApeRam = 1
@@ -641,9 +646,9 @@ FUNC WriteSdxStartup()
     ENDIF
     IF StartOption(0) THEN PRINT #1; "X ";
     IF WfcRam
-      PRINT #1; "O:WFC.COM"
+      PRINT #1; "O:WFCLOAD.COM"
     ELSE
-      PRINT #1; TextDrive$; "WFC.COM"
+      PRINT #1; TextDrive$; "WFCLOAD.COM"
     ENDIF
   ENDIF
   PRINT #1; "FI"

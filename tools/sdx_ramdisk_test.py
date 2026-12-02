@@ -27,7 +27,7 @@ from exos_bbs_test import atascii_lines, labels, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
-CORE = ("wfc", "mainbbs", "message", "files", "doors")
+CORE = ("wfcload", "wfc", "login", "mainbbs", "message", "files", "doors")
 PROGRAMS = CORE + ("jobs", "fmail", "fmnet", "bjack", "slots")
 SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
@@ -71,6 +71,10 @@ def make_case(target: Path) -> None:
             f"COPY D1:{name}.COM O:{name}.COM",
         )
     )
+    startup.extend((
+        "ECHO COPYING D1:WFC.SCR -> RAMDISK:WFC.SCR",
+        "COPY D1:WFC.SCR O:WFC.SCR",
+    ))
     startup.extend(
         command
         for name in SCREENS
@@ -83,7 +87,8 @@ def make_case(target: Path) -> None:
     startup.append("DIR O: >>D1:RAMDIR.TXT")
     # A successful run cannot be using an implicit D1 fallback.
     startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CORE)
-    startup.extend(("D1:REMMS.COM", "O:WFC.COM"))
+    startup.append("RENAME D1:WFC.SCR WFC.BAK")
+    startup.extend(("D1:REMMS.COM", "O:WFCLOAD.COM"))
     startup.append("FI")
     files["AUTOEXEC.BAT"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,
@@ -227,7 +232,7 @@ def main() -> int:
             failures.append(f"RAM cache flag fell back to {ram_enabled}")
         if module_image != 1:
             failures.append(f"running module was {module_image}, expected WFC (1)")
-        if "Mutineer-eX" not in screen_text:
+        if "MUTINEER-EX" not in screen_text.upper():
             failures.append("WFC dashboard was not visible")
         proc.flush_debug_log()
     except Exception as exc:

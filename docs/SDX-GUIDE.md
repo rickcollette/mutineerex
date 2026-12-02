@@ -24,7 +24,7 @@ Load exactly one backend, then the matched REMMS core and WFC. For an Atari
 ```text
 D1:RHND850.COM
 D1:REMMS.COM
-D1:WFC.COM
+D1:WFCLOAD.COM
 ```
 
 For an R-Verter, for example:
@@ -32,16 +32,17 @@ For an R-Verter, for example:
 ```text
 D1:RVRFULL.COM
 D1:REMMS.COM
-D1:WFC.COM
+D1:WFCLOAD.COM
 ```
 
 Use `RVRTWOW.COM` or `NHAND.COM` in the first line for those interfaces. If
 the emulator or another SDX driver already provides R:, omit the first line.
 
-Terminal mode is detected by WFC, not by the selected SDX backend. At the
+Terminal mode is detected by `LOGIN.COM`, not by the selected SDX backend. At the
 single `HIT <RETURN>` prompt, WFC reads the untranslated byte: `$9B` selects
 native ATASCII graphics, while `$0D` or high-bit `$8D` selects ASCII. This
-requires matched current copies of `REMMS.COM`, `WFC.COM`, and `MAINBBS.COM`.
+requires matched current copies of `REMMS.COM`, `WFCLOAD.COM`, `WFC.COM`,
+`LOGIN.COM`, and `MAINBBS.COM`.
 
 Run `CONFIG.COM` and `INIT.COM` before normal operation. CONFIG writes the
 shared `BBS.CFG`. RDCONF detects `SDX.ENV` and writes an SDX-native
@@ -50,7 +51,7 @@ every `RAMCACHE.CFG` source has an explicit `DO:` runtime target. Core modules
 and standard terminal screens from the configured System drive are mandatory;
 other files are selected in RDCONF.
 AUTOEXEC copies it to shell drive `O:`, displays the copy, and starts the
-selected `.COM` backend, REMMS, and WFC from the System disk or RAM
+selected `.COM` backend, REMMS, and WFCLOAD from the System disk or RAM
 locations. Before loading anything, the generated batch displays a five-second
 maintenance window. Press any key during that window to consume the key and
 drop to the SDX prompt; otherwise startup continues into the BBS. When RAM

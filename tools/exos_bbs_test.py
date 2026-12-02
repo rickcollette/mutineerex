@@ -78,7 +78,7 @@ def make_case(driver: str, driver_number: int, target: Path) -> None:
         system.append(f"DEVICE D1:{driver}")
     files["eossys.sys"] = atascii_lines(*system)
     files["eosauto.bat"] = atascii_lines(
-        "SET PATH=CAR:;D1:", "D1:remms.com", "D1:wfc.com"
+        "SET PATH=CAR:;D1:", "D1:remms.com", "D1:wfcload.com"
     )
     sdfs.build(str(target), 65535, 256, files, volname="MUTINREX", eosfs=True)
 
@@ -128,7 +128,7 @@ def validate_state(driver: str, driver_number: int, cfg_status: int,
         failures.append(f"driver-free WFC reported Ready={ready}")
     if basic_top > memtop:
         failures.append(f"BASIC top ${basic_top:04X} exceeds MEMTOP ${memtop:04X}")
-    if "Mutineer-eX" not in screen_text:
+    if "MUTINEER-EX" not in screen_text.upper():
         failures.append("Mutineer-eX dashboard branding was not in screen memory")
     return failures
 
@@ -152,7 +152,7 @@ def run_case(driver: str, driver_number: int, work: Path,
                 screen_to_text(screen[offset:offset + 40])
                 for offset in range(0, len(screen), 40)
             )
-            if "Mutineer-eX" in screen_text and "MODEM" in screen_text:
+            if "MUTINEER-EX" in screen_text.upper() and "MODEM" in screen_text:
                 break
         else:
             raise RuntimeError("WFC dashboard was not reached")
@@ -168,7 +168,7 @@ def run_case(driver: str, driver_number: int, work: Path,
         )
         cfg_status = number(emulator, symbols, "fb_var_CFGSTATUS")
         serial_ready = number(emulator, symbols, "fb_var_SERIALREADY")
-        ready = number(emulator, symbols, "fb_var_012_WFCMODEMINFO_READY")
+        ready = number(emulator, symbols, "fb_var_011_WAITFORCALL_READY")
         configured = number(emulator, symbols, "fb_var_RDRIVER")
         basic_top = number(emulator, symbols, "BASIC_TOP")
         memtop = int.from_bytes(read_memory(emulator, 0x02E5, 2), "little")
@@ -230,7 +230,7 @@ def run_driver_case(driver: str, driver_number: int, work: Path, index: int,
         )
         cfg_status = alt_number(proc, symbols, "fb_var_CFGSTATUS")
         serial_ready = alt_number(proc, symbols, "fb_var_SERIALREADY")
-        ready = alt_number(proc, symbols, "fb_var_012_WFCMODEMINFO_READY")
+        ready = alt_number(proc, symbols, "fb_var_011_WAITFORCALL_READY")
         configured = alt_number(proc, symbols, "fb_var_RDRIVER")
         basic_top = alt_number(proc, symbols, "BASIC_TOP")
         memtop = int.from_bytes(alt_read_memory(proc, 0x02E5, 2), "little")

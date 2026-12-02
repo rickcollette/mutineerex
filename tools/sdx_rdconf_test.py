@@ -127,11 +127,11 @@ def main() -> int:
         "SETERRNO 0",
         "D1:BOOTWAIT.COM",
         "IF NOT ERROR 170",
-        "ECHO COPYING D1:WFC.COM -> RAMDISK:WFC.COM",
-        "COPY D1:WFC.COM O:WFC.COM",
+        "ECHO COPYING D1:WFCLOAD.COM -> RAMDISK:WFCLOAD.COM",
+        "COPY D1:WFCLOAD.COM O:WFCLOAD.COM",
         "D1:RHND850.COM",
         "D1:REMMS.COM",
-        "O:WFC.COM",
+        "O:WFCLOAD.COM",
     )
     for line in expected:
         if line not in startup:

@@ -32,17 +32,18 @@ D1:eossys.sys
 D1:eosauto.bat
   SET PATH=CAR:;D1:
   D1:remms.com
-  D1:wfc.com
+  D1:wfcload.com
 ```
 
-`REMMS.COM` publishes REMMS 1.10 and session contract 9. `WFC.COM` then:
+`REMMS.COM` publishes REMMS 1.10 and session contract 9. `WFCLOAD.COM`
+prepares `WFCVIEW.DAT`, then `WFC.COM`:
 
 1. loads cached `O:BBS.CFG` when present, otherwise `D1:BBS.CFG`, and rejects
    every tag except `MUTINREX CFG 1`;
 2. discovers REMMS through the protected `RLOC` record at `$3EB0-$3EBF`;
 3. checks EOS `HATABS` for an installed R: handler;
 4. installs the REMMS E:/R: wrappers only when R: exists;
-5. opens E: and K:, reads `SYSTEM.MET`, and draws `WFC.ATA`;
+5. opens E: and K:, reads `SYSTEM.MET`, and loads `WFCVIEW.DAT` or `WFC.SCR`;
 6. enters REMMS wait-call mode, or stays in local-console mode if no R:
    backend is installed.
 

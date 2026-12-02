@@ -64,7 +64,7 @@ def make_case(driver: str, driver_number: int, target: Path,
     startup = []
     if driver != "NONE":
         startup.append(f"D1:{driver}.COM")
-    startup.extend(("D1:REMMS.COM", "D1:WFC.COM"))
+    startup.extend(("D1:REMMS.COM", "D1:WFCLOAD.COM"))
     files["AUTOEXEC.BAT"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,
                volname="MUTINREX", eosfs=False)
@@ -117,7 +117,7 @@ def run_case(driver: str, driver_number: int, work: Path, index: int,
         )
         cfg_status = alt_number(proc, symbols, "fb_var_CFGSTATUS")
         serial_ready = alt_number(proc, symbols, "fb_var_SERIALREADY")
-        ready = alt_number(proc, symbols, "fb_var_012_WFCMODEMINFO_READY")
+        ready = alt_number(proc, symbols, "fb_var_011_WAITFORCALL_READY")
         configured = alt_number(proc, symbols, "fb_var_RDRIVER")
         basic_top = alt_number(proc, symbols, "BASIC_TOP")
         memtop = int.from_bytes(read_memory(proc, 0x02E5, 2), "little")

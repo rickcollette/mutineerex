@@ -1,11 +1,11 @@
 # REMMS module architecture
 
-The live BBS uses separately compiled core exBASIC executables. Login and
-registration run inside WFC so answering a call does not require another
-disk load:
+The live BBS uses separately compiled core exBASIC executables. WFCLOAD does
+all database aggregation before the modem wait loop; login is a separate
+module so WFC retains ample EOS/DLI headroom:
 
 ```
-WFC (wait + login/register) -> MAINBBS -> MESSAGE -> MAINBBS
+WFCLOAD -> WFC (wait) -> LOGIN -> MAINBBS -> MESSAGE -> MAINBBS
                                            \-> FSE -> MSGSAVE -> MESSAGE
                                       \-> MAIL    -> MAINBBS
                                            \-> FSE -> MAIL
@@ -13,10 +13,11 @@ WFC (wait + login/register) -> MAINBBS -> MESSAGE -> MAINBBS
                                       \-> DOORS   -> MAINBBS
                                             \-> door -> DOORS
 
-WFC (scheduled time, idle) -> JOBS -> FMAIL -> FMNET -> FMAIL -> WFC
+WFC (scheduled time, idle) -> JOBS -> FMAIL -> FMNET -> FMAIL -> WFCLOAD
 
-Failed login loops inside WFC; MAINBBS returns to WFC after goodbye or a
-lost carrier.
+Failed login and every normal module return route through WFCLOAD. The prior
+valid snapshot is retained when preparation fails. Manual `WFC.COM` execution
+is supported through its `WFC.SCR` and monochrome fallbacks.
 ```
 
 During each scheduled FMAIL peer run, FMNET originates an upload connection
@@ -37,11 +38,11 @@ exOS starts the board in this order:
 ```
 DEVICE D1:RVRFULL  ; in eossys.sys; or RVRTWOW/NHAND/none
 D1:remms.com
-D1:wfc.com
+D1:wfcload.com
 ```
 
 CONFIG setting 17 enables the platform RAM cache. Core modules and standard
-`.ATA`/`.TXT` screens from the System drive are mandatory cache contents;
+`.ATA`/`.TXT` screens plus `WFC.SCR` from the System drive are mandatory cache contents;
 RDCONF selects additional individual files or whole `.COM`, `.ATA`, `.TXT`,
 `.V52`, `.RIP`, and `.IG` groups. At cold startup, `eosauto.bat` uses `cp` to
 populate the set and starts the module chain from RAM. With caching disabled,

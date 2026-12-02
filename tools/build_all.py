@@ -74,6 +74,7 @@ def sync_source_versions(version: str) -> dict[Path, bytes]:
 
 
 def build_and_test(version: str, skip_runtime_tests: bool) -> tuple[Path, Path]:
+    run([sys.executable, "tools/wfc_screen_test.py"])
     run([sys.executable, "tools/build.py"])
     eos_atr = ROOT / "disk" / ("%s-eos-v%s.atr" % (PRODUCT_ID, version))
     sdx_atr = ROOT / "disk" / ("%s-sdx-v%s.atr" % (PRODUCT_ID, version))

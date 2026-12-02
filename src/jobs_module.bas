@@ -31,7 +31,7 @@ PRINT
 IF JobOk THEN PRINT "ALL SCHEDULED JOBS COMPLETE" ELSE PRINT "ONE OR MORE JOBS FAILED"
 PAUSE 60
 LocalMode = 0
-FileName$ = TextDrive$ : FileName$ =+ "wfc.com"
+FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
 Q1 = ResolveCachePath()
 RunModule(1)
 

@@ -86,9 +86,9 @@ def grant_file_moderator(proc) -> None:
 USE_RAMDISK = False
 POISON_PAGE3_ON_MAIN_LOAD = False
 CALL_READY_TIMEOUT = 240.0
-PROGRAMS = ("wfc", "mainbbs", "message", "msgsave", "mail", "fse",
+PROGRAMS = ("wfcload", "wfc", "login", "mainbbs", "message", "msgsave", "mail", "fse",
             "files", "doors", "jobs", "fmail", "fmnet", "bjack", "slots")
-CORE = PROGRAMS[:8]
+CORE = PROGRAMS[:10]
 SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
 
@@ -439,7 +439,9 @@ def make_case(target: Path) -> None:
             # A successful caller journey cannot be using a hidden D1 fallback.
             startup.extend(f"REN D1:{name}.com {name}.bak" for name in CORE)
             startup.append("SET PATH=CAR:;O:;D1:")
-        startup.extend(("D1:remms.com", "DO:wfc.com" if USE_RAMDISK else "D1:wfc.com"))
+        if USE_RAMDISK:
+            startup.append("cp D1:WFC.SCR O:WFC.SCR")
+        startup.extend(("D1:remms.com", "DO:wfcload.com" if USE_RAMDISK else "D1:wfcload.com"))
         files["eosauto.bat"] = atascii_lines(*startup)
     else:
         startup = []
@@ -451,12 +453,14 @@ def make_case(target: Path) -> None:
                 f"COPY D1:{name}.{extension} O:{name}.{extension}"
                 for name in SCREENS for extension in ("TXT", "ATA")
             )
+            startup.append("COPY D1:WFC.SCR O:WFC.SCR")
             # A successful caller journey cannot use a hidden D1 fallback.
             startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CORE)
+            startup.append("RENAME D1:WFC.SCR WFC.BAK")
         startup.extend((
             f"D1:{DRIVER_NAME}.COM",
             "D1:REMMS.COM",
-            "O:WFC.COM" if USE_RAMDISK else "D1:WFC.COM",
+            "O:WFCLOAD.COM" if USE_RAMDISK else "D1:WFCLOAD.COM",
         ))
         files["AUTOEXEC.BAT"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,

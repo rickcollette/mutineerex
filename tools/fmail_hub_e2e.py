@@ -226,7 +226,7 @@ def set_startup(atr: Path, jobs: bool) -> None:
     files = read_files(atr)
     files["FMNET.COM"] = read_files(release_atr())["FMNET.COM"]
     files.pop("FMAIL.HST", None)
-    command = "D1:JOBS.COM" if jobs else "D1:WFC.COM"
+    command = "D1:JOBS.COM" if jobs else "D1:WFCLOAD.COM"
     startup = ["COPY D1:FMNET.COM O:FMNET.COM"]
     startup.append("D1:RHND850.COM")
     startup.extend(("D1:REMMS.COM", command))

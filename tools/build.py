@@ -33,7 +33,7 @@ Usage:  python tools/build.py [--no-disk]
 
 The programs use lowercase .com names on the case-sensitive EOSFS disk. EOS
 loads exactly one R: backend from eossys.sys with DEVICE, then eosauto.bat
-starts remms.com and wfc.com.
+starts remms.com and wfcload.com.
 The SDX image packages the same relocatable backends as uppercase .COM files.
 exBASIC RUN chains the remaining modules.
 
@@ -248,13 +248,15 @@ CONFIG_FIXED_STRINGS = 45
 # BasePresent(0..25), MonthDays(0..12), and WfcJob(0..4) WORD.
 WFC_ARRAY_BYTES = 3 + 3 + 1 + 26 + 26 + 13 + 10
 WFC_BUFFER_BYTES = 257
-WFC_BUFFER_RESERVE = 2000
+WFC_BUFFER_RESERVE = 9600
 # LoadSettings.Value$ is the one startup string that deliberately keeps the
 # compiler's normal 256-byte allocation. Resolver/area temporaries are bound
 # by fixed_area_strings.asm and are already below EXB_FREE.
 WFC_DYNAMIC_STRING_BYTES = 256
 WFC_HEAP_SAFETY = 768
-RDCONF_ARRAY_BYTES = 4608 + 186 + 192 + 96 + 255 + 3
+WFCLOAD_ARRAY_BYTES = 960 + 125 + 25 + 3
+WFCLOAD_HEAP_SAFETY = 768
+RDCONF_ARRAY_BYTES = 4224 + 186 + 176 + 88 + 125 + 3
 RDCONF_HEAP_SAFETY = 2048
 VARIABLE_TABLE_BYTES = 512
 VARIABLE_HEADROOM = {
@@ -268,9 +270,12 @@ OVERLAY_LOADERS = ("src/files_module.bas", "src/fmnet_module.bas")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import atascii  # noqa: E402
 import sdfs  # noqa: E402
+import wfc_screen  # noqa: E402
 
 PROGRAMS = [
-    ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/fixed_strings.asm", "src/wfc_display.asm"]),
+    ("src/wfc_old.bas", "build/WFCOLD.XEX", "wfcold.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/fixed_strings.asm"]),
     ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/msgsave_module.bas", "build/MSGSAVE.XEX", "msgsave.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
@@ -327,7 +332,8 @@ SDX_PLATFORM_MARKER = ("SDX.ENV", b"MUTINREX SDX 1\x9b")
 def ramcache_default(target_prefix):
     """Build explicit source-to-runtime cache mappings for one platform."""
     sources = [
-        "D1:wfc.com", "D1:mainbbs.com", "D1:message.com", "D1:msgsave.com",
+        "D1:wfcload.com", "D1:wfc.com", "D1:login.com", "D1:WFC.SCR",
+        "D1:mainbbs.com", "D1:message.com", "D1:msgsave.com",
         "D1:mail.com", "D1:fse.com", "D1:files.com", "D1:doors.com",
         "D1:jobs.com", "D1:fmail.com", "D1:fmnet.com", "D1:bjack.com", "D1:slots.com",
     ]
@@ -397,7 +403,8 @@ def compile_program(src, out, modules):
         # code, fixed strings and first heap arrays must end below $8900
         # (audited by audit_overlay_clearance). Bytecode keeps them there.
         cmd.append("-no-native")
-    if src in ("src/jobs_module.bas", "src/fmail_module.bas"):
+    if src in ("src/jobs_module.bas", "src/fmail_module.bas",
+               "src/login_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
         # so these larger modules emit ld65 overflow errors before the
@@ -405,7 +412,7 @@ def compile_program(src, out, modules):
         # Select that known-good candidate directly: one link, no false
         # overflow diagnostics, and the same hot-path native code as before.
         cmd += ["-native:hot", "-no-ext"]
-    if src == "src/wfc.bas":
+    if src in ("src/wfc.bas", "src/wfc_old.bas"):
         # EOS keeps its cartridge mapped at $A000-$BFFF while starting WFC.
         # exBASIC allocates default string storage before BASIC can call the
         # compact-string binder, so the native-heavy image crosses MEMTOP and
@@ -425,7 +432,8 @@ def compile_program(src, out, modules):
     # Keep debugger symbols/listings for programs whose memory layout is
     # audited below or constrained by the mapped EOS cartridge. WFC's symbols
     # are also the canonical address map for diagnosing startup ERROR- 2.
-    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/RDCONF.XEX",
+    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/WFCLOAD.XEX",
+               "build/RDCONF.XEX",
                "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX",
                "build/FILES.XEX"):
         cmd.append("-g")
@@ -644,7 +652,58 @@ def verify_wfc_heap():
     if available < required:
         sys.exit("WFC needs %d heap bytes but EOS.car leaves %d; reduce its "
                  "linked image or fixed buffers" % (required, available))
-    print("  EOS WFC startup heap margin: %d bytes" % (available - required))
+    margin = available - required
+    if margin < 256:
+        sys.exit("WFC audited heap headroom is %d bytes; at least 256 bytes "
+                 "is required beyond the 768-byte safety reserve" % margin)
+    print("  EOS WFC startup heap margin: %d bytes" % margin)
+
+
+def verify_wfcload_heap():
+    """Audit WFCLOAD's fixed snapshot work areas and transient strings."""
+    with open(path("build/WFCLOAD.lbl"), encoding="ascii") as source:
+        labels = source.read()
+    match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels,
+                      re.MULTILINE)
+    if not match:
+        sys.exit("can't find EXB_FREE in build/WFCLOAD.lbl")
+    free_start = int(match.group(1), 16)
+    with open(path("build/WFCLOAD.lst"), encoding="utf-8") as source:
+        string_count = sum("; string variable" in line for line in source)
+    available = EOS_CART_MEMTOP + 1 - free_start
+    required = (WFCLOAD_ARRAY_BYTES + string_count * 256 +
+                WFCLOAD_HEAP_SAFETY)
+    if available < required:
+        sys.exit("WFCLOAD needs %d heap bytes (%d strings, snapshot arrays, "
+                 "and 768 safety) but EOS.car leaves %d" %
+                 (required, string_count, available))
+    print("  EOS WFCLOAD heap margin: %d bytes (%d strings)" %
+          (available - required, string_count))
+
+
+def build_wfc_template(destination):
+    """Generate the raw ROM screen-code asset from its editable source."""
+    with open(path("text/WFC.ata.txt"), encoding="ascii") as source:
+        payload = wfc_screen.build_template(source.read())
+    with open(destination, "wb") as output:
+        output.write(payload)
+    print("  WFC.SCR: 40x24, %d bytes, %d fixed fields" %
+          (len(payload), len(wfc_screen.FIELDS)))
+
+
+def audit_wfc_display_helper():
+    """Keep the native dashboard helper within the six-DLI compromise."""
+    with open(path("src/wfc_display.asm"), encoding="ascii") as source:
+        text = source.read()
+    match = re.search(r"patch_offsets:\s*\.byte\s*([^\r\n]+)", text)
+    if not match:
+        sys.exit("WFC display helper has no audited patch_offsets table")
+    offsets = [value.strip() for value in match.group(1).split(",")]
+    if len(offsets) != 6:
+        sys.exit("WFC display helper must use exactly six DLIs, found %d" %
+                 len(offsets))
+    if re.search(r"\b(?:CHBASE|CHBAS)\b", text, re.IGNORECASE):
+        sys.exit("WFC display helper must not install custom character memory")
 
 
 def verify_rdconf_heap():
@@ -675,6 +734,7 @@ def main():
     audit_branding()
     audit_source_versions()
     audit_explicit_console_input()
+    audit_wfc_display_helper()
     os.makedirs(path("build"), exist_ok=True)
     compile_remms()
     verify_remms_locator()
@@ -683,6 +743,8 @@ def main():
         compile_program(src, out, modules)
         if out == "build/WFC.XEX":
             verify_wfc_heap()
+        if out == "build/WFCLOAD.XEX":
+            verify_wfcload_heap()
         if out == "build/RDCONF.XEX":
             verify_rdconf_heap()
         if out == "build/CONFIG.XEX":
@@ -733,6 +795,9 @@ def main():
             with open(path("text/" + name + ".ata"), "rb") as f, open(dest, "wb") as g:
                 g.write(f.read())
         files.append(dest)
+    dest = os.path.join(stage, "WFC.SCR")
+    build_wfc_template(dest)
+    files.append(dest)
     for source_name, disk_name in ATASCII_DOWNLOADS:
         dest = os.path.join(stage, disk_name)
         with open(path("text/" + source_name), encoding="ascii") as f, open(dest, "wb") as g:

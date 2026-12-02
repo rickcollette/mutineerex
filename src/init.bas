@@ -150,7 +150,7 @@ FUNC InitWriteStartup()
   ' CONFIG selects an EOS R: device; NONE also supports a preloaded handler.
   PRINT #1; "D1:remms.com"
   ' The safe default is manual time: JIFFY has no battery-backed state.
-  PRINT #1; "D1:wfc.com"
+  PRINT #1; "D1:wfcload.com"
   Status = ERR()
   CLOSE #1
   RETURN Status

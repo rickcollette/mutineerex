@@ -1,4 +1,5 @@
-' WFC - wait for a REMMS call, local logon or quit command.
+' Memory-safe 40-column WFC dashboard. Static statistics are prepared by
+' WFCLOAD; this module performs no database scans while the modem is armed.
 
 FUNC InitializeClock()
   IF Year <> 0 THEN RETURN
@@ -11,162 +12,170 @@ FUNC InitializeClock()
   IF St = 0 THEN AskClock()
 ENDFUNC
 
-' Draws the local 40-column ATASCII wait-for-call dashboard.  WFC always
-' uses the native screen even when callers are configured for ASCII.
-FUNC WfcDrawScreen()
-  LOCAL Code, C
-  POKE 82, 0
-  POKE 83, 39
-  POKE 752, 1
-  FileName$ = TextDrive$ : FileName$ =+ "WFC.ATA"
-  St = ResolveCachePath()
+' Convert printable ATASCII to a GRAPHICS 0 screen code, preserving inverse.
+FUNC WfcText(Column, Row, Width)
+  LOCAL K, C, P, Inv
+  P = DPEEK(88) + Row * 40 + Column
+  FOR K = 0 TO Width - 1
+    Inv = PEEK(P + K) & 128
+    C = 32
+    IF K < LEN(T$) THEN C = PEEK(ADR(T$) + K + 1) & 127
+    IF C >= 32 AND C < 96 THEN C = C - 32
+    POKE P + K, C + Inv
+  NEXT K
+ENDFUNC
+
+FUNC WfcLoadScreen()
+  LOCAL Code, K, C
+  GRAPHICS 0
+  POKE 82, 0 : POKE 83, 39 : POKE 752, 1
+  POKE 705, $B8 : POKE 706, 0
+  FileName$ = DataDrive$ : FileName$ =+ "WFCVIEW.DAT"
+  CLOSE #FileCh : OPEN #FileCh, 4, 0, FileName$
+  Code = ERR()
+  IF Code = 1
+    FOR K = 0 TO 7
+      GET #FileCh, C
+      IF ERR() <> 1 THEN Code = ERR() : EXIT
+      Buf(K) = C
+    NEXT K
+    IF Buf(0) <> 77 OR Buf(1) <> 87 OR Buf(2) <> 70 OR Buf(3) <> 67 OR Buf(4) <> 1 OR Buf(5) <> 192 OR Buf(6) <> 3 OR Buf(7) <> 0 THEN Code = 18
+    IF Code = 1
+      BGET #FileCh, DPEEK(88), 960
+      Code = ERR()
+      IF DPEEK($358) <> 960 THEN Code = 18
+    ENDIF
+  ENDIF
   CLOSE #FileCh
+  IF Code = 1
+    C = PEEK(RemmsSession + 154)
+    IF NOT (C & 1) THEN INC C
+    POKE RemmsSession + 154, C
+    RETURN 1
+  ENDIF
+  C = PEEK(RemmsSession + 154)
+  IF C & 1 THEN DEC C
+  POKE RemmsSession + 154, C
+  FileName$ = TextDrive$ : FileName$ =+ "WFC.SCR"
+  St = ResolveCachePath()
   OPEN #FileCh, 4, 0, FileName$
   Code = ERR()
-  IF Code <> 1
-    CLOSE #FileCh
-    PRINT CHR$(125); "Mutineer-eX 1.0.23 / REMMS WFC"
-    PRINT "MISSING "; FileName$; " ERROR "; Code
-    RETURN
-  ENDIF
-  DO
-    GET #FileCh, C
+  IF Code = 1
+    BGET #FileCh, DPEEK(88), 960
     Code = ERR()
-    IF Code = 1 THEN PUT #ModemCh, C
-  LOOP UNTIL Code <> 1
+    IF DPEEK($358) <> 960 THEN Code = 18
+  ENDIF
   CLOSE #FileCh
+  IF Code = 1 THEN RETURN 1
+  PRINT CHR$(125); "MUTINEER-EX 1.0.23 / WAIT FOR CALL"
+  PRINT : PRINT "DASHBOARD FILES UNAVAILABLE"
+  PRINT "MODEM AND LOCAL LOGON REMAIN ACTIVE"
+  PRINT : PRINT "SELECT/START LOCAL LOGON  OPTION QUIT"
+  RETURN 0
 ENDFUNC
 
-' Writes T$ into an arbitrary field without disturbing its ATASCII box.
-FUNC WfcValue(Column, Row, Width)
-  LOCAL K
-  IF LEN(T$) > Width THEN T$ = T$[1, Width]
-  POSITION Column, Row
-  FOR K = 1 TO Width
-    PUT 32
-  NEXT K
-  POSITION Column, Row
-  PRINT T$;
-ENDFUNC
-
-FUNC SetWfcClockName(Source)
-  T$ = "MANUAL"
-  IF Source = 1 THEN T$ = "EOS / JIFFY"
-  IF Source = 2 THEN T$ = "APETIME"
-  IF Source = 3 THEN T$ = "R-TIME 8"
-ENDFUNC
-
-FUNC WfcSystemInfo()
+FUNC WfcClock()
   GetTime()
-  T$ = NowDate$ : WfcValue(7, 5, 10)
-  T$ = NowTime$ : WfcValue(26, 5, 8)
-  T$ = STR$(CallNo) : WfcValue(8, 6, 9)
-  SetWfcClockName(StartOption(1)) : WfcValue(27, 6, 11)
-  IF CarrierWatch
-    T$ = "ON"
-  ELSE
-    T$ = "OFF"
-  ENDIF
-  WfcValue(9, 11, 3)
-  T$ = STR$(IdleMinutes) : T$ =+ " MIN" : WfcValue(20, 11, 6)
-  T$ = STR$(PEEK(RemmsSession + 159)) : WfcValue(34, 11, 3)
+  T$ = NowDate$ : WfcText(7, 5, 10)
+  T$ = NowTime$ : WfcText(24, 5, 8)
 ENDFUNC
 
-FUNC WfcModemInfo(Ready)
-  IF Ready
-    T$ = "READY / WAITING FOR RING" : WfcValue(9, 10, 29)
-  ELSE
-    T$ = "OFFLINE / LOCAL LOGON ONLY" : WfcValue(9, 10, 29)
+FUNC WfcRings()
+  T$ = STR$(PEEK(RemmsSession + 160))
+  T$ =+ "/" : T$ =+ STR$(PEEK(RemmsSession + 159))
+  WfcText(25, 17, 3)
+ENDFUNC
+
+FUNC WfcState(State)
+  Q2 = $48
+  T$ = "ERROR" : S$ = "ERROR - LOCAL LOGON AVAILABLE"
+  IF State = 0
+    T$ = "OFFLINE" : S$ = "OFFLINE - LOCAL LOGON ONLY"
+  ELIF State = 1
+    T$ = "WAITING" : S$ = "WAITING FOR CALL" : Q2 = $1C
+  ELIF State = 2
+    T$ = "RINGING" : S$ = "RINGING" : Q2 = $28
+  ELIF State = 3
+    T$ = "ANSWERING" : S$ = "ANSWERING CALL" : Q2 = $28
+  ELIF State = 4
+    T$ = "CONNECTED" : S$ = "CONNECTED - STARTING LOGIN" : Q2 = $C8
+  ELIF State = 5
+    T$ = "LOST" : S$ = "CARRIER LOST" : Q2 = $48
   ENDIF
+  WfcText(8, 16, 10)
+  T$ = S$ : WfcText(9, 22, 30)
+  Q1 = USR(@WFC_STATUS_COLOR, Q2)
+ENDFUNC
+
+FUNC WfcAction(Message$, Color)
+  T$ = Message$ : WfcText(9, 22, 30)
+  Q1 = USR(@WFC_STATUS_COLOR, Color)
+ENDFUNC
+
+FUNC WfcLeave(Code)
+  Q1 = USR(@WFC_DISPLAY_RESTORE)
+  POKE 82, 2 : POKE 752, 0
+  RETURN Code
 ENDFUNC
 
 FUNC WaitForCall()
-  LOCAL Command, Ready
-  Lost = 0
-  LocalMode = 0
-  Name$ = ""
-  Addr$ = ""
-  UserLevel = 0
-  UserNumber = 0
-  ActiveBase = -2
-  AMode = 32
-  LMode = 0
-  XMode = 0
+  LOCAL Command, Ready, LastSecond, State
+  Lost = 0 : LocalMode = 0 : Name$ = "" : Addr$ = ""
+  UserLevel = 0 : UserNumber = 0 : ActiveBase = -2
+  AMode = 32 : LMode = 0 : XMode = 0
   RemmsSetControls()
   IF SerialReady THEN Q1 = RemmsClose()
   LoadWfcJobs()
   POKE RemmsSession + 96, NOT SerialReady
   POKE RemmsSession + 159, 1
-  WfcDrawScreen()
-  WfcSystemInfo()
-  T$ = "INITIALIZING / PLEASE WAIT" : WfcValue(9, 10, 29)
+  Q1 = WfcLoadScreen()
+  WfcClock() : WfcRings()
+  Q1 = USR(@WFC_DISPLAY_INSTALL)
+  WfcAction("INITIALIZING / PLEASE WAIT", $B8)
   Ready = 0
   IF SerialReady THEN Ready = RemmsOpen() = 0
   IF Ready
-    RemmsCommand("ATZ")
-    PAUSE 30
-    ' REMMS detects textual result codes.  Do not inherit quiet or numeric
-    ' result mode from a modem profile loaded by ATZ.
-    RemmsCommand("ATQ0 V1")
-    RemmsCommand(ModemInit$)
+    RemmsCommand("ATZ") : PAUSE 30
+    RemmsCommand("ATQ0 V1") : RemmsCommand(ModemInit$)
   ENDIF
-  WfcModemInfo(Ready)
+  LastSecond = -1 : Dir = -1 : From = -1
   DO
-    GetTime()
-    T$ = NowDate$ : WfcValue(7, 5, 10)
-    T$ = NowTime$ : WfcValue(26, 5, 8)
+    UpdateClock()
+    IF Second <> LastSecond
+      LastSecond = Second : WfcClock()
+    ENDIF
     IF WfcJob(0) AND WfcJob(3) AND WfcJob(4) <> WfcJobDate() AND Hour * 60 + Minute >= WfcJob(1) * 60 + WfcJob(2)
-      T$ = "STARTING SCHEDULED JOBS..." : WfcValue(9, 10, 29)
+      WfcAction("STARTING SCHEDULED JOBS", $B8)
       IF SerialReady THEN Q1 = RemmsClose()
-      MarkWfcJob()
-      LocalMode = 1
-      IF SerialReady
-        Q1 = RemmsMode(0)
-        Q1 = RemmsRoute(0)
-      ENDIF
-      POKE 82, 2
-      POKE 752, 0
-      RETURN 3
+      MarkWfcJob() : LocalMode = 1
+      IF SerialReady THEN Q1 = RemmsMode(0) : Q1 = RemmsRoute(0)
+      RETURN WfcLeave(3)
     ENDIF
     Command = RemmsConsole()
     IF Command = 3
-      T$ = "SHUTTING DOWN..." : WfcValue(9, 10, 29)
-      PAUSE 20
+      WfcAction("SHUTTING DOWN", $28) : PAUSE 20
       IF SerialReady THEN Q1 = RemmsClose()
-      POKE 82, 2
-      POKE 752, 0
-      RETURN 0
+      RETURN WfcLeave(0)
     ENDIF
-    IF Command = 2
-      T$ = "LOCAL LOGON / STARTING..." : WfcValue(9, 10, 29)
-      PAUSE 30
+    IF Command = 1 OR Command = 2
+      WfcAction("LOCAL LOGON - STARTING", $B8) : PAUSE 30
       LocalMode = 1
-      IF SerialReady
-        Q1 = RemmsClose()
-        Q1 = RemmsMode(0)
-        Q1 = RemmsRoute(0)
-      ENDIF
-      POKE 82, 2
-      POKE 752, 0
-      RETURN 2
+      IF SerialReady THEN Q1 = RemmsClose() : Q1 = RemmsMode(0) : Q1 = RemmsRoute(0)
+      RETURN WfcLeave(2)
     ENDIF
+    State = 0
     IF Ready
       Q1 = RemmsStatus()
-      IF PEEK(RemmsSession + 87) = 1
-        T$ = "CONNECTED / STARTING LOGIN" : WfcValue(9, 10, 29)
-        PAUSE 45
-        LocalMode = 0
-        Lost = 0
-        Q1 = RemmsMode(1)
-        Q1 = RemmsRoute(2)
-        POKE 82, 2
-        POKE 752, 0
-        RETURN 1
-      ELIF PEEK(RemmsSession + 160) > 0
-        T$ = "RING ": T$ =+ STR$(PEEK(RemmsSession + 160))
-        T$ =+ " / ANSWERING..."
-        WfcValue(9, 10, 29)
-      ENDIF
+      State = PEEK(RemmsSession + 140)
+    ENDIF
+    IF State <> Dir THEN Dir = State : WfcState(State)
+    IF PEEK(RemmsSession + 160) <> From
+      From = PEEK(RemmsSession + 160) : WfcRings()
+    ENDIF
+    IF State = 4
+      PAUSE 45 : LocalMode = 0 : Lost = 0
+      Q1 = RemmsMode(1) : Q1 = RemmsRoute(2)
+      RETURN WfcLeave(1)
     ENDIF
     PAUSE 5
   LOOP

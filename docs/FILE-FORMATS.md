@@ -128,6 +128,28 @@ CCITT (polynomial `$1021`, initial value 0).
 The EOS start-up batch, written by CONFIG from its settings 13 to 17 (see the
 Sysop Guide, *Start-up with EOS*).
 
+## WFC.SCR (System drive or RAM cache)
+
+Build-generated raw 40-column GRAPHICS 0 screen codes: exactly 960 bytes
+(40 columns by 24 rows). It uses the standard ROM character set and is a
+mandatory cache asset with `WFCLOAD.COM` and `WFC.COM`.
+
+## WFCVIEW.DAT (Data drive)
+
+Prepared by `WFCLOAD.COM` before WFC arms the modem. It is never copied to
+RAM and has an 8-byte header followed by the 960-byte screen:
+
+| Offset | Value |
+|---:|---|
+| 0–3 | ASCII `MWFC` |
+| 4 | format version 1 |
+| 5–6 | payload length 960, little-endian (`$C0,$03`) |
+| 7 | reserved, zero |
+| 8–967 | GRAPHICS 0 screen-code payload |
+
+`WFCVIEW.TMP` and `WFCVIEW.BAK` are replacement/recovery files on the same
+Data drive. WFC rejects a bad header or length and falls back to `WFC.SCR`.
+
 ## RAMCACHE.CFG (always D1:)
 
 Written by RDCONF. The current first line is `MUTINREX RAMCACHE 2`; every
@@ -141,8 +163,8 @@ D1:mainbbs.com|DO:mainbbs.com
 
 RDCONF writes the first form on EOS and the second on SpartaDOS X, where
 exBASIC reaches drive O through the D: CIO handler. Version-1 source-only
-manifests remain readable and are upgraded on save. Core-module and standard
-screen mappings from the System drive are mandatory whenever caching is on;
+manifests remain readable and are upgraded on save. Core-module, `WFC.SCR`,
+and standard screen mappings from the System drive are mandatory whenever caching is on;
 they never probe or fall back to their disk source. `BBS.CFG` is the deliberate
 exception described above because D1 remains authoritative. RDCONF accounts
 for file and directory overhead before allowing the manifest and startup files

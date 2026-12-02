@@ -64,7 +64,10 @@ The build uses the filesystem writer synchronized from exOS v0.4. The files:
 | `RVRTWOW.sys` | EOS device for a two-wire R-Verter at 19200 baud (`$19` capabilities) |
 | `NHAND.sys` | EOS device mapping REMMS R: operations to a FujiNet N: TCP listener |
 | `TDAPE.COM` | Transient direct APETime helper from the matched REMMS source |
-| `wfc.com` | Wait for call plus login and registration; starts the module chain |
+| `wfcload.com` | Prepares `WFCVIEW.DAT`, then starts the wait-for-call runtime |
+| `wfc.com` | Lean wait-for-call dashboard and REMMS event loop |
+| `wfcold.com` | Preserved legacy WFC, for manual recovery use |
+| `login.com` | Terminal detection, login and registration after WFC answers |
 | `mainbbs.com` | Main command loop |
 | `message.com` | Message bases |
 | `msgsave.com` | Small message-draft commit helper loaded after the full-screen editor |
@@ -149,7 +152,7 @@ copy after the next cold restart.
 
 ### Step 3: the sysop account
 
-Type `D1:/remms.com` then `D1:/wfc.com` (or restart the computer to let exOS start them), and when the waiting screen
+Type `D1:/remms.com` then `D1:/wfcload.com` (or restart the computer to let exOS start them), and when the waiting screen
 appears press **SELECT**: this logs you on at the keyboard (local mode).
 Press RETURN; the Atari keyboard supplies native ATASCII RETURN 155, so local
 mode selects the `.ATA` screens. Enter the sysop account name you set in
@@ -279,7 +282,7 @@ startup batch holds:
 SET PATH=CAR:;D1:
 D1:remms.com
 SET DAYTIME=1
-D1:wfc.com
+D1:wfcload.com
 ```
 
 1. exOS loads `RVRFULL.sys`, `RVRTWOW.sys`, or `NHAND.sys` while processing
@@ -291,8 +294,9 @@ D1:wfc.com
    the BBS falls back to the manual questions. R-TIME 8 requires the device
    to be present when EOS cold-starts.
 3. `REMMS.COM` on the configured System drive installs the resident
-   modem/session layer; `WFC.COM` on that drive starts the BBS module chain.
-   With setting 15 on, the WFC line
+   modem/session layer; `WFCLOAD.COM` prepares the dashboard on the Data
+   drive and starts `WFC.COM` from the System drive or selected RAM cache.
+   With setting 15 on, the WFCLOAD line
    is prefixed with `X`.
 
 With RAM cache on, run CONFIG item 6 (`RAMDISK FILES`) to open `RDCONF.COM`.
@@ -302,7 +306,8 @@ allows optional files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
 screens on the configured System drive are always selected. The batch prints every copy as
 `COPYING source -> RAMDISK:file`, then loads REMMS's EOS-only CIO bridge.
 Shell commands use `O:` before that bridge and `DO:` afterward; exBASIC BBS
-programs use the installed `O:` device. A selected executable or screen that
+programs use the installed `O:` device. `WFCVIEW.DAT` always remains on the
+configured Data drive. A selected executable or screen that
 is missing from RAM fails visibly instead of silently falling back to D1;
 `BBS.CFG` alone falls back to its authoritative D1 copy. Configured data,
 messages, and downloads drives are not changed. In Altirra,
@@ -341,7 +346,7 @@ at the EOS prompt:
 
 ```
 D1:remms.com
-D1:wfc.com
+D1:wfcload.com
 ```
 
 Do not start two R: backends in one boot. If the R: handler is already

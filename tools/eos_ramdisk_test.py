@@ -21,7 +21,7 @@ from exos_bbs_test import atascii_lines, labels, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
-CORE = ("wfc", "mainbbs", "message", "files", "doors")
+CORE = ("wfcload", "wfc", "login", "mainbbs", "message", "files", "doors")
 PROGRAMS = CORE + ("jobs", "fmail", "fmnet", "bjack", "slots")
 SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
@@ -59,12 +59,14 @@ def make_case(target: Path) -> None:
         f"cp D1:{name}.{extension} O:{name}.{extension}"
         for name in SCREENS for extension in ("TXT", "ATA")
     )
+    startup.append("cp D1:WFC.SCR O:WFC.SCR")
     # Persist the volatile O: catalog on D1 so the host-side assertion can
     # prove that every requested cache file was created before WFC started.
     startup.append("DIR O: >>D1:RAMDIR.TXT")
     # Make a D1 fallback impossible after the cache has been populated.
     startup.extend(f"REN D1:{name}.com {name}.bak" for name in CORE)
-    startup.extend(("SET PATH=CAR:;O:;D1:", "D1:remms.com", "DO:wfc.com"))
+    startup.append("REN D1:WFC.SCR WFC.BAK")
+    startup.extend(("SET PATH=CAR:;O:;D1:", "D1:remms.com", "DO:wfcload.com"))
     files["eosauto.bat"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,
                volname="MUTINREX", eosfs=True)
@@ -130,7 +132,7 @@ def main() -> int:
             failures.append(f"RAM cache flag fell back to {ram_enabled}")
         if module_image != 1:
             failures.append(f"running module was {module_image}, expected WFC (1)")
-        if "Mutineer-eX" not in screen_text:
+        if "MUTINEER-EX" not in screen_text.upper():
             failures.append("WFC dashboard was not visible")
         proc.flush_debug_log()
     except Exception as exc:

@@ -256,9 +256,9 @@ compact field. Keep each buffer size and every assignment limit in sync.
 Each production module allocates `Buf` after its compact strings and fixed
 arrays. WFC uses only the 257-byte minimum and the guarded startup calculation
 described above; other modules retain their feature-specific reserves. A
-normal EOS launch fits with the cartridge mapped. `X D1:wfc.com` remains an
+normal EOS launch fits with the cartridge mapped. `X D1:wfcload.com` remains an
 optional way to expose cartridge RAM, but it is not required for the normal
-module chain. If a new local or hidden string causes `ERROR- 2`, bind a
+module chain. Direct `WFC.COM` remains the operational fallback. If a new local or hidden string causes `ERROR- 2`, bind a
 bounded field to compact storage or increase that module's reserve and accept
 a smaller `Buf`.
 
