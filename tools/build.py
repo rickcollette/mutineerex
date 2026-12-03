@@ -320,6 +320,9 @@ RDCONF_ARRAY_BYTES = 4224 + 186 + 176 + 88 + 125 + 3
 # temporaries and retain the same growth allowance used by CONFIG and WFC.
 RDCONF_FRAME_BUDGET = 128
 RDCONF_HEAP_SAFETY = 256
+FILES_ARRAY_BYTES = 7
+FILES_MIN_BUFFER_BYTES = 0
+FILES_HEAP_SAFETY = 64
 # Modules that load the native XMODEM/YMODEM overlay at $8900 over their own
 # memory (see LoadTransferOverlay and FMNET).
 OVERLAY_LOADERS = ("src/files_module.bas", "src/fmnet_module.bas")
@@ -344,7 +347,7 @@ PROGRAMS = [
     ("src/fmail_module.bas", "build/FMAIL.XEX", "fmail.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/fmnet_module.bas", "build/FMNET.XEX", "fmnet.com", ["src/fixed_strings.asm"]),
     ("src/wfcload.bas", "build/WFCLOAD.XEX", "wfcload.com", []),
-    ("src/files_module.bas", "build/FILES.XEX", "files.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/files_module.bas", "build/FILES.XEX", "files.com", ["src/files_fixed_strings.asm"]),
     ("src/doors_module.bas", "build/DOORS.XEX", "doors.com", ["src/fixed_strings.asm"]),
     ("src/door_blackjack.bas", "build/BJACK.XEX", "bjack.com", ["src/fixed_strings.asm"]),
     ("src/door_slots.bas", "build/SLOTS.XEX", "slots.com", ["src/fixed_strings.asm"]),
@@ -492,10 +495,9 @@ def compile_program(src, out, modules):
                 "-reserve-top:%d" % MAPPED_MESSAGE_RESERVE[src],
                 "-no-ext"]
     if src == "src/files_module.bas":
-        # FILES loads the native XMODEM/YMODEM overlay at $8900-$9C1F, so its
-        # code, fixed strings and first heap arrays must end below $8900
-        # (audited by audit_overlay_clearance). Bytecode keeps them there.
-        cmd.append("-no-native")
+        # FILES runs with EOS.car mapped; keep its linked data and heap below
+        # the mapped-memory ceiling.
+        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP, "-no-native"]
     if src in ("src/jobs_module.bas", "src/fmail_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
@@ -552,6 +554,29 @@ def compile_program(src, out, modules):
         sys.exit("compiler tried a failed link layout: " + src)
     if src in OVERLAY_LOADERS:
         audit_overlay_clearance(src, out)
+    if src == "src/files_module.bas":
+        verify_files_heap(out)
+
+
+def verify_files_heap(out):
+    """Keep FILES' minimum startup arrays, buffer and largest frame below EOS."""
+    label_file = os.path.splitext(path(out))[0] + ".lbl"
+    with open(label_file, encoding="ascii") as source:
+        labels = source.read()
+    match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels,
+                      re.MULTILINE)
+    if not match:
+        sys.exit("can't find EXB_FREE in " + label_file)
+    free_start = int(match.group(1), 16)
+    max_frame = report_max_frame(os.path.splitext(out)[0] + ".mem")
+    required = (FILES_ARRAY_BYTES + FILES_MIN_BUFFER_BYTES + max_frame +
+                FILES_HEAP_SAFETY)
+    available = EOS_CART_MEMTOP + 1 - free_start
+    if available < required:
+        sys.exit("FILES needs %d startup heap bytes but EOS.car leaves %d" %
+                 (required, available))
+    print("  EOS FILES startup heap margin: %d bytes (largest frame %d)" %
+          (available - required, max_frame))
 
 
 def audit_overlay_clearance(src, out):

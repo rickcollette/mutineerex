@@ -247,7 +247,7 @@ FUNC SendRaw()
   IF BufLen = 0 THEN RETURN 0
   Q1 = USR(@REMMS_CALL0, RemmsApi + 30)
   WHILE F < BufLen
-    C = USR(@REMMS_CALL1, RemmsApi + 33, Buf(F))
+    C = USR(@REMMS_CALL1, RemmsApi + 33, PEEK(ADR(Buf) + F))
     IF C <> 0 THEN EXIT
     INC F
   WEND

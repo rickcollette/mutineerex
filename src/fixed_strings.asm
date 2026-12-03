@@ -1,28 +1,35 @@
 ; Compact string storage for the BBS.
 ;
-; exBASIC normally allocates 256 bytes on the first assignment to every
-; string variable.  AMIS has known field limits (the original BASIC used
-; DIM L$(120), NAME$(40), MSGNO$(4), and so on), so point the variables at
-; buffers sized for those limits.  The BASIC code still uses ordinary
-; string assignment, comparison, INPUT/PRINT and ADR operations.
+; exBASIC infers capacities when it can prove a maximum, but unknown writes
+; and call boundaries can retain the legacy 255-character fallback. These
+; bindings give shared strings explicit static storage and capacities based
+; on their field limits. The BASIC code still uses ordinary string operations.
 
         .export BIND_FIXED_STRINGS, REMMS_CALL0, REMMS_CALL1, REMMS_NATIVE_CALL0
         .export FIXED_STRING_SCRATCH
+.ifdef FILES_FIXED_STRINGS
+        .export BIND_FILES_BUFFER
+        .import eb_var_BUF
+.endif
 
         .import eb_str_SYSOPNAME, eb_str_MODEMINIT
         .import eb_str_DATADRIVE, eb_str_MSGDRIVE
         .import eb_str_TEXTDRIVE, eb_str_FILEDRIVE
         .import eb_str_CFGFILE, eb_str_CFGTAG
-        .import eb_str_L, eb_str_S, eb_str_T, eb_str_SPEC
-        .import eb_str_NAME, eb_str_ADDR, eb_str_PROMPT, eb_str_PEERUPLOAD
+        .import eb_str_L, eb_str_S, eb_str_T
+        .import eb_str_NAME, eb_str_ADDR, eb_str_PROMPT
         .import eb_str_NOWDATE, eb_str_NOWTIME
-        .import eb_str_MSGNO, eb_str_SUBJ, eb_str_MARKER
-        .import eb_str_MDATE, eb_str_MTIME
-        .import eb_str_FROM, eb_str_TOWHO, eb_str_FILENAME
+        .import eb_str_FILENAME
         .import eb_str_BASENAME, eb_str_BASEDESC, eb_str_CTRLMSG
-        .import eb_str_MIF, eb_str_MDF, eb_str_CDF
-        .import eb_str_USERFILE, eb_str_SYSTEMFILE, eb_str_USERPASS
+        .import eb_str_USERFILE, eb_str_SYSTEMFILE
         .import eb_var_STARTOPTION, eb_var_CONTROLCHAR
+
+.ifndef FILES_FIXED_STRINGS
+        .import eb_str_SPEC, eb_str_PEERUPLOAD
+        .import eb_str_MSGNO, eb_str_SUBJ, eb_str_MARKER
+        .import eb_str_MDATE, eb_str_MTIME, eb_str_FROM, eb_str_TOWHO
+        .import eb_str_MIF, eb_str_MDF, eb_str_CDF, eb_str_USERPASS
+.endif
 
 ; Point each exBASIC string variable at its fixed buffer, install the 1.2
 ; capacity byte immediately before its length, and make it empty. A table
@@ -101,6 +108,13 @@ bind_table:
         .word   eb_str_CFGTAG,      buf_cfgtag
         .byte   14
         .word   eb_str_L,           buf_l
+.ifdef FILES_FIXED_STRINGS
+        .byte   120
+        .word   eb_str_S,           buf_s
+        .byte   80
+        .word   eb_str_T,           buf_t
+        .byte   48
+.else
         .byte   120
         .word   eb_str_S,           buf_s
         .byte   255
@@ -108,18 +122,22 @@ bind_table:
         .byte   120
         .word   eb_str_SPEC,        buf_spec
         .byte   120
+.endif
         .word   eb_str_NAME,        buf_name
         .byte   40
         .word   eb_str_ADDR,        buf_addr
         .byte   40
         .word   eb_str_PROMPT,      buf_prompt
         .byte   45
+.ifndef FILES_FIXED_STRINGS
         .word   eb_str_PEERUPLOAD,  buf_peerupload
         .byte   40
+.endif
         .word   eb_str_NOWDATE,     buf_nowdate
         .byte   10
         .word   eb_str_NOWTIME,     buf_nowtime
         .byte   8
+.ifndef FILES_FIXED_STRINGS
         .word   eb_str_MSGNO,       buf_msgno
         .byte   4
         .word   eb_str_SUBJ,        buf_subj
@@ -134,6 +152,7 @@ bind_table:
         .byte   40
         .word   eb_str_TOWHO,       buf_towho
         .byte   40
+.endif
         .word   eb_str_FILENAME,    buf_filename
         .byte   64
         .word   eb_str_BASENAME,    buf_basename
@@ -142,18 +161,22 @@ bind_table:
         .byte   70
         .word   eb_str_CTRLMSG,     buf_ctrlmsg
         .byte   46
+.ifndef FILES_FIXED_STRINGS
         .word   eb_str_MIF,         buf_mif
         .byte   48
         .word   eb_str_MDF,         buf_mdf
         .byte   48
         .word   eb_str_CDF,         buf_cdf
         .byte   48
+.endif
         .word   eb_str_USERFILE,    buf_userfile
         .byte   48
         .word   eb_str_SYSTEMFILE,  buf_systemfile
         .byte   48
+.ifndef FILES_FIXED_STRINGS
         .word   eb_str_USERPASS,    buf_userpass
         .byte   12
+.endif
 bind_table_end:
 
 ; REMMS 1.10 deliberately publishes the Atari BASIC USR convention: its
@@ -214,6 +237,17 @@ remms_native_target:
         rts
 .endproc
 
+.ifdef FILES_FIXED_STRINGS
+.proc BIND_FILES_BUFFER
+        lda     #<buf_files
+        sta     eb_var_BUF
+        lda     #>buf_files
+        sta     eb_var_BUF+1
+        ldx     #0
+        rts
+.endproc
+.endif
+
 remms_call_target:
         jmp     $FFFF
 
@@ -257,12 +291,15 @@ buf_addr:       .res 41         ; 40
         .res 1
 buf_prompt:     .res 46         ; 45
         .res 1
+.ifndef FILES_FIXED_STRINGS
 buf_peerupload: .res 41         ; 40, ExpressNet upload dial command
         .res 1
+.endif
 buf_nowdate:    .res 11         ; MM/DD/YYYY
         .res 1
 buf_nowtime:    .res 9          ; HH:MM:SS
         .res 1
+.ifndef FILES_FIXED_STRINGS
 buf_msgno:      .res 5          ; 4 digits
         .res 1
 buf_subj:       .res 34         ; 33
@@ -277,6 +314,7 @@ buf_from:       .res 41         ; 40
         .res 1
 buf_towho:      .res 41         ; 40
         .res 1
+.endif
 buf_filename:   .res 65         ; 30-char drive/folder + 12-char name
         .res 1
 buf_basename:   .res 33         ; 32
@@ -285,17 +323,32 @@ buf_basedesc:   .res 71         ; 70
         .res 1
 buf_ctrlmsg:    .res 47         ; original CTRL$(46)
         .res 1
+.ifndef FILES_FIXED_STRINGS
 buf_mif:        .res 49         ; message index path
         .res 1
 buf_mdf:        .res 49         ; message data path
         .res 1
 buf_cdf:        .res 49         ; callers path
         .res 1
+.endif
 buf_userfile:   .res 49         ; users path
         .res 1
 buf_systemfile: .res 49         ; system metadata path
         .res 1
+.ifdef FILES_FIXED_STRINGS
+buf_files:      .res 128
+.endif
+.ifndef FILES_FIXED_STRINGS
 buf_userpass:   .res 13         ; case-preserving login password
+.endif
+.ifdef FILES_FIXED_STRINGS
+buf_l:          .res 121        ; 120
+        .res 1
+buf_s:          .res 81         ; 80
+        .res 1
+buf_t:          .res 49         ; 48
+        .res 1
+.endif
 arr_startoption: .res 3         ; StartOption(2) BYTE
 arr_controlchar: .res 3         ; ControlChar(2) BYTE
 arr_end:
@@ -303,6 +356,7 @@ arr_end:
 FIXED_STRING_SCRATCH:
         .segment "HEAPA"
         .res 1
+.ifndef FILES_FIXED_STRINGS
 buf_l:          .res 121        ; 120, original L$
         .res 1
 buf_s:          .res 256        ; unrestricted disk/work input
@@ -310,3 +364,4 @@ buf_s:          .res 256        ; unrestricted disk/work input
 buf_t:          .res 121        ; 120, original TEMP$
         .res 1
 buf_spec:       .res 121        ; command number list
+.endif

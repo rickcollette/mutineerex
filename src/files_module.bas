@@ -1,8 +1,7 @@
 INCLUDE "module_common.bas"
 ModuleImage = 5
 ' Preserve $8900-$9C1F for the native XMODEM/YMODEM overlay.
-BufReserve = 14132
-INCLUDE "module_env.bas"
+INCLUDE "files_module_env.bas"
 INCLUDE "areas_runtime.bas"
 Q1 = USR(@BIND_AREA_STRINGS)
 

@@ -88,7 +88,7 @@ FUNC BufAdd(Eol)
   MOVE ADR(T$) + 1, ADR(Buf) + BufLen, Q1
   BufLen = BufLen + Q1
   IF Eol
-    Buf(BufLen) = 155
+    POKE ADR(Buf) + BufLen, 155
     INC BufLen
   ENDIF
 ENDFUNC

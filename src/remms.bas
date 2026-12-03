@@ -217,7 +217,6 @@ FUNC RunModule(App)
   IF App = 15 THEN T$ = "MESSAGE BASES"
   NextApp = App
   RemmsSaveSession()
-  POKE RemmsSession + 161, App
   ' LOGIN must arrive directly at its terminal-negotiation prompt. Other
   ' overlays retain visible feedback while RUN blocks in filesystem I/O.
   IF App <> 2
@@ -239,6 +238,7 @@ FUNC RunModule(App)
   IF SerialReady AND NOT LocalMode AND PEEK(RemmsSession + 87) = 1 THEN Q1 = RemmsSuspend()
   CLOSE #ModemCh
   CLOSE #KbdCh
+  DPOKE 743, 16384
   RUN FileName$
   PRINT "CAN'T RUN "; FileName$; ", ERROR "; ERR()
   END

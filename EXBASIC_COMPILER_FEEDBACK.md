@@ -437,6 +437,7 @@ temporary, and by-value parameter sizing.
 - Explicit optimizer candidate choices on jobs/FMail and other constrained
   programs.
 - Python-side `EXB_FREE` + arrays + frame + safety audits.
-- Fixed/bounded string binders used to prevent legacy 257-byte global
-  allocations during startup.
+- Fixed/bounded string binders that provide explicit static storage and
+  capacities, especially where unknown writes retain the legacy 255-character
+  fallback.
 

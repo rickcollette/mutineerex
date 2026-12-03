@@ -804,6 +804,7 @@ def main() -> int:
                 public_state = read_memory(proc, public, 12)
                 session_state = read_memory(proc, session, 161)
                 basic_top = int.from_bytes(read_memory(proc, 0x009C, 2), "little")
+                memlo = int.from_bytes(read_memory(proc, 0x02E7, 2), "little")
                 memtop = int.from_bytes(read_memory(proc, 0x02E5, 2), "little")
                 failures.append(
                     "REMMS at failure: "
@@ -817,7 +818,8 @@ def main() -> int:
                     f"wfc={session_state[154]} "
                     f"profile={session_state[157]} "
                     f"rings={session_state[160]}/{session_state[159]} "
-                    f"BASIC_TOP=${basic_top:04X} MEMTOP=${memtop:04X}"
+                    f"BASIC_TOP=${basic_top:04X} MEMLO=${memlo:04X} "
+                    f"MEMTOP=${memtop:04X}"
                 )
                 # If a module handoff stalls, retain the source module's
                 # resolved RUN pathname and exBASIC I/O status.  String
