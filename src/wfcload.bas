@@ -102,7 +102,7 @@ FUNC PutDashes(Offset, Width)
 ENDFUNC
 
 FUNC PutNumber(Offset, Width, Number, Valid)
-  LOCAL K
+  LOCAL K, Pad
   IF NOT Valid THEN PutDashes(Offset, Width) : RETURN
   IF Number < 0
     T$ = ""
@@ -110,7 +110,14 @@ FUNC PutNumber(Offset, Width, Number, Valid)
     T$ =+ "+"
   ELSE
     T$ = STR$(Number)
-    WHILE LEN(T$) < Width : T$ = "0" + T$ : WEND
+    IF LEN(T$) < Width
+      Pad = Width - LEN(T$)
+      FOR K = LEN(T$) TO 1 STEP -1
+        POKE ADR(T$) + K + Pad, PEEK(ADR(T$) + K)
+      NEXT K
+      FOR K = 1 TO Pad : POKE ADR(T$) + K, 48 : NEXT K
+      POKE ADR(T$), Width
+    ENDIF
     IF LEN(T$) > Width
       T$ = ""
       FOR K = 1 TO Width - 1 : T$ =+ "9" : NEXT K
@@ -138,22 +145,23 @@ FUNC CollectUsers()
   F$ = DataDrive$ : F$ =+ "USERS.DAT"
   CLOSE #1 : OPEN #1, 4, 0, F$
   IF ERR() <> 1 THEN CLOSE #1 : Users = -1 : RETURN
+  INPUT #1, S$ : Code = ERR()
+  IF Code <> 1 OR S$ <> "MUTINREX USERS 2" THEN CLOSE #1 : Users = -1 : RETURN
   DO
     INPUT #1, S$ : Code = ERR()
     IF Code <> 1 OR S$ = "*" THEN EXIT
-    INPUT #1, T$ : IF ERR() <> 1 THEN Code = ERR() : EXIT
-    INPUT #1, F$ : IF ERR() <> 1 THEN Code = ERR() : EXIT
-    Level = -1
-    IF LEN(F$) = 6 AND F$[5, 1] = "," THEN Level = VAL(F$[6])
-    IF LEN(S$) >= 1 AND LEN(S$) <= 40 AND LEN(T$) <= 40 AND Level >= 0 AND Level <= 9 THEN INC Users
+    INPUT #1, T$ : INPUT #1, F$ : INPUT #1, F$ : INPUT #1, Level
+    IF ERR() <> 1 THEN Code = ERR() : EXIT
+    FOR Q1 = 1 TO 6 : INPUT #1, F$ : NEXT Q1
+    IF LEN(S$) >= 3 AND LEN(S$) <= 30 AND LEN(T$) >= 3 AND LEN(T$) <= 20 AND Level >= 0 AND Level <= 9 THEN INC Users
   LOOP
   CLOSE #1
   IF Code <> 1 AND Code <> 136 THEN Users = -1
 ENDFUNC
 
-FUNC AddMessageMeta(Path$, BaseId, Level)
+FUNC AddMessageMeta(CONST Path AS STRING, BaseId, Level)
   LOCAL Code, Count
-  F$ = Path$ : F$ =+ "MESSAGE.M" : F$ =+ CHR$(65 + BaseId) : F$ =+ STR$(Level)
+  F$ = Path : F$ =+ "MESSAGE.M" : F$ =+ CHR$(65 + BaseId) : F$ =+ STR$(Level)
   CLOSE #2 : OPEN #2, 4, 0, F$
   Code = ERR()
   IF Code = 1
@@ -292,8 +300,8 @@ FUNC PatchSnapshot()
   T$ = "INITIALIZING" : PutText(889, 30)
 ENDFUNC
 
-FUNC WriteView(Path$)
-  CLOSE #1 : OPEN #1, 8, 0, Path$
+FUNC WriteView(CONST Path AS STRING)
+  CLOSE #1 : OPEN #1, 8, 0, Path
   IF ERR() <> 1 THEN CLOSE #1 : RETURN 0
   T$ = "MWFC"
   FOR Q1 = 1 TO 4 : PUT #1, PEEK(ADR(T$) + Q1) : NEXT Q1
@@ -303,9 +311,9 @@ FUNC WriteView(Path$)
   RETURN Q1 = 1
 ENDFUNC
 
-FUNC VerifyView(Path$)
+FUNC VerifyView(CONST Path AS STRING)
   LOCAL K, C
-  CLOSE #1 : OPEN #1, 4, 0, Path$
+  CLOSE #1 : OPEN #1, 4, 0, Path
   IF ERR() <> 1 THEN CLOSE #1 : RETURN 0
   IF NOT HeaderOk() THEN CLOSE #1 : RETURN 0
   FOR K = 0 TO 959
@@ -317,12 +325,12 @@ FUNC VerifyView(Path$)
   RETURN Q1 = 136
 ENDFUNC
 
-FUNC CopyFile(Source$, Dest$)
+FUNC CopyFile(CONST Source AS STRING, CONST Dest AS STRING)
   LOCAL Code, Got, K
   CLOSE #1 : CLOSE #2
-  OPEN #1, 4, 0, Source$ : Code = ERR()
+  OPEN #1, 4, 0, Source : Code = ERR()
   IF Code <> 1 THEN CLOSE #1 : RETURN 0
-  OPEN #2, 8, 0, Dest$ : Code = ERR()
+  OPEN #2, 8, 0, Dest : Code = ERR()
   IF Code <> 1 THEN CLOSE #1 : CLOSE #2 : RETURN 0
   DO
     BGET #1, ADR(Chunk), 125 : Code = ERR() : Got = DPEEK($358)

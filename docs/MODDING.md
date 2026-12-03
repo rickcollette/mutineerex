@@ -386,15 +386,15 @@ The rights are decided in a few places:
 |-------|------|
 | `CanChange()` in `messages.bas` | Who may K and M a message: level 8/9 or the author |
 | `UserLogin()` in `users.bas` | Login, the three tries, the reserved sysop name |
-| `Register()` in `users.bas` | Registration, the 4 character rule and initial level 1 |
+| `Register()` in `users.bas` | Registration, the 4–12 character rule and initial level 1 |
 | `ManageUsers()` in `users.bas` | Level-9 user-level changes |
 | `Upload()` / `DeleteFile()` | Level-8/9 file moderation |
 | `DoCommand()` in `session.bas` | Which commands exist |
 
-The level is stored as `PASSWORD,LEVEL` on the third line of each
-`USERS.DAT` record. `FindUser()` requires this complete form and a level
-from 0 through 9; 0 is a disabled account. A `*` line follows the last
-record in the 100-sector database.
+The version-2 `USERS.DAT` signature is followed by eleven-line records. The
+handle is the login/public identity; access is a one-digit line from 0 through
+9, where 0 disables the account. Login timestamps and four activity counters
+follow it. A `*` line follows the last record in the 100-sector database.
 
 ### Change the message limits
 

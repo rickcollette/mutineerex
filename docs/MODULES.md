@@ -41,8 +41,10 @@ D1:remms.com
 D1:wfcload.com
 ```
 
-CONFIG setting 17 enables the platform RAM cache. Core modules and standard
-`.ATA`/`.TXT` screens plus `WFC.SCR` from the System drive are mandatory cache contents;
+CONFIG setting 17 enables the platform RAM cache. Active caller-session modules
+and their standard `.ATA`/`.TXT` screens are the bounded default cache contents.
+WFC/WFC.SCR, configuration, jobs, FMail, and doors stay on the System drive
+unless selected manually; WFCLOAD is cached as the startup entry;
 RDCONF selects additional individual files or whole `.COM`, `.ATA`, `.TXT`,
 `.V52`, `.RIP`, and `.IG` groups. At cold startup, `eosauto.bat` uses `cp` to
 populate the set and starts the module chain from RAM. With caching disabled,

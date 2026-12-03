@@ -2,13 +2,13 @@
 ' CONFIG support for D1:AREAS.CFG
 ' ====================================================================
 
-FUNC AreaTitle$(N)
-  IF N = 0 THEN RETURN "TEXT"
-  IF N = 1 THEN RETURN "GAMES"
-  IF N = 2 THEN RETURN "APPLICATIONS"
-  IF N = 3 THEN RETURN "TOOLS"
-  IF N = 4 THEN RETURN "ARCHIVERS"
-  RETURN "UNKNOWN"
+FUNC SetAreaTitle(N)
+  IF N = 0 THEN T$ = "TEXT"
+  IF N = 1 THEN T$ = "GAMES"
+  IF N = 2 THEN T$ = "APPLICATIONS"
+  IF N = 3 THEN T$ = "TOOLS"
+  IF N = 4 THEN T$ = "ARCHIVERS"
+  IF N < 0 OR N > 4 THEN T$ = "UNKNOWN"
 ENDFUNC
 
 FUNC AskStoragePath()

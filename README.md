@@ -45,7 +45,7 @@ Clone `https://github.com/rickcollette/mutinrex.git`, then:
    activity area. Then run `D1:/config.com` to manage general settings, message
    bases, file areas and users.
 4. Cold-restart after saving CONFIG. exOS loads the selected `.sys` backend
-   from `eossys.sys`, then `eosauto.bat` starts `remms.com` and `wfc.com`.
+   from `eossys.sys`, then `eosauto.bat` starts `remms.com` and `wfcload.com`.
    Press SELECT on the waiting screen and register the sysop account at the
    keyboard. Setting 15 can optionally use EOS's `X` command for a larger
    message/file buffer. Emulator users whose R: handler is already installed

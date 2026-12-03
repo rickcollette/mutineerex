@@ -47,8 +47,10 @@ requires matched current copies of `REMMS.COM`, `WFCLOAD.COM`, `WFC.COM`,
 Run `CONFIG.COM` and `INIT.COM` before normal operation. CONFIG writes the
 shared `BBS.CFG`. RDCONF detects `SDX.ENV` and writes an SDX-native
 `AUTOEXEC.BAT`; it does not write EOS startup files. With RAM cache enabled,
-every `RAMCACHE.CFG` source has an explicit `DO:` runtime target. Core modules
-and standard terminal screens from the configured System drive are mandatory;
+every `RAMCACHE.CFG` source has an explicit `DO:` runtime target. Caller-session
+modules and standard terminal screens from the configured System drive are selected;
+WFC, configuration, scheduled-maintenance, and door programs stay on disk by
+default, while WFCLOAD is cached as the startup entry;
 other files are selected in RDCONF.
 AUTOEXEC copies it to shell drive `O:`, displays the copy, and starts the
 selected `.COM` backend, REMMS, and WFCLOAD from the System disk or RAM

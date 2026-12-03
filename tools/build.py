@@ -23,7 +23,8 @@ Usage:  python tools/build.py [--no-disk]
   build/RVRTWOW.SYS        two-wire R-Verter EOS device driver
   build/NHAND.SYS          FujiNet EOS device driver
   build/TDAPE.COM          transient APETime helper
-  build/CONFIG.XEX         four-part administration console
+  build/CONFIG.XEX         general/message/file administration console
+  build/USERCONF.XEX       user-account administration console
   build/JOBCONF.XEX        scheduled-job editor
   build/FMCONF.XEX         ExpressNet/FMail editor
   build/RDCONF.XEX         RAM-disk capacity planner and file picker
@@ -174,6 +175,50 @@ def audit_explicit_console_input():
                  "\n  ".join(failures))
 
 
+def audit_remms_serial_ownership():
+    """Reject direct R: CIO from every application BASIC source.
+
+    Physical serial ownership belongs to REMMS. Applications may use its
+    BASIC API or wrapped E: route; only the resident core and hardware
+    backends may address R: itself.
+    """
+    include_pattern = re.compile(r'^\s*INCLUDE\s+"([^"]+)"', re.IGNORECASE)
+    direct_pattern = re.compile(
+        r'\b(?:OPEN|CLOSE|GET|PUT|BGET|BPUT|STATUS|XIO|PRINT|INPUT)\b'
+        r'[^\r\n\']*"R:', re.IGNORECASE)
+    pending = [path("src/" + name) for name in os.listdir(path("src"))
+               if name.lower().endswith(".bas")]
+    visited = set()
+    failures = []
+    while pending:
+        filename = os.path.normcase(os.path.abspath(pending.pop()))
+        if filename in visited or not filename.lower().endswith(".bas"):
+            continue
+        visited.add(filename)
+        with open(filename, encoding="ascii") as source:
+            for line_number, line in enumerate(source, 1):
+                code = line.split("'", 1)[0]
+                if direct_pattern.search(code):
+                    failures.append("%s:%d" %
+                                    (os.path.relpath(filename, ROOT), line_number))
+                match = include_pattern.match(code)
+                if not match:
+                    continue
+                include = match.group(1)
+                choices = (
+                    os.path.join(os.path.dirname(filename), include),
+                    path("src/" + include),
+                    path("lib/" + include),
+                )
+                target = next((choice for choice in choices
+                               if os.path.isfile(choice)), None)
+                if target:
+                    pending.append(target)
+    if failures:
+        sys.exit("application source bypasses REMMS for R: I/O:\n  " +
+                 "\n  ".join(sorted(failures)))
+
+
 def audit_branding():
     """Reject retired branding in maintained source and packaged screens."""
     ignored_dirs = {".git", "build", "disk", "listings", "original", "tmp"}
@@ -236,33 +281,35 @@ def audit_packaged_branding(atr, expect_eos):
 
 # An 8 KB bank of EOS.car is mapped at $A000-$BFFF.  In GRAPHICS 0 the
 # last byte below the screen is therefore about $9C1F.  CONFIG must leave
-# enough heap for every compiler string, its small fixed arrays and some
-# runtime headroom; otherwise it exits with ERROR- 2 before showing a menu.
+# enough heap for its fixed arrays, true call frames and runtime headroom;
+# otherwise it exits with ERROR- 2 before showing a menu.
 EOS_CART_MEMTOP = 0x9C1F
 CONFIG_ARRAY_BYTES = 125 + 125 + 26 + 26 + 26
-CONFIG_HEAP_SAFETY = 1024
-# 43 strings have linked fixed buffers. Two additional compiler string
-# slots are borrowed function parameters and never own 256-byte storage.
-CONFIG_FIXED_STRINGS = 45
+# Bounded settings storage and caller-owned string helpers keep every CONFIG
+# frame below 100 bytes. Retain a little growth room while rejecting a return
+# to legacy 255-byte string copies/results.
+CONFIG_FRAME_BUDGET = 128
+CONFIG_HEAP_SAFETY = 512
 # ControlChar(0..2), StartOption(0..2), MsgText(0), BaseLevel(0..25),
 # BasePresent(0..25), MonthDays(0..12), and WfcJob(0..4) WORD.
 WFC_ARRAY_BYTES = 3 + 3 + 1 + 26 + 26 + 13 + 10
 WFC_BUFFER_BYTES = 257
 WFC_BUFFER_RESERVE = 9600
-# LoadSettings.Value$ is the one startup string that deliberately keeps the
-# compiler's normal 256-byte allocation. Resolver/area temporaries are bound
-# by fixed_area_strings.asm and are already below EXB_FREE.
-WFC_DYNAMIC_STRING_BYTES = 256
+# LoadSettings now owns an 80-character bounded frame buffer. Account for the
+# complete call frame instead of treating it as a legacy heap string.
+WFC_FRAME_BUDGET = 128
 WFC_HEAP_SAFETY = 768
+LOGIN_FRAME_BUDGET = 128
+LOGIN_HEAP_RESERVE = 2000
 WFCLOAD_ARRAY_BYTES = 960 + 125 + 25 + 3
 WFCLOAD_HEAP_SAFETY = 768
 RDCONF_ARRAY_BYTES = 4224 + 186 + 176 + 88 + 125 + 3
-RDCONF_HEAP_SAFETY = 2048
-VARIABLE_TABLE_BYTES = 512
-VARIABLE_HEADROOM = {
-    "src/message_module.bas": 8,
-    "src/fmail_module.bas": 8,
-}
+# Hoisted LEN arithmetic keeps the directory-scan call chain small: SCANDRIVE
+# -> ADDDIRECTORYLINE -> COUNTFILESECTORS now needs 22 bytes, while the largest
+# independent frame is LoadSettings at 88 bytes. Reject legacy 259-byte
+# temporaries and retain the same growth allowance used by CONFIG and WFC.
+RDCONF_FRAME_BUDGET = 128
+RDCONF_HEAP_SAFETY = 256
 # Modules that load the native XMODEM/YMODEM overlay at $8900 over their own
 # memory (see LoadTransferOverlay and FMNET).
 OVERLAY_LOADERS = ("src/files_module.bas", "src/fmnet_module.bas")
@@ -275,7 +322,7 @@ import wfc_screen  # noqa: E402
 PROGRAMS = [
     ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/fixed_strings.asm", "src/wfc_display.asm"]),
     ("src/wfc_old.bas", "build/WFCOLD.XEX", "wfcold.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/fixed_strings.asm"]),
     ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/fixed_strings.asm"]),
     ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/msgsave_module.bas", "build/MSGSAVE.XEX", "msgsave.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
@@ -291,6 +338,7 @@ PROGRAMS = [
     ("src/door_slots.bas", "build/SLOTS.XEX", "slots.com", ["src/fixed_strings.asm"]),
     ("src/rdconf.bas", "build/RDCONF.XEX", "rdconf.com", ["src/rdconf_strings.asm"]),
     ("src/config.bas", "build/CONFIG.XEX", "config.com", ["src/config_strings.asm"]),
+    ("src/userconf.bas", "build/USERCONF.XEX", "userconf.com", ["src/userconf_strings.asm"]),
     ("src/jobconf.bas", "build/JOBCONF.XEX", "jobconf.com", []),
     ("src/fmconf.bas", "build/FMCONF.XEX", "fmconf.com", []),
     ("src/init.bas", "build/INIT.XEX", "init.com", []),
@@ -329,17 +377,24 @@ EOS_SYSTEM_FILES = [
 ]
 EOS_PLATFORM_MARKER = ("EOS.ENV", b"MUTINREX EOS 1\x9b")
 SDX_PLATFORM_MARKER = ("SDX.ENV", b"MUTINREX SDX 1\x9b")
+RAMCACHE_SESSION_PROGRAMS = (
+    "wfcload.com", "login.com", "mainbbs.com", "message.com", "msgsave.com",
+    "mail.com", "fse.com", "files.com",
+)
+RAMCACHE_SESSION_SCREENS = tuple(name for name in SCREENS if name != "WFC")
+
+
 def ramcache_default(target_prefix):
-    """Build explicit source-to-runtime cache mappings for one platform."""
-    sources = [
-        "D1:wfcload.com", "D1:wfc.com", "D1:login.com", "D1:WFC.SCR",
-        "D1:mainbbs.com", "D1:message.com", "D1:msgsave.com",
-        "D1:mail.com", "D1:fse.com", "D1:files.com", "D1:doors.com",
-        "D1:jobs.com", "D1:fmail.com", "D1:fmnet.com", "D1:bjack.com", "D1:slots.com",
-    ]
+    """Build the bounded caller-session cache for one platform.
+
+    Waiting/configuration, scheduled-maintenance, and door programs deliberately
+    stay on the System drive.  They are infrequent and needlessly crowd SDX's
+    fixed 999-sector O: volume.
+    """
+    sources = ["D1:" + name for name in RAMCACHE_SESSION_PROGRAMS]
     sources += [
         "D1:%s.%s" % (name, extension)
-        for name in SCREENS for extension in ("TXT", "ATA")
+        for name in RAMCACHE_SESSION_SCREENS for extension in ("TXT", "ATA")
     ]
     if target_prefix == "O:":
         sources.insert(0, "D1:BBS.CFG")
@@ -347,6 +402,24 @@ def ramcache_default(target_prefix):
     lines += [source + "|" + target_prefix + source.split(":", 1)[1]
               for source in sources]
     return ("\x9b".join(lines) + "\x9b").encode("latin-1")
+
+
+def audit_sdx_ramcache_default(contents, capacity=999):
+    """Reject a release whose generated default cannot fit SDX O:."""
+    manifest = contents["RAMCACHE.CFG"].decode("latin-1").split("\x9b")
+    sources = [line.split("|", 1)[0] for line in manifest[1:] if line]
+    sectors = 0
+    for source in sources:
+        name = source.split(":", 1)[1].upper()
+        if name not in contents:
+            sys.exit("RAM-cache default names missing release file: " + name)
+        sectors += (len(contents[name]) + 255) // 256 + 1
+    directory_extra = ((len(sources) + 1) * 23 + 255) // 256 - 1
+    sectors += directory_extra
+    if sectors > capacity:
+        sys.exit("SDX RAM-cache default needs %d sectors; capacity is %d" %
+                 (sectors, capacity))
+    print("SDX RAM-cache default: %d/%d sectors" % (sectors, capacity))
 
 
 SHARED_CONFIG_FILES = [
@@ -392,7 +465,7 @@ def compile_program(src, out, modules):
     # REMMS 1.10 occupies $1E00-$3CFE. The live BBS modules load above it;
     # CONFIG and INIT run before REMMS (or after WFC quits) and keep their
     # lower address because CONFIG needs the extra EOS-cartridge heap.
-    if src not in ("src/config.bas", "src/init.bas"):
+    if src not in ("src/config.bas", "src/userconf.bas", "src/init.bas"):
         cmd.append("-S:16384")
     if src in ("src/message_module.bas", "src/msgsave_module.bas", "src/mail_module.bas", "src/fse_module.bas"):
         # The message/mail editors are over the address-space limit when
@@ -403,8 +476,7 @@ def compile_program(src, out, modules):
         # code, fixed strings and first heap arrays must end below $8900
         # (audited by audit_overlay_clearance). Bytecode keeps them there.
         cmd.append("-no-native")
-    if src in ("src/jobs_module.bas", "src/fmail_module.bas",
-               "src/login_module.bas"):
+    if src in ("src/jobs_module.bas", "src/fmail_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
         # so these larger modules emit ld65 overflow errors before the
@@ -412,6 +484,11 @@ def compile_program(src, out, modules):
         # Select that known-good candidate directly: one link, no false
         # overflow diagnostics, and the same hot-path native code as before.
         cmd += ["-native:hot", "-no-ext"]
+    if src == "src/login_module.bas":
+        # LOGIN is entered while EOS.car remains mapped at $A000-$BFFF.
+        # Its message-base discovery belongs to the MESSAGE overlays; compact
+        # bytecode keeps this handoff image and its runtime heap below $9C20.
+        cmd.append("-no-native")
     if src in ("src/wfc.bas", "src/wfc_old.bas"):
         # EOS keeps its cartridge mapped at $A000-$BFFF while starting WFC.
         # exBASIC allocates default string storage before BASIC can call the
@@ -424,19 +501,24 @@ def compile_program(src, out, modules):
         # candidate table plus directory strings.  Bytecode leaves about
         # 1.3 KB more runtime heap than the optimizer's mixed native image.
         cmd.append("-no-native")
-    if src == "src/config.bas":
-        # Area migration adds several disk-copy paths to CONFIG. Bytecode
-        # keeps the EOS-cartridge heap margin while fixed buffers hold the
-        # known-size global strings.
+    if src in ("src/config.bas", "src/userconf.bas"):
+        # These administration programs run under the mapped EOS cartridge.
+        # Bytecode preserves heap while fixed buffers hold known-size globals.
         cmd.append("-no-native")
     # Keep debugger symbols/listings for programs whose memory layout is
     # audited below or constrained by the mapped EOS cartridge. WFC's symbols
     # are also the canonical address map for diagnosing startup ERROR- 2.
-    if out in ("build/CONFIG.XEX", "build/WFC.XEX", "build/WFCLOAD.XEX",
+    if out in ("build/CONFIG.XEX", "build/USERCONF.XEX", "build/WFC.XEX", "build/WFCLOAD.XEX",
+               "build/LOGIN.XEX", "build/MAINBBS.XEX",
                "build/RDCONF.XEX",
                "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX",
                "build/FILES.XEX"):
         cmd.append("-g")
+    # exBASIC 1.2 reports linked regions, bounded buffers, and true call
+    # frames.  Keep one beside every executable so size regressions and
+    # optimization work can be measured across the whole suite, not only
+    # the two cartridge-constrained administration programs.
+    cmd.append("-memory-report:" + os.path.splitext(path(out))[0] + ".mem")
     cmd += [path(src)] + [path(module) for module in modules]
     print(">", os.path.basename(src))
     result = subprocess.run(cmd, capture_output=True, text=True)
@@ -448,8 +530,6 @@ def compile_program(src, out, modules):
         sys.exit("compile failed: " + src)
     if "ld65: Error:" in diagnostics:
         sys.exit("compiler tried a failed link layout: " + src)
-    if src in VARIABLE_HEADROOM:
-        audit_variable_headroom(src, out, VARIABLE_HEADROOM[src])
     if src in OVERLAY_LOADERS:
         audit_overlay_clearance(src, out)
 
@@ -479,26 +559,6 @@ def audit_overlay_clearance(src, out):
     if scratch > XFER_OVERLAY_BASE:
         sys.exit("%s: live data reaches $%04X, inside the transfer overlay "
                  "at $%04X" % (src, scratch, XFER_OVERLAY_BASE))
-
-
-def audit_variable_headroom(src, out, minimum):
-    """Require spare exBASIC variable slots in the two tightest modules."""
-    label_file = os.path.splitext(path(out))[0] + ".lbl"
-    with open(label_file, encoding="ascii") as f:
-        labels = f.read()
-    start_match = re.search(
-        r"^al\s+([0-9A-Fa-f]+)\s+\.EXB_VARS$", labels, re.MULTILINE)
-    end_match = re.search(
-        r"^al\s+([0-9A-Fa-f]+)\s+\.EXB_VARS_END$", labels, re.MULTILINE)
-    if start_match is None or end_match is None:
-        sys.exit("cannot audit variable table: " + src)
-    used = int(end_match.group(1), 16) - int(start_match.group(1), 16)
-    free = VARIABLE_TABLE_BYTES - used
-    print("  variable table: %d/%d bytes (%d free)" %
-          (used, VARIABLE_TABLE_BYTES, free))
-    if free < minimum:
-        sys.exit("variable-table headroom below %d bytes: %s has %d" %
-                 (minimum, src, free))
 
 
 def assemble(source, output, defines=()):
@@ -599,18 +659,34 @@ def verify_remms_locator():
             )
             if match:
                 labels[match.group(2).upper()] = int(match.group(1), 16)
-    required = ("REMMS_LOCATOR", "REMMS_END")
+    required = ("REMMS_LOCATOR", "REMMS_TEXT_FILE", "REMMS_TEXT_FILE_END",
+                "REMMS_END")
     missing = [name for name in required if name not in labels]
     if missing:
         sys.exit("REMMS listing lacks " + ", ".join(missing))
     locator = labels["REMMS_LOCATOR"]
+    text_file = labels["REMMS_TEXT_FILE"]
+    text_file_end = labels["REMMS_TEXT_FILE_END"]
     resident_end = labels["REMMS_END"]
-    if locator != 0x3EB0 or resident_end != locator + 16:
-        sys.exit("REMMS resident locator moved or has the wrong size")
+    if locator != 0x3EB0 or text_file != locator + 17:
+        sys.exit("REMMS resident locator/text-file entry moved")
+    if text_file_end != resident_end:
+        sys.exit("REMMS text-file service is not the final resident service")
     if resident_end > 0x4000:
         sys.exit("REMMS resident locator overlaps the $4000 module region")
-    print("  resident locator: $%04X-$%04X; module gap: %d bytes" %
-          (locator, resident_end - 1, 0x4000 - resident_end))
+    print("  resident locator: $%04X; text service: $%04X-$%04X; "
+          "module gap: %d bytes" %
+          (locator, text_file, text_file_end - 1, 0x4000 - resident_end))
+
+
+def report_max_frame(report_path):
+    """Return the largest true call frame in an exBASIC 1.2 report."""
+    with open(path(report_path), encoding="ascii") as source:
+        frames = [int(match.group(1)) for line in source
+                  if (match := re.match(r"^    [A-Z0-9]+: (\d+) bytes", line))]
+    if not frames:
+        sys.exit("no call frames in " + report_path)
+    return max(frames)
 
 
 def verify_config_heap():
@@ -622,17 +698,18 @@ def verify_config_heap():
         sys.exit("can't find EXB_FREE in build/CONFIG.lbl")
     free_start = int(match.group(1), 16)
 
-    with open(path("build/CONFIG.lst"), encoding="utf-8") as f:
-        string_count = sum("; string variable" in line for line in f)
-    dynamic_strings = string_count - CONFIG_FIXED_STRINGS
-    if dynamic_strings < 0:
-        sys.exit("CONFIG fixed-string count exceeds compiler string table")
-    required = dynamic_strings * 256 + CONFIG_ARRAY_BYTES + CONFIG_HEAP_SAFETY
+    max_frame = report_max_frame("build/CONFIG.mem")
+    if max_frame > CONFIG_FRAME_BUDGET:
+        sys.exit("CONFIG call frame grew to %d bytes (budget %d)" %
+                 (max_frame, CONFIG_FRAME_BUDGET))
+    required = (CONFIG_ARRAY_BYTES + CONFIG_FRAME_BUDGET +
+                CONFIG_HEAP_SAFETY)
     available = EOS_CART_MEMTOP + 1 - free_start
     if required > available:
         sys.exit("CONFIG needs %d heap bytes but EOS.car leaves %d; "
-                 "reduce arrays or strings" % (required, available))
-    print("  EOS cartridge heap margin: %d bytes" % (available - required))
+                 "reduce frames or split the program" % (required, available))
+    print("  EOS cartridge heap margin: %d bytes (largest frame %d)" %
+          (available - required, max_frame))
 
 
 def verify_wfc_heap():
@@ -644,11 +721,15 @@ def verify_wfc_heap():
         sys.exit("can't find EXB_FREE in build/WFC.lbl")
     free_start = int(match.group(1), 16)
     available = EOS_CART_MEMTOP + 1 - free_start
+    max_frame = report_max_frame("build/WFC.mem")
+    if max_frame > WFC_FRAME_BUDGET:
+        sys.exit("WFC call frame grew to %d bytes (budget %d)" %
+                 (max_frame, WFC_FRAME_BUDGET))
     if available > WFC_BUFFER_RESERVE + 256:
         sys.exit("WFC can select a larger Buf under EOS; increase its "
                  "BufReserve or update the heap audit")
     required = (WFC_ARRAY_BYTES + WFC_BUFFER_BYTES +
-                WFC_DYNAMIC_STRING_BYTES + WFC_HEAP_SAFETY)
+                WFC_FRAME_BUDGET + WFC_HEAP_SAFETY)
     if available < required:
         sys.exit("WFC needs %d heap bytes but EOS.car leaves %d; reduce its "
                  "linked image or fixed buffers" % (required, available))
@@ -656,7 +737,31 @@ def verify_wfc_heap():
     if margin < 256:
         sys.exit("WFC audited heap headroom is %d bytes; at least 256 bytes "
                  "is required beyond the 768-byte safety reserve" % margin)
-    print("  EOS WFC startup heap margin: %d bytes" % margin)
+    print("  EOS WFC startup heap margin: %d bytes (largest frame %d)" %
+          (margin, max_frame))
+
+
+def verify_login_heap():
+    """Keep the WFC-to-LOGIN handoff below EOS.car and leave live heap."""
+    with open(path("build/LOGIN.lbl"), encoding="ascii") as source:
+        labels = source.read()
+    match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels,
+                      re.MULTILINE)
+    if not match:
+        sys.exit("can't find EXB_FREE in build/LOGIN.lbl")
+    free_start = int(match.group(1), 16)
+    available = EOS_CART_MEMTOP + 1 - free_start
+    max_frame = report_max_frame("build/LOGIN.mem")
+    if max_frame > LOGIN_FRAME_BUDGET:
+        sys.exit("LOGIN call frame grew to %d bytes (budget %d)" %
+                 (max_frame, LOGIN_FRAME_BUDGET))
+    required = LOGIN_HEAP_RESERVE + 256
+    if available < required:
+        sys.exit("LOGIN leaves %d bytes below EOS.car; at least %d are "
+                 "required for its buffer reserve and minimum buffer" %
+                 (available, required))
+    print("  EOS LOGIN heap before buffer allocation: %d bytes "
+          "(largest frame %d)" % (available, max_frame))
 
 
 def verify_wfcload_heap():
@@ -715,12 +820,17 @@ def verify_rdconf_heap():
         sys.exit("can't find EXB_FREE in build/RDCONF.lbl")
     free_start = int(match.group(1), 16)
     available = EOS_CART_MEMTOP + 1 - free_start
-    required = RDCONF_ARRAY_BYTES + RDCONF_HEAP_SAFETY
+    max_frame = report_max_frame("build/RDCONF.mem")
+    if max_frame > RDCONF_FRAME_BUDGET:
+        sys.exit("RDCONF call frame grew to %d bytes (budget %d)" %
+                 (max_frame, RDCONF_FRAME_BUDGET))
+    required = (RDCONF_ARRAY_BYTES + RDCONF_FRAME_BUDGET +
+                RDCONF_HEAP_SAFETY)
     if required > available:
         sys.exit("RDCONF needs %d heap bytes but a mapped cartridge leaves %d; "
                  "reduce arrays or linked data" % (required, available))
-    print("  cartridge heap margin after RDCONF arrays: %d bytes" %
-          (available - required))
+    print("  cartridge heap margin after arrays and frames: %d bytes "
+          "(largest frame %d)" % (available - required, max_frame))
 
 
 def main():
@@ -734,6 +844,7 @@ def main():
     audit_branding()
     audit_source_versions()
     audit_explicit_console_input()
+    audit_remms_serial_ownership()
     audit_wfc_display_helper()
     os.makedirs(path("build"), exist_ok=True)
     compile_remms()
@@ -743,6 +854,8 @@ def main():
         compile_program(src, out, modules)
         if out == "build/WFC.XEX":
             verify_wfc_heap()
+        if out == "build/LOGIN.XEX":
+            verify_login_heap()
         if out == "build/WFCLOAD.XEX":
             verify_wfcload_heap()
         if out == "build/RDCONF.XEX":
@@ -856,6 +969,7 @@ def main():
     for source_name, disk_name in SDX_ONLY_FILES:
         with open(path(source_name), "rb") as source:
             sdx_contents[disk_name] = source.read()
+    audit_sdx_ramcache_default(sdx_contents)
     sdx_atr = path(SDX_ATR_RELATIVE_PATH)
     print("> " + SDX_ATR_RELATIVE_PATH)
     sdfs.build(sdx_atr, DISK_SECTORS, DISK_SECTOR_SIZE, sdx_contents,

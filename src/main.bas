@@ -4,8 +4,8 @@
 ' exBASIC port of AMIS.BBS 04/17/83, revised by Larry Burdeno and
 ' Jim Steinbrecher, original version by Tom Giese.
 '
-' Needs the R: handler (850 interface or compatible) loaded before the
-' program runs, and a Hayes compatible modem.  The work disk in drive 1
+'Needs REMMS plus its configured serial backend loaded before the program
+' runs, and a Hayes compatible modem.  The work disk in drive 1
 ' holds CONFIG, message-base files, CALLERS.DAT, the text files
 ' WELC/BULL/FUNC/HELP/MESGM/FILEM/NEWU .TXT/.ATA screens and
 ' MESSAGE.DIL / MESSAGE.IIL / MESSAGE.MIL message bases.
@@ -39,6 +39,7 @@ DIM BufSize, BufLen, BFlag, NoteSect, NoteByte, St, MsgLines
 DIM From, Upto, Dir, NoEcho, RawText, UserLevel, CfgStatus
 DIM ActiveBase
 DIM FileCategory
+DIM RemmsApi, RemmsPublic, RemmsSession, SerialReady, CurrentApp, NextApp
 DIM Q1, Q2, Q3, Q4, Q5, Q6    ' scratch of the small functions that call no others
 
 ' Bind exBASIC strings to the original AMIS field sizes instead of
@@ -65,7 +66,7 @@ ToWho$ = ""
 FileName$ = ""
 BaseName$ = ""     ' active message base name and description
 BaseDesc$ = ""
-CtrlMsg$ = "CTRL<S>=PAUSE, ANY KEY=RESUME, CTRL<X>=QUIT."
+CtrlMsg$ = "CTRL<S>=PAUSE, ANY KEY=RESUME"
 CfgStatus = LoadSettings()
 MIF$ = ""                     ' active base index path
 MDF$ = ""                     ' active base data path
@@ -110,10 +111,13 @@ POKE 752, 0
 END
 
 INCLUDE "clock.bas"
+INCLUDE "remms.bas"
 INCLUDE "modem.bas"
 INCLUDE "files.bas"
 INCLUDE "messages.bas"
 INCLUDE "callers.bas"
+INCLUDE "callers_list.bas"
 INCLUDE "transfer.bas"
 INCLUDE "users.bas"
+INCLUDE "users_admin.bas"
 INCLUDE "session.bas"

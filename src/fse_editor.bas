@@ -25,8 +25,10 @@ FUNC LoadEditorDraft()
   IF St = 1 AND S$ = "MUTINREX EDIT 2" AND Spec$ = "EDIT" AND (NextApp = 9 OR NextApp = 10) AND MsgLines >= 0 AND MsgLines <= 16
     FOR Q1 = 1 TO MsgLines
       INPUT #FileCh, S$
-      IF LEN(S$) > 120 THEN S$ = S$[1, 120]
-      MOVE ADR(S$), ADR(MsgText) + (Q1 - 1) * 121, LEN(S$) + 1
+      Q2 = LEN(S$) : IF Q2 > 120 THEN Q2 = 120
+      Q3 = ADR(MsgText) + (Q1 - 1) * 121
+      POKE Q3, Q2
+      FOR Q4 = 1 TO Q2 : POKE Q3 + Q4, PEEK(ADR(S$) + Q4) : NEXT Q4
     NEXT Q1
     St = ERR()
   ELSE

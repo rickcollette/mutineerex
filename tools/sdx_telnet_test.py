@@ -76,7 +76,7 @@ def grant_file_moderator(proc) -> None:
     """Uploads need level 8+, and remote registration is level 1 (the sysop
     name is reserved remotely). Raise the running FILES module's UserLevel
     through the debugger, test-only, and verify the write landed."""
-    address = module_label("FILES", "fb_var_USERLEVEL")
+    address = module_label("FILES", "eb_var_USERLEVEL")
     halt_execution(proc)
     send_debugger_command(proc, f"e ${address:04X} $09 $00")
     value = read_memory(proc, address, 2)
@@ -86,10 +86,9 @@ def grant_file_moderator(proc) -> None:
 USE_RAMDISK = False
 POISON_PAGE3_ON_MAIN_LOAD = False
 CALL_READY_TIMEOUT = 240.0
-PROGRAMS = ("wfcload", "wfc", "login", "mainbbs", "message", "msgsave", "mail", "fse",
-            "files", "doors", "jobs", "fmail", "fmnet", "bjack", "slots")
-CORE = PROGRAMS[:10]
-SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
+PROGRAMS = ("wfcload", "login", "mainbbs", "message", "msgsave", "mail", "fse", "files")
+CORE = PROGRAMS
+SCREENS = ("WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
 
 def prepend_xex_segment(data: bytes, address: int, payload: bytes) -> bytes:
@@ -396,12 +395,13 @@ def make_case(target: Path) -> None:
     files["BBS.CFG"] = atascii_lines(
         "MUTINREX CFG 1", "SYSOP", "0", "1", "5", "15",
         "ATE0 Q0 V1 S2=255 S4=24 S7=15", "1024", "8",
-        "D1:", "D1:", "D1:", "D1:", str(DRIVER_NUMBER), "1", "0", "1",
+        "D1:", "D1:", "D1:", "D1:", str(DRIVER_NUMBER), "1",
+        "0", "1",
         "1" if USE_RAMDISK else "0",
     )
     files["SYSTEM.MET"] = atascii_lines("1", "0", "0")
     files[DOWNLOAD_NAME] = DOWNLOAD_DATA
-    files["USERS.DAT"] = b"*\x9b" + bytes(4096)
+    files["USERS.DAT"] = atascii_lines("MUTINREX USERS 2", "*") + bytes(4096)
     files["CALLERS.DAT"] = b"*\x9b" + bytes(4096)
     area_lines = ["MUTINREX AREAS 1"]
     area_lines.extend(f"F|{number}|D1:" for number in range(6))
@@ -439,8 +439,6 @@ def make_case(target: Path) -> None:
             # A successful caller journey cannot be using a hidden D1 fallback.
             startup.extend(f"REN D1:{name}.com {name}.bak" for name in CORE)
             startup.append("SET PATH=CAR:;O:;D1:")
-        if USE_RAMDISK:
-            startup.append("cp D1:WFC.SCR O:WFC.SCR")
         startup.extend(("D1:remms.com", "DO:wfcload.com" if USE_RAMDISK else "D1:wfcload.com"))
         files["eosauto.bat"] = atascii_lines(*startup)
     else:
@@ -453,10 +451,8 @@ def make_case(target: Path) -> None:
                 f"COPY D1:{name}.{extension} O:{name}.{extension}"
                 for name in SCREENS for extension in ("TXT", "ATA")
             )
-            startup.append("COPY D1:WFC.SCR O:WFC.SCR")
             # A successful caller journey cannot use a hidden D1 fallback.
             startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CORE)
-            startup.append("RENAME D1:WFC.SCR WFC.BAK")
         startup.extend((
             f"D1:{DRIVER_NAME}.COM",
             "D1:REMMS.COM",
@@ -612,15 +608,17 @@ def main() -> int:
                     f"terminal detection printed HIT <RETURN> {prompt_count} times"
                 )
             wire.send_line("N")
-            wire.expect(b"Enter your Name >", 30.0)
+            wire.expect(b"Enter your Handle >", 30.0)
             wire.send_line(CALLER_NAME)
             wire.expect(b"Register as a new user", 45.0)
             wire.send_line("Y")
+            wire.expect(b"First and Last Name >", 45.0)
+            wire.send_line("TEST CALLER")
             wire.expect(b"From City,State >", 45.0)
             wire.send_line("CHI")
             wire.expect(b"CORRECT", 45.0)
             wire.send_line("Y")
-            wire.expect(b"Choose a 4 character password >", 45.0)
+            wire.expect(b"Choose a 4-12 character password >", 45.0)
             wire.send_line("T123")
             wire.expect(b"Type it again >", 45.0)
             wire.send_line("T123")
@@ -629,6 +627,8 @@ def main() -> int:
             # output byte is its own SIO command (1-2 frames each), so this
             # step measures 55-60 s on EOS; 60 s failed intermittently.
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0)
+            if b"The SysOp approves higher access." not in wire.data:
+                failures.append("NEWU text was truncated before its final line")
             toggle_start = len(wire.data)
             wire.send_line("L")
             wire.expect(b"LINE-FEED ON\r\n", 30.0, toggle_start)
@@ -637,10 +637,31 @@ def main() -> int:
             )
             menu_start = len(wire.data)
             wire.send_line("?")
-            wire.expect(b"MAIN MENU       o.\r\n", 30.0, menu_start)
+            wire.expect(b"CTRL<X>=QUIT.\r\n", 30.0, menu_start)
+            wire.expect(b"MAIN MENU", 30.0, menu_start)
+            # CTRL-S must be owned by the raw resident pager, not discarded
+            # by translated command input or echoed back as terminal XOFF.
+            # The next ordinary key resumes and is consumed by the pager.
+            pause_deadline = time.monotonic() + 1.0
+            wire.sock.sendall(b"\x13")
+            time.sleep(max(0.0, pause_deadline - time.monotonic()))
+            halt_execution(proc)
+            locator = read_memory(proc, 0x3EB0, 16)
+            session = locator[12] | locator[13] << 8
+            pager_state = read_memory(proc, session + 134, 1)[0]
+            send_debugger_command(proc, "g")
+            if pager_state != 3:
+                raise RuntimeError(
+                    f"CTRL-S did not enter REMMS PAUSED state (state={pager_state})"
+                )
+            wire.sock.sendall(b"R")
+            wire.expect(b"[?] This Menu\r\n", 60.0, menu_start)
             wire.expect(
                 b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, menu_start
             )
+            menu_body = wire.data[menu_start:]
+            if menu_body.upper().count(b"MAIN MENU") != 1:
+                failures.append("main-menu text was emitted more than once")
             wire.send_line("M")
             wire.expect(b"Preparing MESSAGE", 45.0)
             source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
@@ -794,6 +815,22 @@ def main() -> int:
                     f"profile={session_state[157]} "
                     f"rings={session_state[160]}/{session_state[159]}"
                 )
+                # If a module handoff stalls, retain the source module's
+                # resolved RUN pathname and exBASIC I/O status.  String
+                # variables contain a pointer to their length-prefixed value.
+                current_app = session_state[102]
+                source_module = {1: "WFC", 2: "LOGIN", 3: "MAINBBS"}.get(current_app)
+                if source_module:
+                    filename_var = module_label(source_module, "eb_str_FILENAME")
+                    filename_ref = read_memory(proc, filename_var, 2)
+                    filename_ptr = filename_ref[0] | filename_ref[1] << 8
+                    filename_value = read_memory(proc, filename_ptr, 80)
+                    ioerror = read_memory(proc, 0x00C3, 1)[0]
+                    failures.append(
+                        f"handoff at failure: source={source_module} "
+                        f"filename@${filename_ptr:04X}={filename_value.hex(' ')} "
+                        f"IOERROR={ioerror}"
+                    )
                 # XFR1 control block (session+163): magic, version, direction,
                 # protocol, flags, state, error class/detail/DOS, then path.
                 xfr = read_memory(proc, session + 163, 30)

@@ -9,10 +9,6 @@ FUNC MainBbsLoop()
     OpenModem()
     PRINT #ModemCh,
     PRINT #ModemCh; Prompt$;
-    IF NOT LocalMode
-      PRINT
-      PRINT Prompt$;
-    ENDIF
     Il = 120
     GLine()
     IF L$ <> ""

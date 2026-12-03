@@ -15,7 +15,7 @@ FUNC FileAreaManager()
     PRINT " X BACK"
     PRINT
     INPUT "CHOICE >"; In$
-    In$ = UCASE$(In$)
+    UpperString(In$)
     IF In$ = "L"
       ListControlledFiles()
     ELIF In$ = "P"
@@ -76,7 +76,10 @@ FUNC CatalogFind()
       Code = ERR()
       IF Code <> 1 THEN EXIT
       P = INSTR(S$, "|")
-      IF P > 1 AND UCASE$(S$[1, P - 1]) = Target$
+      IF P > 1
+        F$ = S$[1, P - 1]
+      ENDIF
+      IF P > 1 AND SameText(F$, Target$)
         Desc$ = S$[P + 1, 70]
         IF Desc$ = "" THEN Desc$ = "No description available."
         EXIT
@@ -113,7 +116,10 @@ FUNC CatalogRewrite(DeleteFlag)
       ENDIF
       P = INSTR(T$, "|")
       Name$ = ""
-      IF P > 1 THEN Name$ = UCASE$(T$[1, P - 1])
+      IF P > 1
+        Name$ = T$[1, P - 1]
+        UpperString(Name$)
+      ENDIF
       Found = 0
       IF P > 1 AND Name$ = Target$ THEN Found = 1
       IF P > 1 AND Name$ = NewName$ THEN Found = 1
@@ -156,12 +162,12 @@ FUNC CatalogRewrite(DeleteFlag)
   IF Status = 1 THEN XIO 33, #1, 0, 0, T$
 ENDFUNC
 
-FUNC CategoryName$(C)
-  IF C = 71 THEN RETURN "GAME"
-  IF C = 65 THEN RETURN "APP"
-  IF C = 84 THEN RETURN "TOOL"
-  IF C = 82 THEN RETURN "ARCHIVER"
-  RETURN "UNKNOWN"
+FUNC SetCategoryName(C)
+  IF C = 71 THEN T$ = "GAME"
+  IF C = 65 THEN T$ = "APP"
+  IF C = 84 THEN T$ = "TOOL"
+  IF C = 82 THEN T$ = "ARCHIVER"
+  IF C <> 71 AND C <> 65 AND C <> 84 AND C <> 82 THEN T$ = "UNKNOWN"
 ENDFUNC
 
 FUNC ListControlledFiles()
@@ -173,7 +179,7 @@ FUNC ListControlledFiles()
   FOR A = 0 TO 5
     Status = ResolveFileArea(A)
     IF Status <> 1 THEN PRINT "AREAS.CFG ERROR "; AreaError : PauseForKey() : RETURN
-    PRINT AreaTitle$(A); ": "; AreaPath$
+    SetAreaTitle(A) : PRINT T$; ": "; AreaPath$
     F$ = AreaPath$ : F$ =+ "*.???"
     CLOSE #1
     OPEN #1, 6, 0, F$
@@ -194,7 +200,7 @@ FUNC ListControlledFiles()
             Target$ =+ "." : Target$ =+ S$[11, 3]
             IF FileStorageArea(Target$) = A
               CatalogFind()
-              PRINT Target$; " "; CategoryName$(C); " L"; L
+              SetCategoryName(C) : PRINT Target$; " "; T$; " L"; L
               PRINT "  "; Desc$
               INC Count
             ENDIF
@@ -286,19 +292,19 @@ FUNC AskFileMetadata()
   DO
     PRINT "BBS NAME, 1-7 LETTERS/DIGITS >";
     INPUT ; Name$
-    Name$ = UCASE$(Name$)
+    UpperString(Name$)
   LOOP UNTIL ValidStem()
   DO
     PRINT "CATEGORY G GAME, A APP, T TOOL,"
     PRINT "R ARCHIVER, U UNKNOWN >";
     INPUT ; S$
-    S$ = UCASE$(S$)
+    UpperString(S$)
   LOOP UNTIL LEN(S$) = 1 AND INSTR("GATRU", S$) > 0
   DO
     PRINT "TYPE C COM, E EXE, X XEX, B BAS,"
     PRINT "T TEXT, U UNKNOWN >";
     INPUT ; T$
-    T$ = UCASE$(T$)
+    UpperString(T$)
   LOOP UNTIL LEN(T$) = 1 AND INSTR("CEXBTU", T$) > 0
   UserLevel = AskNumber(1, 1, 9)
   NewName$ = Name$ : NewName$ =+ "." : NewName$ =+ S$ : NewName$ =+ T$ : NewName$ =+ STR$(UserLevel)
@@ -457,11 +463,11 @@ FUNC EditFileAreaPath()
   FOR I = 0 TO 5
     Status = ResolveFileArea(I)
     IF Status <> 1 THEN PRINT "AREAS.CFG ERROR "; AreaError : PauseForKey() : RETURN
-    PRINT I; " "; AreaTitle$(I); " "; AreaPath$
+    SetAreaTitle(I) : PRINT I; " "; T$; " "; AreaPath$
   NEXT I
   BaseId = AskNumber(0, 0, 5)
   IF RelocateFileArea(BaseId)
-    PRINT AreaTitle$(BaseId); " PATH UPDATED"
+    SetAreaTitle(BaseId) : PRINT T$; " PATH UPDATED"
   ELSE
     PRINT "AREA MOVE FAILED; ORIGINAL FILES REMAIN ACTIVE"
     ShowError()
@@ -476,7 +482,7 @@ FUNC AddControlledFile()
   PRINT "BEFORE ADDING IT HERE."
   PRINT "CURRENT DISK NAME >";
   INPUT ; OldName$
-  OldName$ = UCASE$(OldName$)
+  UpperString(OldName$)
   IF OldName$ = "" THEN RETURN
   ' New imports are staged in the legacy FileDrive$ catalog location.
   F$ = FileDrive$ : F$ =+ OldName$
@@ -517,7 +523,7 @@ FUNC EditControlledFile()
   CLS
   PRINT "CONTROLLED NAME.CTL >";
   INPUT ; Target$
-  Target$ = UCASE$(Target$)
+  UpperString(Target$)
   IF NOT ValidControlled() OR NOT ControlledExists() THEN PRINT "FILE NOT FOUND" : PauseForKey() : RETURN
   OldName$ = Target$
   CatalogFind()
@@ -528,16 +534,19 @@ FUNC EditControlledFile()
   UserLevel = VAL(Target$[P + 3, 1])
   PRINT "NAME: "; Name$; "  NEW, RETURN=KEEP >";
   INPUT ; In$
-  IF In$ <> "" THEN Name$ = UCASE$(In$)
+  IF In$ <> ""
+    Name$ = In$
+    UpperString(Name$)
+  ENDIF
   IF NOT ValidStem() THEN PRINT "BAD NAME" : PauseForKey() : RETURN
   PRINT "CATEGORY "; S$; "  NEW, RETURN=KEEP >";
   INPUT ; In$
-  In$ = UCASE$(In$)
+  UpperString(In$)
   IF In$ <> "" THEN S$ = In$
   IF LEN(S$) <> 1 OR INSTR("GATRU", S$) = 0 THEN PRINT "BAD CATEGORY" : PauseForKey() : RETURN
   PRINT "TYPE "; T$; "  NEW, RETURN=KEEP >";
   INPUT ; In$
-  In$ = UCASE$(In$)
+  UpperString(In$)
   IF In$ <> "" THEN T$ = In$
   IF LEN(T$) <> 1 OR INSTR("CEXBTU", T$) = 0 THEN PRINT "BAD TYPE" : PauseForKey() : RETURN
   UserLevel = AskNumber(UserLevel, 1, 9)
@@ -571,7 +580,7 @@ FUNC RemoveControlledFile()
   CLS
   PRINT "CONTROLLED NAME.CTL >";
   INPUT ; Target$
-  Target$ = UCASE$(Target$)
+  UpperString(Target$)
   IF NOT ValidControlled() OR NOT ControlledExists() THEN PRINT "FILE NOT FOUND" : PauseForKey() : RETURN
   PRINT "DELETE "; Target$; " (Y/N) >";
   IF NOT AskYes() THEN RETURN

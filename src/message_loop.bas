@@ -7,7 +7,6 @@ FUNC MessageLoop()
     IF Lost OR Bye THEN RETURN
     OpenModem()
     PRINT #ModemCh; "MESSAGE >";
-    IF NOT LocalMode THEN PRINT : PRINT "MESSAGE >";
     Il = 120
     GLine()
     IF L$ <> ""

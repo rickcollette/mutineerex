@@ -12,7 +12,10 @@ DIM AreaSeen(25) BYTE
 
 FUNC NormalizeAreaPath()
   LOCAL I, C, Start, Dot, Stem, Ext
-  AreaPath$ = UCASE$(AreaPath$)
+  FOR I = 1 TO LEN(AreaPath$)
+    C = PEEK(ADR(AreaPath$) + I)
+    IF C >= 97 AND C <= 122 THEN POKE ADR(AreaPath$) + I, C - 32
+  NEXT I
   IF LEN(AreaPath$) < 3 OR LEN(AreaPath$) > 30 THEN RETURN 0
   IF AreaPath$[1, 1] <> "D" THEN RETURN 0
   C = PEEK(ADR(AreaPath$) + 2)
@@ -203,12 +206,12 @@ ENDFUNC
 
 ' Text owns its own area.  Every other controlled file is routed by its
 ' category byte.  Returns -1 for a malformed controlled filename.
-FUNC FileStorageArea(Name$)
+FUNC FileStorageArea(CONST Name AS STRING)
   LOCAL P, C
-  P = INSTR(Name$, ".")
-  IF P < 2 OR P + 3 <> LEN(Name$) THEN RETURN -1
-  IF PEEK(ADR(Name$) + P + 2) = 84 THEN RETURN 0
-  C = PEEK(ADR(Name$) + P + 1)
+  P = INSTR(Name, ".")
+  IF P < 2 OR P + 3 <> LEN(Name) THEN RETURN -1
+  IF PEEK(ADR(Name) + P + 2) = 84 THEN RETURN 0
+  C = PEEK(ADR(Name) + P + 1)
   IF C = 71 THEN RETURN 1
   IF C = 65 THEN RETURN 2
   IF C = 84 THEN RETURN 3

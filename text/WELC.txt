@@ -1,5 +1,7 @@
+======================================
+ W E L C O M E   T O    A N O T H E R
           Mutineer-eX 1.0.24
-
+======================================
 Welcome to this Mutineer-eX board.
 
 Mutineer-eX is an exBASIC BBS for

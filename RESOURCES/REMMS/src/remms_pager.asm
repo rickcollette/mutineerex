@@ -234,23 +234,8 @@ remms_pager_wait_resume_loop
         beq remms_pager_wait_resume_loop
         cmp #REMMS_PAGER_KEY_QUIT
         beq remms_pager_wait_resume_abort
-        cmp #REMMS_PAGER_KEY_RESUME
-        beq remms_pager_wait_resume_ok
-        cmp #REMMS_PAGER_KEY_PAUSE
-        beq remms_pager_wait_resume_ok
-        cmp #REMMS_PAGER_KEY_ENTER
-        beq remms_pager_wait_resume_ok
-        cmp #REMMS_PAGER_KEY_PAGE
-        bne remms_pager_wait_resume_other
-        lda remms_pager_raw_byte
-        cmp #$20
-        beq remms_pager_wait_resume_ok
-remms_pager_wait_resume_other
-        cmp #REMMS_PAGER_KEY_OTHER
-        bne remms_pager_wait_resume_loop
-        jsr remms_pager_preserve_remote_key
-        bcs remms_pager_wait_resume_stop
-        bcc remms_pager_wait_resume_loop
+        ; A pause consumes the next key and resumes, matching the displayed
+        ; "ANY KEY=RESUME" contract.  CTRL-X remains the sole exception.
 remms_pager_wait_resume_ok
         lda remms_pager_resume_state
         sta remms_session_block+REMMS_S_PAGER_STATE
@@ -401,6 +386,10 @@ remms_pager_output_direct_fail
 remms_pager_count_byte
         cmp #EOL
         beq remms_pager_count_newline
+        cmp #13
+        beq remms_pager_count_newline
+        cmp #10
+        beq remms_pager_count_newline
         cmp #$7D
         beq remms_pager_count_clear
         cmp #$7E
@@ -512,7 +501,9 @@ remms_pager_poll_local
         lda CH
         cmp #$FF
         beq remms_pager_poll_none
-        cmp #REMMS_LOCAL_KEY_ABORT
+        ; CH=$96 is local CTRL-X.  The transfer worker keeps its independent
+        ; CTRL-C abort convention.
+        cmp #$96
         beq remms_pager_poll_local_abort
         cmp #REMMS_LOCAL_KEY_PAUSE
         beq remms_pager_poll_local_pause
@@ -530,7 +521,7 @@ remms_pager_poll_local
 remms_pager_poll_local_abort
         lda #$FF
         sta CH
-        lda #REMMS_REMOTE_KEY_ABORT
+        lda #$18
         sta remms_pager_raw_byte
         lda #REMMS_PAGER_KEY_QUIT
         clc
@@ -551,7 +542,7 @@ remms_pager_poll_key_stop
         rts
 
 remms_pager_classify_key
-        cmp #REMMS_REMOTE_KEY_ABORT
+        cmp #$18
         beq remms_pager_return_key_quit
         cmp #REMMS_REMOTE_KEY_PAUSE
         beq remms_pager_return_key_pause

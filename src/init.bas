@@ -95,7 +95,8 @@ InitFill100()
 IF Status <> 1 THEN InitFail() : END
 ' Put the end marker at the beginning without shrinking the allocation.
 OPEN #1, 12, 0, F$
-PRINT #1; "*"
+  PRINT #1; "MUTINREX USERS 2"
+  PRINT #1; "*"
 Status = ERR()
 CLOSE #1
 IF Status <> 1 THEN InitFail() : END

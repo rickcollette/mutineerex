@@ -39,7 +39,7 @@ effect after the next cold start/cache rebuild.
 | 15 | Start the BBS from `eosauto.bat`, 1 or 0 | `1` |
 | 16 | Start it with X (cartridge off), 1 or 0 | `0` |
 | 17 | Clock: 0 = manual, 1 = current EOS/JIFFY, 2 = APETime, 3 = R-Time 8 | `0` |
-| 18 | RAM cache: 1 = load mandatory core modules/screens and selected optional files from their explicit EOS/SDX RAM-disk targets, 0 = use configured disk drives only | `0` |
+| 18 | RAM cache: 1 = load the caller-session working set and selected optional files from their explicit EOS/SDX RAM-disk targets, 0 = use configured disk drives only | `0` |
 
 ## AREAS.CFG (always D1:)
 
@@ -132,7 +132,8 @@ Sysop Guide, *Start-up with EOS*).
 
 Build-generated raw 40-column GRAPHICS 0 screen codes: exactly 960 bytes
 (40 columns by 24 rows). It uses the standard ROM character set and is a
-mandatory cache asset with `WFCLOAD.COM` and `WFC.COM`.
+optional cache asset. `WFC.COM` and `WFC.SCR` stay on the System drive in the
+default bounded cache policy; `WFCLOAD.COM` is cached as the startup entry.
 
 ## WFCVIEW.DAT (Data drive)
 
@@ -163,10 +164,13 @@ D1:mainbbs.com|DO:mainbbs.com
 
 RDCONF writes the first form on EOS and the second on SpartaDOS X, where
 exBASIC reaches drive O through the D: CIO handler. Version-1 source-only
-manifests remain readable and are upgraded on save. Core-module, `WFC.SCR`,
-and standard screen mappings from the System drive are mandatory whenever caching is on;
-they never probe or fall back to their disk source. `BBS.CFG` is the deliberate
-exception described above because D1 remains authoritative. RDCONF accounts
+manifests remain readable and are upgraded on save. The active caller-session
+modules (`WFCLOAD`, `LOGIN`, `MAINBBS`, `MESSAGE`, `MSGSAVE`, `MAIL`, `FSE`, and `FILES`)
+and their standard screens are selected from the System drive whenever caching
+is on; they never probe or fall back to their disk source. WFC itself, configuration,
+scheduled-maintenance, and door programs stay on the System drive by default
+but remain individually selectable. `BBS.CFG` is the deliberate EOS exception
+described above because D1 remains authoritative. RDCONF accounts
 for file and directory overhead before allowing the manifest and startup files
 to be saved.
 
@@ -236,26 +240,36 @@ this file. The disk representation remains authoritative across reboots.
 
 ## USERS.DAT (data drive)
 
-INIT preallocates 100 sectors. Records occupy the beginning of the file in
-registration order, with three lines per user:
+INIT preallocates 100 sectors. The first line is `MUTINREX USERS 2`. Records
+occupy the beginning of the file in registration order, with eleven lines per
+user:
 
 ```
-name        up to 40 characters, as typed when registering
-city        up to 40 characters
-password,level    4 uppercase characters, comma, access level 0 through 9
+first and last name     3-30 characters
+handle                  3-20 characters
+city/state or province  3-20 characters
+password                4-12 case-sensitive characters
+level                   one digit, 0 through 9
+last login date          YYYY-MM-DD
+last login time          HH:MM:SS
+files uploaded           10 zero-padded decimal digits
+files downloaded         10 zero-padded decimal digits
+messages sent            10 zero-padded decimal digits
+messages received        10 zero-padded decimal digits
 ```
 
-Names are compared without regard to case. New users are appended at level
+Handles are unique and compared without regard to case. The handle is the
+public/login identity; the full name is retained for account administration.
+New users are appended at level
 1, except the first account made at the BBS keyboard (or in CONFIG), which is
 stored at level 9; a caller who registers on an empty board gets level 1. Every
-record
-must contain the comma and a level from 0 through 9. Level 0 is banned or
+record must contain a level from 0 through 9. Level 0 is banned or
 disabled and cannot log in. The account named by the SysOp setting is always
-treated as level 9. Names and cities typed by callers contain only
+treated as level 9. Names, handles, and cities typed by callers contain only
 characters 32 through 124 and no space at either end. A line containing only
-`*` follows the last record; the
-remaining preallocated bytes are unused. Older grow-as-needed files without
-the marker remain readable and receive a marker when updated.
+`*` follows the last record; the remaining preallocated bytes are unused.
+Date, time, access, and counter fields have fixed widths so runtime activity
+updates cannot move following records. There is no legacy-format reader.
 
 ## MAIL.DAT (data drive)
 

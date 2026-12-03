@@ -115,13 +115,13 @@ def run_case(driver: str, driver_number: int, work: Path, index: int,
             screen_to_text(screen[offset:offset + 40])
             for offset in range(0, len(screen), 40)
         )
-        cfg_status = alt_number(proc, symbols, "fb_var_CFGSTATUS")
-        serial_ready = alt_number(proc, symbols, "fb_var_SERIALREADY")
-        ready = alt_number(proc, symbols, "fb_var_011_WAITFORCALL_READY")
-        configured = alt_number(proc, symbols, "fb_var_RDRIVER")
+        cfg_status = alt_number(proc, symbols, "eb_var_CFGSTATUS")
+        serial_ready = alt_number(proc, symbols, "eb_var_SERIALREADY")
+        ready = alt_number(proc, symbols, "eb_var_011_WAITFORCALL_READY")
+        configured = alt_number(proc, symbols, "eb_var_RDRIVER")
         basic_top = alt_number(proc, symbols, "BASIC_TOP")
         memtop = int.from_bytes(read_memory(proc, 0x02E5, 2), "little")
-        public = alt_number(proc, symbols, "fb_var_REMMSPUBLIC")
+        public = alt_number(proc, symbols, "eb_var_REMMSPUBLIC")
         installed = read_memory(proc, public + 12, 1)[0]
         hatabs = read_memory(proc, 0x031A, 36)
         failures.extend(validate_state(
@@ -185,7 +185,7 @@ def run_manual_clock_case(work: Path, index: int,
             failures.append(
                 f"manual clock prompt appeared {prompt_count} times, expected once"
             )
-        public = alt_number(proc, symbols, "fb_var_REMMSPUBLIC")
+        public = alt_number(proc, symbols, "eb_var_REMMSPUBLIC")
         mode, route = read_memory(proc, public + 7, 2)
         if mode != 0 or route != 0:
             failures.append(

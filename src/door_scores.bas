@@ -3,10 +3,13 @@
 ' filename, Spec$ to the full backup path, Marker$ to its bare filename,
 ' Prompt$ to the bare final filename, and BaseName$ to the title.
 
-FUNC ScorePlayerName$()
-  IF Name$ = "" THEN RETURN "LOCAL PLAYER"
-  IF LEN(Name$) > 20 THEN RETURN Name$[1, 20]
-  RETURN Name$
+FUNC AppendScorePlayerName()
+  LOCAL K, N
+  IF Name$ = "" THEN T$ =+ "LOCAL PLAYER" : RETURN
+  N = LEN(Name$) : IF N > 20 THEN N = 20
+  FOR K = 1 TO N
+    T$ =+ CHR$(PEEK(ADR(Name$) + K))
+  NEXT K
 ENDFUNC
 
 FUNC ShowDoorScores()
@@ -40,7 +43,7 @@ FUNC ShowDoorScores()
 ENDFUNC
 
 FUNC WriteDoorScore(Score)
-  T$ = STR$(Score) : T$ =+ "|" : T$ =+ ScorePlayerName$()
+  T$ = STR$(Score) : T$ =+ "|" : AppendScorePlayerName()
   PRINT #5; T$
   RETURN ERR()
 ENDFUNC

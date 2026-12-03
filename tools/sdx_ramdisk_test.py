@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove the SDX RAM cache boots and chains modules from O: only."""
+"""Prove cached SDX caller modules work while WFC remains on D1:."""
 from __future__ import annotations
 
 import os
@@ -27,9 +27,8 @@ from exos_bbs_test import atascii_lines, labels, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
-CORE = ("wfcload", "wfc", "login", "mainbbs", "message", "files", "doors")
-PROGRAMS = CORE + ("jobs", "fmail", "fmnet", "bjack", "slots")
-SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
+CACHED = ("wfcload", "login", "mainbbs", "message", "msgsave", "mail", "fse", "files")
+SCREENS = ("WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
 
 def release_files() -> dict[str, bytes]:
@@ -65,16 +64,12 @@ def make_case(target: Path) -> None:
     ]
     startup.extend(
         command
-        for name in PROGRAMS
+        for name in CACHED
         for command in (
             f"ECHO COPYING D1:{name}.COM -> RAMDISK:{name}.COM",
             f"COPY D1:{name}.COM O:{name}.COM",
         )
     )
-    startup.extend((
-        "ECHO COPYING D1:WFC.SCR -> RAMDISK:WFC.SCR",
-        "COPY D1:WFC.SCR O:WFC.SCR",
-    ))
     startup.extend(
         command
         for name in SCREENS
@@ -86,8 +81,7 @@ def make_case(target: Path) -> None:
     )
     startup.append("DIR O: >>D1:RAMDIR.TXT")
     # A successful run cannot be using an implicit D1 fallback.
-    startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CORE)
-    startup.append("RENAME D1:WFC.SCR WFC.BAK")
+    startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CACHED)
     startup.extend(("D1:REMMS.COM", "O:WFCLOAD.COM"))
     startup.append("FI")
     files["AUTOEXEC.BAT"] = atascii_lines(*startup)
@@ -214,14 +208,14 @@ def main() -> int:
             time.sleep(0.1)
         else:
             tail = " | ".join(proc.debugger_text().splitlines()[-20:])
-            raise RuntimeError("SDX RAM-cached WFC did not start: " + tail)
+            raise RuntimeError("cached WFCLOAD did not reach disk WFC: " + tail)
         halt_execution(proc)
         start_option = int.from_bytes(
-            read_memory(proc, symbols["fb_var_STARTOPTION"], 2), "little"
+            read_memory(proc, symbols["eb_var_STARTOPTION"], 2), "little"
         )
         ram_enabled = read_memory(proc, start_option + 2, 1)[0]
         module_image = int.from_bytes(
-            read_memory(proc, symbols["fb_var_MODULEIMAGE"], 2), "little"
+            read_memory(proc, symbols["eb_var_MODULEIMAGE"], 2), "little"
         )
         _, screen = read_screen(proc)
         screen_text = "\n".join(
@@ -243,7 +237,7 @@ def main() -> int:
     volume = sdfs.Volume(str(atr))
     entries = volume.check()
     names = {name.lower() for name, _ in entries}
-    for name in CORE:
+    for name in CACHED:
         if f"/{name}.com" in names:
             failures.append(f"D1:{name}.COM still exists; fallback was possible")
         if f"/{name}.bak" not in names:
@@ -253,7 +247,9 @@ def main() -> int:
     catalog = ramdir.decode("latin-1", errors="replace").upper()
     if not catalog:
         failures.append("D1:RAMDIR.TXT was not written")
-    for name in PROGRAMS:
+    if "/wfc.com" not in names:
+        failures.append("D1:WFC.COM was not retained for the waiting module")
+    for name in CACHED:
         if f"\x9b{name.upper():<8} COM" not in catalog:
             failures.append(f"O:{name}.COM was not listed after copying")
     print("SDX RAMDISK: " + ("FAIL" if failures else "PASS"))

@@ -3,8 +3,6 @@ INCLUDE "module_common.bas"
 ModuleImage = 2
 BufReserve = 2000
 INCLUDE "module_env.bas"
-INCLUDE "areas_runtime.bas"
-Q1 = USR(@BIND_AREA_STRINGS)
 
 AttachModule(2)
 IF NOT LoadSystemMeta() THEN END
@@ -29,7 +27,6 @@ INCLUDE "module_support.bas"
 INCLUDE "modem.bas"
 INCLUDE "chat.bas"
 INCLUDE "textio.bas"
-INCLUDE "message_base.bas"
 INCLUDE "callers.bas"
 INCLUDE "users.bas"
 INCLUDE "login_flow.bas"

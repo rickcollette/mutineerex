@@ -11,7 +11,6 @@ FUNC FileLoop()
     IF Lost OR Bye THEN RETURN
     OpenModem()
     PRINT #ModemCh; "FILE >";
-    IF NOT LocalMode THEN PRINT : PRINT "FILE >";
     Il = 120
     GLine()
     IF L$ <> ""

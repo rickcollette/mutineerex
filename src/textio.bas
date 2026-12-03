@@ -57,8 +57,41 @@ FUNC ReadTextFile()
 ENDFUNC
 
 FUNC ShowTextFile()
-  IF ReadTextFile() <> 1 THEN RETURN
-  SendBuf(1)
+  SelectTextFile()
+  Q2 = RawText
+  RawText = 0
+  OpenModem()
+  IF NOT XMode THEN ShowCtrlHelp()
+  PRINT #ModemCh,
+  IF Q2
+    AMode = 33
+    OpenModem()
+  ENDIF
+  ' REMMS's resident reader reserves Buf(0..63) for an EOL-terminated path
+  ' and streams the file through Buf(64..191). Continuous pager mode keeps
+  ' automatic --More-- off while still honoring CTRL-S/CTRL-X.
+  Q1 = LEN(FileName$)
+  IF Q1 > 62 THEN Q1 = 62
+  FOR Q3 = 1 TO Q1
+    Buf(Q3 - 1) = PEEK(ADR(FileName$) + Q3)
+  NEXT Q3
+  Buf(Q1) = 155
+  Q1 = USR($3EC1, ADR(Buf))
+  Q3 = Q1
+  IF Q2
+    AMode = 0
+    OpenModem()
+  ENDIF
+  IF Q3 > 1
+    IF Q3 = 5 AND NOT LocalMode THEN Lost = 1
+    PRINT #ModemCh,
+    PRINT #ModemCh; "SYSTEM ERROR --- TRY AGAIN."
+  ELIF Q3 = 1
+    PRINT #ModemCh,
+    PRINT #ModemCh; "Interrupted"
+  ELSE
+    PRINT #ModemCh,
+  ENDIF
 ENDFUNC
 
 FUNC SaveSystemMeta()

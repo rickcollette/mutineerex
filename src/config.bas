@@ -16,7 +16,7 @@ DIM BasePresent(25) BYTE, BaseLevel(25) BYTE
 Status = USR(@BIND_CONFIG_STRINGS)
 InitSettings()
 In$ = "" : F$ = "" : S$ = "" : T$ = ""
-Name$ = "" : Desc$ = "" : City$ = "" : Pass$ = ""
+Name$ = "" : Desc$ = ""
 Target$ = "" : NewName$ = "" : OldName$ = ""
 BaseName$ = "" : BaseDesc$ = ""
 Blank(124) = 155
@@ -50,19 +50,19 @@ DO
   PRINT " Q QUIT"
   PRINT
   INPUT "CHOICE >"; In$
-  In$ = UCASE$(In$)
+  UpperString(In$)
   IF In$ = "1"
     GeneralConfig()
   ELIF In$ = "2"
     MessageBaseManager()
   ELIF In$ = "3"
     FileAreaManager()
-  ELIF In$ = "4"
-    UserEditor()
-  ELIF In$ = "5" OR In$ = "6"
+  ELIF In$ = "4" OR In$ = "5" OR In$ = "6"
     IF Changed
       PRINT "SAVE GENERAL SETTINGS FIRST"
       PAUSE 90
+    ELIF In$ = "4"
+      RUN "D1:userconf.com"
     ELIF In$ = "5"
       RUN "D1:jobconf.com"
     ELSE
@@ -82,4 +82,3 @@ INCLUDE "config_areas.bas"
 INCLUDE "config_general.bas"
 INCLUDE "config_messages.bas"
 INCLUDE "config_files.bas"
-INCLUDE "config_users.bas"

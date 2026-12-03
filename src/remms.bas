@@ -93,10 +93,10 @@ FUNC RemmsInputReady()
   RETURN USR(@REMMS_CALL1, RemmsApi + 45, 0)
 ENDFUNC
 
-FUNC RemmsCommand(Command$)
+FUNC RemmsCommand(CONST Command AS STRING)
   LOCAL K
-  FOR K = 1 TO LEN(Command$)
-    Q1 = RemmsPut(PEEK(ADR(Command$) + K))
+  FOR K = 1 TO LEN(Command)
+    Q1 = RemmsPut(PEEK(ADR(Command) + K))
   NEXT K
   Q1 = RemmsPut(13)
 ENDFUNC
@@ -216,21 +216,24 @@ FUNC RunModule(App)
   NextApp = App
   RemmsSaveSession()
   POKE RemmsSession + 161, App
-  PRINT #ModemCh,
-  PRINT #ModemCh; "Preparing "; T$; "... ";
-  FOR K = 1 TO 12
-    IF K MOD 4 = 1 THEN PUT #ModemCh, 124
-    IF K MOD 4 = 2 THEN PUT #ModemCh, 47
-    IF K MOD 4 = 3 THEN PUT #ModemCh, 45
-    IF K MOD 4 = 0 THEN PUT #ModemCh, 92
-    PAUSE 2
-    PUT #ModemCh, ControlChar(1)
-  NEXT K
-  PUT #ModemCh, 124
-  PRINT #ModemCh,
-  PRINT #ModemCh; "Loading "; T$; " from "; FileName$; "..."
-  ' Leave the real load message visible while RUN blocks in filesystem I/O.
-  PAUSE 5
+  ' LOGIN must arrive directly at its terminal-negotiation prompt. Other
+  ' overlays retain visible feedback while RUN blocks in filesystem I/O.
+  IF App <> 2
+    PRINT #ModemCh,
+    PRINT #ModemCh; "Preparing "; T$; "... ";
+    FOR K = 1 TO 12
+      IF K MOD 4 = 1 THEN PUT #ModemCh, 124
+      IF K MOD 4 = 2 THEN PUT #ModemCh, 47
+      IF K MOD 4 = 3 THEN PUT #ModemCh, 45
+      IF K MOD 4 = 0 THEN PUT #ModemCh, 92
+      PAUSE 2
+      PUT #ModemCh, ControlChar(1)
+    NEXT K
+    PUT #ModemCh, 124
+    PRINT #ModemCh,
+    PRINT #ModemCh; "Loading "; T$; " from "; FileName$; "..."
+    PAUSE 5
+  ENDIF
   IF SerialReady AND NOT LocalMode AND PEEK(RemmsSession + 87) = 1 THEN Q1 = RemmsSuspend()
   CLOSE #ModemCh
   CLOSE #KbdCh

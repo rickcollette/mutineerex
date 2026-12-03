@@ -6,7 +6,7 @@ FUNC GeneralConfig()
   DO
     ShowGeneralMenu()
     INPUT "SETTING, S=SAVE, X=BACK >"; In$
-    In$ = UCASE$(In$)
+    UpperString(In$)
     Choice = VAL(In$)
     IF In$ = "S"
       Status = SaveSettings()
@@ -58,8 +58,10 @@ FUNC ShowGeneralMenu()
   PRINT "       GENERAL CONFIG"
   PRINT "       --------------"
   PRINT " 1 SYSOP   "; SysopName$
-  PRINT " 2 PRINTER "; OnOff$(UsePrinter)
-  PRINT " 3 CARRIER "; OnOff$(CarrierWatch)
+  SetOnOff(UsePrinter)
+  PRINT " 2 PRINTER "; T$
+  SetOnOff(CarrierWatch)
+  PRINT " 3 CARRIER "; T$
   PRINT " 4 IDLE    "; IdleMinutes; " MIN"
   ' The serial rate is fixed by the R: driver (REMMS uses XIO 36 code 14 for
   ' the whole call): 9600 on the 850, 19200 on R-Verter and FujiNet.
@@ -78,33 +80,38 @@ FUNC ShowGeneralMenu()
   PRINT "10 MESSAGES "; MsgDrive$
   PRINT "11 SYSTEM   "; TextDrive$
   PRINT "12 FILES    "; FileDrive$
-  PRINT "13 MODEM SETUP "; RName$(RDriver)
-  PRINT "14 AUTOSTART "; OnOff$(AutoStart)
-  PRINT "15 START X   "; OnOff$(StartOption(0))
-  PRINT "16 CLOCK     "; ClockName$(StartOption(1))
-  PRINT "17 RAM CACHE "; OnOff$(StartOption(2))
+  SetRName(RDriver)
+  PRINT "13 MODEM SETUP "; T$
+  SetOnOff(AutoStart)
+  PRINT "14 AUTOSTART "; T$
+  SetOnOff(StartOption(0))
+  PRINT "15 START X   "; T$
+  SetClockName(StartOption(1))
+  PRINT "16 CLOCK     "; T$
+  SetOnOff(StartOption(2))
+  PRINT "17 RAM CACHE "; T$
   PRINT
   PRINT " S SAVE  D DEFAULTS  X BACK"
 ENDFUNC
 
-FUNC OnOff$(Flag)
-  IF Flag THEN RETURN "ON"
-  RETURN "OFF"
+FUNC SetOnOff(Flag)
+  T$ = "OFF"
+  IF Flag THEN T$ = "ON"
 ENDFUNC
 
-FUNC RName$(Driver)
-  IF Driver = 1 THEN RETURN "850 + MODEM"
-  IF Driver = 2 THEN RETURN "R-VERTER FULL + MODEM"
-  IF Driver = 3 THEN RETURN "R-VERTER 2-WIRE + MODEM"
-  IF Driver = 4 THEN RETURN "FUJINET"
-  RETURN "EXISTING R: / NONE"
+FUNC SetRName(Driver)
+  T$ = "EXISTING R: / NONE"
+  IF Driver = 1 THEN T$ = "850 + MODEM"
+  IF Driver = 2 THEN T$ = "R-VERTER FULL + MODEM"
+  IF Driver = 3 THEN T$ = "R-VERTER 2-WIRE + MODEM"
+  IF Driver = 4 THEN T$ = "FUJINET"
 ENDFUNC
 
-FUNC ClockName$(Source)
-  IF Source = 1 THEN RETURN "EOS/JIFFY"
-  IF Source = 2 THEN RETURN "APETIME"
-  IF Source = 3 THEN RETURN "R-TIME 8"
-  RETURN "MANUAL"
+FUNC SetClockName(Source)
+  T$ = "MANUAL"
+  IF Source = 1 THEN T$ = "EOS/JIFFY"
+  IF Source = 2 THEN T$ = "APETIME"
+  IF Source = 3 THEN T$ = "R-TIME 8"
 ENDFUNC
 
 FUNC EditSetting(N)
@@ -126,7 +133,11 @@ FUNC EditSetting(N)
   ELIF N = 6
     PRINT "MODEM INIT >";
     INPUT ; In$
-    IF In$ <> "" THEN ModemInit$ = UCASE$(In$)[1, 80] : Changed = 1
+    IF In$ <> ""
+      ModemInit$ = In$[1, 80]
+      UpperString(ModemInit$)
+      Changed = 1
+    ENDIF
   ELIF N = 7
     ChunkSize = AskNumber(ChunkSize, 128, 4096) : Changed = 1
   ELIF N = 8
@@ -142,7 +153,8 @@ FUNC EditSetting(N)
     ENDIF
   ELIF N = 13
     FOR I = 0 TO 4
-      PRINT I; " = "; RName$(I)
+      SetRName(I)
+      PRINT I; " = "; T$
     NEXT I
     RDriver = AskNumber(RDriver, 0, 4) : Changed = 1
   ELIF N = 14

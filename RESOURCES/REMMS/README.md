@@ -247,19 +247,14 @@ XOFF/XON markers; modern ASCII and RIP terminals can render them as visible
 triangle or punctuation glyphs. Callers and tests wait for the complete live
 prompt instead of a transport marker.
 
-## Page-Six Menu Helpers
+## Resident Text-File Service
 
-The matched `REMMS.COM` also installs two nonresident BASIC accelerators in
-page six without raising `MEMLO`:
-
-- `$0601`: emit a buffered menu. The local editor receives one CIO buffer
-  operation; the remote side remains on `remms_output_shared` so ASCII EOL and
-  clear translation, ATASCII transparency, and carrier failure are unchanged.
-- `$06C4`: read up to the requested count from disk IOCB #1 into a BASIC
-  string and return CIO's actual transferred-byte count.
-
-The first helper ends before `$06C4`; the reader ends before scratch at
-`$06FA`. `remms_contract_check.py` validates those assembled label boundaries
-to prevent silent overlapping MADS segments. Disk-backed menu readers use the
-bulk helpers without retaining an in-memory menu cache; paged documents
-continue through the resident byte/pager path.
+The matched `REMMS.COM` installs a disk-text streaming entry at `$3EC1`, in
+the otherwise-unused protected space below the `$4000` application boundary.
+An exBASIC caller supplies a 256-byte work area whose first 64 bytes contain
+the EOL-terminated resolved path. REMMS uses the rest as a small transfer
+buffer, temporarily suspends and resumes its own serial channel around disk
+I/O, and emits every byte through its resident pager/output path. ASCII EOL
+translation, ATASCII transparency, CTRL-S/CTRL-X handling, local mirroring,
+and carrier failure therefore remain owned by REMMS. The build verifies the
+entry address and rejects any service that reaches application RAM.

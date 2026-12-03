@@ -2,6 +2,27 @@
 ' Shared CONFIG helpers
 ' ====================================================================
 
+FUNC SameText(CONST Left AS STRING, CONST Right AS STRING)
+  LOCAL I, A, B
+  IF LEN(Left) <> LEN(Right) THEN RETURN 0
+  FOR I = 1 TO LEN(Left)
+    A = PEEK(ADR(Left) + I)
+    B = PEEK(ADR(Right) + I)
+    IF A >= 97 AND A <= 122 THEN A = A - 32
+    IF B >= 97 AND B <= 122 THEN B = B - 32
+    IF A <> B THEN RETURN 0
+  NEXT I
+  RETURN 1
+ENDFUNC
+
+FUNC UpperString(BYREF Value AS STRING)
+  LOCAL I, C
+  FOR I = 1 TO LEN(Value)
+    C = PEEK(ADR(Value) + I)
+    IF C >= 97 AND C <= 122 THEN POKE ADR(Value) + I, C - 32
+  NEXT I
+ENDFUNC
+
 FUNC AskYes()
   LOCAL C
   DO
@@ -29,7 +50,7 @@ FUNC AskDrive()
   DO
     PRINT "DRIVE, LIKE D1: OR D2: >";
     INPUT ; In$
-    In$ = UCASE$(In$)
+    UpperString(In$)
     IF In$ = "" THEN RETURN
     Last = PEEK(ADR(In$) + LEN(In$))
     IF In$[1, 1] = "D" AND LEN(In$) <= 30 AND (Last = 58 OR Last = 62 OR Last = 92) THEN RETURN

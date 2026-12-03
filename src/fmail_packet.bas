@@ -60,7 +60,13 @@ FUNC NativeTime()
 ENDFUNC
 
 FUNC MonthNumber()
-  T$ = UCASE$(S$[8, 3])
+  LOCAL K, C
+  T$ = ""
+  FOR K = 8 TO 10
+    C = PEEK(ADR(S$) + K)
+    IF C >= 97 AND C <= 122 THEN C = C - 32
+    T$ =+ CHR$(C)
+  NEXT K
   IF T$ = "JAN" THEN RETURN 1
   IF T$ = "FEB" THEN RETURN 2
   IF T$ = "MAR" THEN RETURN 3
@@ -141,6 +147,7 @@ FUNC SaveFmailRoute(Base, Number)
 ENDFUNC
 
 FUNC LoadFmailMessage(R)
+  LOCAL K, N, Dest
   Sect = PEEK(ADR(Buf) + (R - 1) * 40 + 37) * 256 + PEEK(ADR(Buf) + (R - 1) * 40 + 38)
   Bt = PEEK(ADR(Buf) + (R - 1) * 40 + 39)
   POINT #2, Sect, Bt
@@ -152,8 +159,10 @@ FUNC LoadFmailMessage(R)
   IF MsgLines > 16 THEN MsgLines = 16
   FOR I = 1 TO MsgLines
     INPUT #2, S$
-    IF LEN(S$) > 120 THEN S$ = S$[1, 120]
-    MOVE ADR(S$), ADR(MsgText) + (I - 1) * 121, LEN(S$) + 1
+    N = LEN(S$) : IF N > 120 THEN N = 120
+    Dest = ADR(MsgText) + (I - 1) * 121
+    POKE Dest, N
+    FOR K = 1 TO N : POKE Dest + K, PEEK(ADR(S$) + K) : NEXT K
   NEXT I
   RETURN ERR() = 1
 ENDFUNC

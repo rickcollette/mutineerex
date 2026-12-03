@@ -7,7 +7,12 @@ DIM AreaLevel, AreaError
 DIM AreaMaskF
 
 FUNC NormalizeAreaPath()
-  AreaPath$ = UCASE$(AreaPath$)
+  ' Uppercase in place. UCASE$ would reserve a 259-byte hidden result in
+  ' every live module that includes this compact resolver.
+  FOR Q1 = 1 TO LEN(AreaPath$)
+    Q2 = PEEK(ADR(AreaPath$) + Q1)
+    IF Q2 >= 97 AND Q2 <= 122 THEN POKE ADR(AreaPath$) + Q1, Q2 - 32
+  NEXT Q1
   IF LEN(AreaPath$) < 3 OR LEN(AreaPath$) > 30 THEN RETURN 0
   IF AreaPath$[1, 1] <> "D" THEN RETURN 0
   Q1 = PEEK(ADR(AreaPath$) + 2)
@@ -158,11 +163,11 @@ FUNC ResolveMessageArea(N)
   CLOSE #6 : RETURN 0
 ENDFUNC
 
-FUNC FileStorageArea(Name$)
-  Q1 = INSTR(Name$, ".")
-  IF Q1 < 2 OR Q1 + 3 <> LEN(Name$) THEN RETURN -1
-  IF PEEK(ADR(Name$) + Q1 + 2) = 84 THEN RETURN 0
-  Q2 = PEEK(ADR(Name$) + Q1 + 1)
+FUNC FileStorageArea(CONST Name AS STRING)
+  Q1 = INSTR(Name, ".")
+  IF Q1 < 2 OR Q1 + 3 <> LEN(Name) THEN RETURN -1
+  IF PEEK(ADR(Name) + Q1 + 2) = 84 THEN RETURN 0
+  Q2 = PEEK(ADR(Name) + Q1 + 1)
   IF Q2 = 71 THEN RETURN 1
   IF Q2 = 65 THEN RETURN 2
   IF Q2 = 84 THEN RETURN 3

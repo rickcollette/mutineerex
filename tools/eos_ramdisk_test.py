@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove the EOS RAM cache boots WFC from O: without a D1: fallback."""
+"""Prove cached WFCLOAD hands off to disk WFC under the bounded EOS policy."""
 from __future__ import annotations
 
 import os
@@ -21,9 +21,8 @@ from exos_bbs_test import atascii_lines, labels, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
-CORE = ("wfcload", "wfc", "login", "mainbbs", "message", "files", "doors")
-PROGRAMS = CORE + ("jobs", "fmail", "fmnet", "bjack", "slots")
-SCREENS = ("WFC", "WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
+CACHED = ("wfcload", "login", "mainbbs", "message", "msgsave", "mail", "fse", "files")
+SCREENS = ("WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
 
 
 def make_case(target: Path) -> None:
@@ -41,7 +40,7 @@ def make_case(target: Path) -> None:
     files["BBS.CFG"] = atascii_lines(
         "MUTINREX CFG 1", "SYSOP", "0", "1", "5", "15",
         "ATE0 Q0 V1 S2=255 S4=24 S7=15", "1024", "8",
-        "D1:", "D1:", "D1:", "D1:", "0", "1", "0", "1", "1",
+        "D1:", "D1:", "D1:", "D1:", "0", "1", "1", "1", "1",
     )
     files["SYSTEM.MET"] = atascii_lines("1", "0", "0")
     files["BBSDATE.TXT"] = atascii_lines("11/23/2026")
@@ -54,18 +53,16 @@ def make_case(target: Path) -> None:
         "FORMAT /QQ O:",
         "cp D1:BBS.CFG O:BBS.CFG",
     ]
-    startup.extend(f"cp D1:{name}.com O:{name}.com" for name in PROGRAMS)
+    startup.extend(f"cp D1:{name}.com O:{name}.com" for name in CACHED)
     startup.extend(
         f"cp D1:{name}.{extension} O:{name}.{extension}"
         for name in SCREENS for extension in ("TXT", "ATA")
     )
-    startup.append("cp D1:WFC.SCR O:WFC.SCR")
     # Persist the volatile O: catalog on D1 so the host-side assertion can
     # prove that every requested cache file was created before WFC started.
     startup.append("DIR O: >>D1:RAMDIR.TXT")
     # Make a D1 fallback impossible after the cache has been populated.
-    startup.extend(f"REN D1:{name}.com {name}.bak" for name in CORE)
-    startup.append("REN D1:WFC.SCR WFC.BAK")
+    startup.extend(f"REN D1:{name}.com {name}.bak" for name in CACHED)
     startup.extend(("SET PATH=CAR:;O:;D1:", "D1:remms.com", "DO:wfcload.com"))
     files["eosauto.bat"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,
@@ -112,16 +109,16 @@ def main() -> int:
             time.sleep(0.1)
         else:
             tail = " | ".join(proc.debugger_text().splitlines()[-20:])
-            raise RuntimeError("RAM-cached WFC did not start: " + tail)
+            raise RuntimeError("cached WFCLOAD did not reach disk WFC: " + tail)
         halt_execution(proc)
         # exBASIC stores a byte-array pointer in the two-byte variable slot;
         # the elements themselves are not inline beside the symbol.
         start_option = int.from_bytes(
-            read_memory(proc, symbols["fb_var_STARTOPTION"], 2), "little"
+            read_memory(proc, symbols["eb_var_STARTOPTION"], 2), "little"
         )
         ram_enabled = read_memory(proc, start_option + 2, 1)[0]
         module_image = int.from_bytes(
-            read_memory(proc, symbols["fb_var_MODULEIMAGE"], 2), "little"
+            read_memory(proc, symbols["eb_var_MODULEIMAGE"], 2), "little"
         )
         _, screen = read_screen(proc)
         screen_text = "\n".join(
@@ -143,7 +140,7 @@ def main() -> int:
     volume = sdfs.Volume(str(atr))
     entries = volume.check()
     names = {name.lower() for name, _ in entries}
-    for name in CORE:
+    for name in CACHED:
         if f"/{name}.com" in names:
             failures.append(f"D1:{name}.com still exists; fallback was possible")
         if f"/{name}.bak" not in names:
@@ -153,7 +150,9 @@ def main() -> int:
     catalog = ramdir.decode("latin-1", errors="replace").lower()
     if not catalog:
         failures.append("D1:RAMDIR.TXT was not written")
-    for name in PROGRAMS:
+    if "/wfc.com" not in names:
+        failures.append("D1:WFC.COM was not retained for the waiting module")
+    for name in CACHED:
         if f"{name}.com" not in catalog:
             failures.append(f"O:{name}.com was not listed after copying")
     if "bbs.cfg" not in catalog:

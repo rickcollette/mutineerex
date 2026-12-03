@@ -53,7 +53,9 @@ FUNC LoginCaller()
   IF ReadTextFile() = 1 THEN SendBuf(0)
   User = UserLogin()
   IF User = 0 THEN RETURN 0
-  LoadDefaultBase()
+  ' Message overlays discover their own default base when entered.  Keeping
+  ' that unrelated registry/parser code out of LOGIN leaves the complete
+  ' login image below EOS's mapped-cartridge ceiling.
   LogCaller()
   FileName$ = TextDrive$ : FileName$ =+ "BULL"
   C = 0

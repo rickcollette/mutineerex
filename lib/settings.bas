@@ -42,34 +42,37 @@ ENDFUNC
 ' (then the values not read keep their defaults)
 FUNC LoadSettings()
   LOCAL Code
-  LOCAL Value$
+  ' The longest supported setting is ModemInit$ (80 characters).  A bounded
+  ' frame buffer avoids reserving a legacy 255-character local in every
+  ' program that includes the shared settings loader.
+  DIM Value AS STRING(80)
   DefaultSettings()
   CLOSE #1
   OPEN #1, 4, 0, CfgFile$
   Code = ERR()
   IF Code = 1
-    INPUT #1, Value$
-    IF Value$ <> CfgTag$
+    INPUT #1, Value
+    IF Value <> CfgTag$
       Code = 18
     ELSE
-      INPUT #1, Value$
-      SysopName$ = Value$[1, 40]
+      INPUT #1, Value
+      SysopName$ = Value[1, 40]
       INPUT #1, UsePrinter
       INPUT #1, CarrierWatch
       INPUT #1, IdleMinutes
       INPUT #1, BaudCode
-      INPUT #1, Value$
-      ModemInit$ = Value$[1, 80]
+      INPUT #1, Value
+      ModemInit$ = Value[1, 80]
       INPUT #1, ChunkSize
       INPUT #1, NumSect
-      INPUT #1, Value$
-      DataDrive$ = Value$[1, 30]
-      INPUT #1, Value$
-      MsgDrive$ = Value$[1, 30]
-      INPUT #1, Value$
-      TextDrive$ = Value$[1, 30]
-      INPUT #1, Value$
-      FileDrive$ = Value$[1, 30]
+      INPUT #1, Value
+      DataDrive$ = Value[1, 30]
+      INPUT #1, Value
+      MsgDrive$ = Value[1, 30]
+      INPUT #1, Value
+      TextDrive$ = Value[1, 30]
+      INPUT #1, Value
+      FileDrive$ = Value[1, 30]
       INPUT #1, RDriver
       INPUT #1, AutoStart
       INPUT #1, StartOption(0)

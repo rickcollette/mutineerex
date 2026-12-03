@@ -1,7 +1,7 @@
-     .oO-[ Mutineer-eX 1.0.24 ]-Oo.
-     .o        MAIN MENU       o.
-     .oO----------------------Oo.
-
+======================================
+           Mutineer-eX 1.0.24 
+               MAIN MENU 
+====================================== 
 [A] ASCII/ATASCII    [B] Bulletin
 [C] Caller List      [D] Doors
 [E] Private E-Mail
@@ -11,4 +11,4 @@
 [W] Welcome          [X] Expert Menu
 [Y] Yell for SysOp   [Z] User Levels
 [?] This Menu
-
+======================================

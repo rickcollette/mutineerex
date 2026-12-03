@@ -6,6 +6,16 @@
 
 DIM NoteSect, NoteByte
 
+' Copy a caller-owned line into the fixed 121-byte message record without a
+' legacy 255-character slice/MOVE temporary.
+FUNC StoreMailLine(K, CONST Line AS STRING)
+  LOCAL N, Dest, I
+  N = LEN(Line) : IF N > 120 THEN N = 120
+  Dest = ADR(MsgText) + (K - 1) * 121
+  POKE Dest, N
+  FOR I = 1 TO N : POKE Dest + I, PEEK(ADR(Line) + I) : NEXT I
+ENDFUNC
+
 FUNC SetMailPath()
   FileName$ = DataDrive$
   FileName$ =+ "MAIL.DAT"
@@ -61,10 +71,7 @@ FUNC ReadMailRecord(Body)
   IF St <> 1 OR From < 1 OR From > 9999 OR MsgLines < 1 OR MsgLines > 16 THEN St = 18 : RETURN 0
   FOR Q1 = 1 TO MsgLines
     INPUT #FileCh, S$
-    IF Body
-      IF LEN(S$) > 120 THEN S$ = S$[1, 120]
-      MOVE ADR(S$), ADR(MsgText) + (Q1 - 1) * 121, LEN(S$) + 1
-    ENDIF
+    IF Body THEN StoreMailLine(Q1, S$)
   NEXT Q1
   St = ERR()
   RETURN St = 1
@@ -91,19 +98,22 @@ FUNC ValidateMailRecipient()
   CLOSE #FileCh
   OPEN #FileCh, 4, 0, UserFile$
   IF ERR() = 1
-    DO
-      INPUT #FileCh, S$
-      IF ERR() <> 1 OR S$ = "*" THEN EXIT
-      Dir = MailTargetMatches()
-      IF Dir THEN ToWho$ = S$[1, 40]
-      INPUT #FileCh, T$
-      INPUT #FileCh, S$
-      IF Dir AND LEN(S$) = 6 AND S$[5, 1] = ","
-        Q4 = VAL(S$[6])
-        IF Q4 >= 1 AND Q4 <= 9 THEN BFlag = 1
-      ENDIF
-      IF BFlag THEN EXIT
-    LOOP
+    INPUT #FileCh, S$
+    IF S$ = "MUTINREX USERS 2"
+      DO
+        INPUT #FileCh, S$                 ' full name
+        IF ERR() <> 1 OR S$ = "*" THEN EXIT
+        INPUT #FileCh, S$                 ' handle
+        Dir = MailTargetMatches()
+        IF Dir THEN ToWho$ = S$[1, 20]
+        INPUT #FileCh, T$                 ' city
+        INPUT #FileCh, T$                 ' password
+        INPUT #FileCh, Q4                 ' access
+        IF Dir AND Q4 >= 1 AND Q4 <= 9 THEN BFlag = 1
+        FOR Q1 = 1 TO 6 : INPUT #FileCh, T$ : NEXT Q1
+        IF BFlag THEN EXIT
+      LOOP
+    ENDIF
   ENDIF
   CLOSE #FileCh
   OpenModem()
@@ -263,6 +273,8 @@ FUNC AppendMail()
   ENDIF
   PRINT #LogCh; "E-MAIL #"; Q5; " FROM "; Name$; " TO "; ToWho$
   LogCheck()
+  Q1 = UpdateUserStatistic(Name$, 2)
+  Q1 = UpdateUserStatistic(ToWho$, 3)
   PRINT #ModemCh; "E-MAIL SENT AS #"; Q5
   RETURN 1
 ENDFUNC
@@ -302,7 +314,7 @@ FUNC AddMailLines()
     PRINT #ModemCh; MsgLines; " ";
     GLine()
     IF L$ = "" THEN EXIT
-    MOVE ADR(L$), ADR(MsgText) + (MsgLines - 1) * 121, LEN(L$) + 1
+    StoreMailLine(MsgLines, L$)
   LOOP
   DEC MsgLines
 ENDFUNC
@@ -377,8 +389,7 @@ FUNC ResumeMailEditor()
   ELSE
     FOR Q1 = 1 TO MsgLines
       INPUT #FileCh, S$
-      IF LEN(S$) > 120 THEN S$ = S$[1, 120]
-      MOVE ADR(S$), ADR(MsgText) + (Q1 - 1) * 121, LEN(S$) + 1
+      StoreMailLine(Q1, S$)
     NEXT Q1
     St = ERR()
   ENDIF

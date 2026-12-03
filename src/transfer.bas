@@ -180,7 +180,11 @@ FUNC Download()
     PRINT #LogCh; "XDL "; FileName$; " "; NowTime$ : LogCheck()
     PRINT #ModemCh; "FILE: "; FileName$; " READY TO SEND"
     IF Dir = 4 THEN PRINT #ModemCh; "START YMODEM" ELSE PRINT #ModemCh; "START XMODEM-CRC"
-    IF NOT RunNativeTransfer(1, Dir) THEN PRINT #ModemCh, : PRINT #ModemCh; "* ABORTED *"
+    IF RunNativeTransfer(1, Dir)
+      Q1 = UpdateUserStatistic(Name$, 1)
+    ELSE
+      PRINT #ModemCh, : PRINT #ModemCh; "* ABORTED *"
+    ENDIF
     RETURN
   ENDIF
   CloseModem()
@@ -189,7 +193,7 @@ FUNC Download()
   BufLen = 0 : ReadChunk()
   OpenModem()
   PRINT #ModemCh; "FILE: "; FileName$
-  IF NOT XMode THEN PRINT #ModemCh; CtrlMsg$
+  IF NOT XMode THEN ShowCtrlHelp()
   PRINT #ModemCh,
   DO
     C = SendRaw()
@@ -197,6 +201,7 @@ FUNC Download()
     CloseModem() : BufLen = 0 : ReadChunk() : OpenModem()
   LOOP
   CLOSE #FileCh
+  IF BFlag AND NOT Lost THEN Q1 = UpdateUserStatistic(Name$, 1)
   PRINT #ModemCh, : PRINT #ModemCh; "*** END OF FILE ***"
 ENDFUNC
 
@@ -212,6 +217,7 @@ FUNC DescribeUpload()
   ENDIF
   Q6 = 0
   UpdateFileCatalog()
+  Q1 = UpdateUserStatistic(Name$, 0)
 ENDFUNC
 
 ' U: receives a file from the caller

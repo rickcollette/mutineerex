@@ -1,18 +1,14 @@
-; Disk-backed text display service. The complete helper is confined to page six.
-
-        org $0600
+; Disk-backed text display service. The complete helper is resident below the
+; $4000 application boundary and all serial state changes/output go through
+; REMMS. IOCB 1 is used only for the selected disk text file.
 remms_load_return
         rts
 
-; BASIC prepares the first 64 work bytes with an EOL-terminated path, then calls:
-; result=USR($0601,ADR(path),LEN(path),ADR(work256),flags)
+; exBASIC prepares the first 64 work bytes with an EOL-terminated path, then
+; calls result=USR($3EC1,ADR(work256)). Output is continuous but polls
+; CTRL-S and CTRL-X through the resident pager.
 remms_text_file
-        pla
-remms_tf_args
-        pla
-        pla
-        pla
-        pla
+        ert remms_text_file<>(REMMS_LOCATOR+REMMS_LOCATOR_SIZE+1)
         pla
         tax
         sta ICBAH+$10
@@ -27,22 +23,10 @@ remms_tf_arg_flags
         stx remms_tf_data+2
         lda #REMMS_R_CONCURRENT_LENGTH
         sta remms_tf_limit+1
-        pla
-        pla
-        pha
-        and #1
-        beq remms_tf_pager
-        lda #$7D
-        jsr remms_output_shared
-remms_tf_pager
-        pla
-        and #2
-        bne remms_tf_pager_begin
+        lda #REMMS_PAGER_OK
+        sta remms_session_block+REMMS_S_PAGER_RESULT
         lda #REMMS_PAGER_STATE_CONTINUOUS
         sta remms_session_block+REMMS_S_PAGER_STATE
-        bne remms_tf_after_pager
-remms_tf_pager_begin
-        jsr remms_pager_begin_impl
 remms_tf_after_pager
         jsr remms_tf_suspend
         bcc remms_tf_open
@@ -118,7 +102,8 @@ remms_tf_rip_block
         bpl remms_tf_chunk_full
 remms_tf_success
         jsr remms_pager_end_impl
-        jmp remms_usr_return_zero
+        lda #0
+        beq remms_tf_finish
 remms_tf_disk
         lda #4
         bne remms_tf_cleanup
@@ -130,7 +115,8 @@ remms_tf_cleanup
         jsr remms_tf_resume
         pla
 remms_tf_finish
-        jmp remms_usr_return_a
+        ldx #0
+        rts
 
 remms_tf_suspend
         lda remms_session_block+REMMS_S_ONLINE

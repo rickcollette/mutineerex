@@ -140,9 +140,9 @@ FUNC DrainInput(Echo)
   LOOP
 ENDFUNC
 
-' Called between pieces of output.  CTRL-S pauses until the next key.
-' K: returns ATASCII control keys (147/152), while an ASCII terminal
-' returns 19/24, so normalize both forms to 24 = CTRL-X.
+' Called between pieces of non-pager output.  Read the raw key without echo:
+' translated text input deliberately filters CTRL-S, and echoing it back can
+' engage a terminal's software flow control.  Any following key resumes.
 FUNC CheckPause()
   LOCAL C
   WaitSent()
@@ -151,8 +151,28 @@ FUNC CheckPause()
     IF LocalMode THEN RETURN 0
     IF NOT RemmsStatus() THEN RETURN 0
   ENDIF
-  C = GetChr()
-  IF C = 19 OR C = 147 THEN C = GetChr()
+  IF LocalMode
+    GET #KbdCh, C
+  ELSE
+    C = RemmsGet()
+  ENDIF
+  IF C = 19 OR C = 147
+    DO
+      IF LocalMode
+        IF PEEK(764) <> 255
+          GET #KbdCh, C
+          EXIT
+        ENDIF
+      ELSE
+        IF RemmsStatus()
+          C = RemmsGet()
+          EXIT
+        ENDIF
+        IF Lost THEN RETURN 24
+      ENDIF
+      UpdateClock()
+    LOOP
+  ENDIF
   IF C = 152 THEN C = 24
   RETURN C
 ENDFUNC
@@ -219,34 +239,36 @@ FUNC YesNo()
   LOOP
 ENDFUNC
 
-' Sends Buf to the caller in pieces of 8 characters, so that the caller
-' can pause or stop.  Returns the last key (24 or 152 = stopped)
+' Sends Buf through REMMS's resident pager.  It mirrors each byte once,
+' catches CTRL-S before translated input filters it, and preserves unrelated
+' typeahead for the next command.  Returns 24 when the caller stops it.
 FUNC SendRaw()
-  LOCAL F, N, C
+  LOCAL F, C
   IF BufLen = 0 THEN RETURN 0
-  IF NOT LocalMode THEN BPUT #0, ADR(Buf), BufLen
+  Q1 = USR(@REMMS_CALL0, RemmsApi + 30)
   WHILE F < BufLen
-    N = BufLen - F
-    IF N > 8 THEN N = 8
-    BPUT #ModemCh, ADR(Buf) + F, N
-    F = F + N
-    IF F < BufLen
-      C = CheckPause()
-      IF C = 24 OR C = 152
-        PRINT #ModemCh,
-        PRINT #ModemCh; "Interrupted"
-        RETURN C
-      ENDIF
-    ENDIF
+    C = USR(@REMMS_CALL1, RemmsApi + 33, Buf(F))
+    IF C <> 0 THEN EXIT
+    INC F
   WEND
-  RETURN C
+  Q1 = USR(@REMMS_CALL0, RemmsApi + 36)
+  IF C = 0 THEN RETURN 0
+  IF C <> 1 AND NOT LocalMode THEN Lost = 1
+  PRINT #ModemCh,
+  PRINT #ModemCh; "Interrupted"
+  RETURN 24
+ENDFUNC
+
+FUNC ShowCtrlHelp()
+  PRINT #ModemCh; CtrlMsg$
+  PRINT #ModemCh; "CTRL<X>=QUIT."
 ENDFUNC
 
 ' Sends Buf as a text, with the CTRL-S/CTRL-X help first when Help is 1
 ' (lines 160 and 170 of the original)
 FUNC SendBuf(Help)
   LOCAL C
-  IF Help AND NOT XMode THEN PRINT #ModemCh; CtrlMsg$
+  IF Help AND NOT XMode THEN ShowCtrlHelp()
   PRINT #ModemCh,
   IF RawText
     ' NAME.TXT is ASCII; mode 33 keeps it raw and honors text line feeds.
@@ -265,12 +287,12 @@ ENDFUNC
 
 ' Sends one line to the caller in pieces of 8 characters.
 ' Returns the last key (24 = stopped)
-FUNC SendLine(Text$)
+FUNC SendLine(CONST Text AS STRING)
   LOCAL F, C, N
-  N = LEN(Text$)
+  N = LEN(Text)
   F = 1
   WHILE F <= N
-    PRINT #ModemCh; Text$[F, 8];
+    PRINT #ModemCh; Text[F, 8];
     F = F + 8
     C = CheckPause()
     IF C = 24

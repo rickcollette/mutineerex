@@ -83,8 +83,11 @@ ENDFUNC
 
 ' Stores S$ as line K of MsgText
 FUNC StoreLine(K)
-  IF LEN(S$) > 120 THEN S$ = S$[1, 120]
-  MOVE ADR(S$), ADR(MsgText) + (K - 1) * 121, LEN(S$) + 1
+  LOCAL N, Dest, I
+  N = LEN(S$) : IF N > 120 THEN N = 120
+  Dest = ADR(MsgText) + (K - 1) * 121
+  POKE Dest, N
+  FOR I = 1 TO N : POKE Dest + I, PEEK(ADR(S$) + I) : NEXT I
 ENDFUNC
 
 ' Reads the first range of message numbers of Spec$ ("5", "1-9" or
@@ -242,7 +245,7 @@ FUNC ScanMessages(Mode)
   FileName$ = MIF$
   IF ReadFile() <> 1 THEN RETURN
   PRINT #ModemCh; Msgs; " Messages"
-  IF NOT XMode THEN PRINT #ModemCh; CtrlMsg$
+  IF NOT XMode THEN ShowCtrlHelp()
   NRec = BufLen / 40
   IF NRec = 0
     PRINT #ModemCh; "No Messages"
@@ -306,14 +309,8 @@ FUNC EnterMessage()
   ENDIF
   ToWho$ = L$[1, 40]
   MsgLines = 0
-  IF AMode OR LocalMode
-    Q5 = 0
-    StartScreenEditor()
-  ELSE
-    PRINT #ModemCh; "Enter Message, Two <RETURN>s when done."
-    AddLines()
-    IF EditorMenu() THEN SaveMessage(0)
-  ENDIF
+  Q5 = 0
+  StartScreenEditor()
 ENDFUNC
 
 ' Saves the message envelope and body for the independently loaded ATASCII
@@ -603,10 +600,6 @@ FUNC ModifyMessage()
   GLine()
   IF L$ <> "" THEN Subj$ = L$[1, 33]
   IF Lost THEN RETURN
-  IF AMode OR LocalMode
-    Q5 = F
-    StartScreenEditor()
-  ELSE
-    IF EditorMenu() THEN SaveMessage(F)
-  ENDIF
+  Q5 = F
+  StartScreenEditor()
 ENDFUNC

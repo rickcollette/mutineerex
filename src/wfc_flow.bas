@@ -107,8 +107,8 @@ FUNC WfcState(State)
   Q1 = USR(@WFC_STATUS_COLOR, Q2)
 ENDFUNC
 
-FUNC WfcAction(Message$, Color)
-  T$ = Message$ : WfcText(9, 22, 30)
+FUNC WfcAction(CONST Message AS STRING, Color)
+  T$ = Message : WfcText(9, 22, 30)
   Q1 = USR(@WFC_STATUS_COLOR, Color)
 ENDFUNC
 

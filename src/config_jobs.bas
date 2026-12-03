@@ -2,9 +2,16 @@
 ' Scheduled maintenance timing and job selection
 ' ====================================================================
 
-FUNC JobOnOff$(Flag)
-  IF Flag THEN RETURN "ON"
-  RETURN "OFF"
+FUNC SetJobOnOff(Flag)
+  IF Flag THEN S$ = "ON" ELSE S$ = "OFF"
+ENDFUNC
+
+FUNC UpperJobInput()
+  LOCAL I, C
+  FOR I = 1 TO LEN(In$)
+    C = PEEK(ADR(In$) + I)
+    IF C >= 97 AND C <= 122 THEN POKE ADR(In$) + I, C - 32
+  NEXT I
 ENDFUNC
 
 FUNC ScheduledJobsConfig()
@@ -14,18 +21,18 @@ FUNC ScheduledJobsConfig()
     CLS
     PRINT "       SCHEDULED JOBS"
     PRINT "       --------------"
-    PRINT " 1 SCHEDULER  "; JobOnOff$(JobSetting(0))
+    SetJobOnOff(JobSetting(0)) : PRINT " 1 SCHEDULER  "; S$
     PRINT " 2 HOUR       "; JobSetting(1)
     PRINT " 3 MINUTE     "; JobSetting(2)
-    PRINT " 4 MESSAGES   "; JobOnOff$(JobSetting(3) & 1)
-    PRINT " 5 FILE INDEX "; JobOnOff$(JobSetting(3) & 2)
-    PRINT " 6 FMAIL      "; JobOnOff$(JobSetting(3) & 4)
+    SetJobOnOff(JobSetting(3) & 1) : PRINT " 4 MESSAGES   "; S$
+    SetJobOnOff(JobSetting(3) & 2) : PRINT " 5 FILE INDEX "; S$
+    SetJobOnOff(JobSetting(3) & 4) : PRINT " 6 FMAIL      "; S$
     PRINT " 7 KEEP MSGS  "; JobSetting(4)
     PRINT
     PRINT " S SAVE  X BACK"
     PRINT "SETTING >";
     INPUT ; In$
-    In$ = UCASE$(In$)
+    UpperJobInput()
     C = VAL(In$)
     IF In$ = "S"
       Status = SaveJobSettings()

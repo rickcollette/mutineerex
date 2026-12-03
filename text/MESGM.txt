@@ -1,9 +1,10 @@
-     .oO-[ MESSAGE AREAS ]-Oo.
-     .oO-------------------Oo.
-
+======================================
+           Mutineer-eX 1.0.24 
+              MESSAGE MENU 
+======================================
 [E] Enter Message     [J] Jump Base
 [K] Kill Message      [M] Modify
 [Q] Quick Scan        [R] Read
 [S] Summary Scan      [X] Main Menu
              [?] This Menu
-
+======================================

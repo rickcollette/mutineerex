@@ -14,7 +14,11 @@ IF NOT LoadEditorDraft()
   OpenModem()
 ELSE
   Q1 = 0
-  IF AMode OR LocalMode THEN Q1 = FullScreenEditor()
+  IF AMode OR LocalMode
+    Q1 = FullScreenEditor()
+  ELSE
+    Q1 = LineEditor()
+  ENDIF
   IF Lost THEN Q1 = 0
   IF NOT SaveEditorDraft(Q1) THEN PRINT #ModemCh; "EDITOR SAVE ERROR"
 ENDIF
@@ -29,3 +33,4 @@ INCLUDE "module_support.bas"
 INCLUDE "modem.bas"
 INCLUDE "chat.bas"
 INCLUDE "fse_editor.bas"
+INCLUDE "fse_line_editor.bas"

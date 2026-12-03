@@ -5,6 +5,18 @@
 ' Asks the date and time, reads SYSTEM.MET and opens the keyboard and
 ' log printer.
 FUNC Init()
+  IF NOT RemmsDiscover()
+    PRINT "REMMS 1.10 / SESSION 9 NOT RESIDENT"
+    END
+  ENDIF
+  SerialReady = RemmsHasR()
+  IF SerialReady
+    IF USR(@REMMS_CALL0, RemmsApi) <> 0
+      PRINT "REMMS COULD NOT INSTALL SERIAL WRAPPERS"
+      END
+    ENDIF
+  ENDIF
+  CurrentApp = 1
   CLOSE #ModemCh
   OPEN #ModemCh, 12, 0, "E:"
   IF ERR() <> 1 THEN PRINT "CAN'T OPEN CONSOLE" : END
@@ -157,20 +169,19 @@ FUNC WaitRing()
   ENDIF
   LocalMode = 0
   Lost = 0
-  ' Drop DTR to hang up
-  XIO 38, #ModemCh, 0, 0, "R:"
-  XIO 34, #ModemCh, 128, 0, "R:"
+  ' REMMS owns the physical channel and drops DTR while closing it.
+  IF SerialReady THEN Q1 = RemmsClose()
   PAUSE 30
   GRAPHICS 0
   GetTime()
   PRINT #LogCh; "===== "; NowDate$; " ===== "; NowTime$; " ====="
   LogCheck()
-  XIO 34, #ModemCh, 192, 0, "R:"
-  XIO 36, #ModemCh, BaudCode, 0, "R:"
-  CLOSE #ModemCh
-  OPEN #ModemCh, 15, 0, "R:"
-  Ready = ERR() = 1
-  IF Ready THEN Ready = StartConcurrent() = 1
+  Ready = SerialReady
+  IF Ready
+    Q1 = RemmsMode(1)
+    Q1 = RemmsRoute(2)
+    Ready = RemmsOpen() = 0
+  ENDIF
   ControlChar(0) = 253
   ControlChar(2) = 156
   ControlChar(1) = 126
@@ -190,7 +201,7 @@ FUNC WaitRing()
     PAUSE 30
     DrainInput(1)
   ELSE
-    PRINT "R: NOT READY, ONLY LOCAL LOGON WORKS"
+    PRINT "SERIAL NOT READY, ONLY LOCAL LOGON WORKS"
   ENDIF
   PRINT CallNo; " CALLS SINCE INITIALIZATION"
   POSITION 2, 10

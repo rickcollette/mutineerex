@@ -179,7 +179,9 @@ FUNC ReadGameKey()
   Il = 2
   GLine()
   IF L$ = "" THEN RETURN 0
-  Marker$ = UCASE$(L$[1, 1])
+  Q1 = PEEK(ADR(L$) + 1)
+  IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
+  Marker$ = CHR$(Q1)
   RETURN PEEK(ADR(Marker$) + 1)
 ENDFUNC
 
@@ -199,7 +201,9 @@ FUNC AskBet()
     GLine()
     IF Lost THEN RETURN
     IF L$ <> ""
-      Marker$ = UCASE$(L$[1, 1])
+      Q1 = PEEK(ADR(L$) + 1)
+      IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
+      Marker$ = CHR$(Q1)
       IF Marker$ = "Q"
         GameDone = 1
         RETURN

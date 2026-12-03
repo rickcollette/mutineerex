@@ -12,11 +12,11 @@ What a caller sees when calling a Mutineer-eX board, and the commands.
    ASCII selects the `.TXT` screens and asks **Do you require Line Feeds**;
    answer Y if all the text appears on one line.
 2. The **welcome screen**.
-3. **Enter your Name** — at least 3 characters.
-   * A registered user then gives the **Password** (4 characters, shown
+3. **Enter your Handle** — 3 to 20 characters.
+   * A registered user then gives the **Password** (4–12 case-sensitive characters, shown
      as `*`). Three wrong passwords end the call.
-   * A new name can **register**: give your city, check the data, choose a
-      4 character password and type it again. After the board's first,
+   * A new handle can **register**: give your first/last name and city, check
+       the data, choose a 4–12 character password and type it again. After the board's first,
       level-9 sysop account, new accounts begin at access level 1; the sysop
       can approve a higher level.
 4. Your **caller number** and the **bulletin**. CTRL-X during the bulletin

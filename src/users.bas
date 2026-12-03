@@ -1,11 +1,10 @@
 ' ====================================================================
 ' User accounts (new in this version)
 ' ====================================================================
-' USERS.DAT is a text file with three lines for each user: name, city
-' and PASSWORD,LEVEL (letters are stored in uppercase). Level 0 disables
-' an account. The configured sysop is always level 9. The first account
-' is stored at level 9 only when it is made at the BBS keyboard; a remote
-' caller who registers on an empty board starts at level 1 like anyone.
+' USERS.DAT version 2 has a signature followed by eleven lines per account:
+' full name, handle, city/state, password, level, last-login date/time, and
+' four fixed-width activity counters. Handle is the public/login identity.
+' The pre-release format has no legacy compatibility path.
 ' The sysop can edit it on a PC with tools/atascii.py.
 
 ' True if S$ and Name$ are the same name, ignoring upper/lower case
@@ -24,8 +23,17 @@ FUNC SameName()
   RETURN 1
 ENDFUNC
 
-' Looks for Name$ in USERS.DAT.  When found, returns 1 and sets Name$
-' (as registered), Addr$ and UserPass$
+' Consume N input lines from the open USERS.DAT stream.
+FUNC SkipUserLines(N)
+  FOR Q1 = 1 TO N
+    INPUT #FileCh, T$
+    IF ERR() <> 1 THEN RETURN 0
+  NEXT Q1
+  RETURN 1
+ENDFUNC
+
+' Looks for handle Name$ in USERS.DAT. When found, returns 1 and sets the
+' canonical handle, city/state, password, access level and record number.
 FUNC FindUser()
   LOCAL Found
   Dir = 0
@@ -33,37 +41,38 @@ FUNC FindUser()
   CLOSE #FileCh
   OPEN #FileCh, 4, 0, UserFile$
   IF ERR() = 1
-    DO
-      INPUT #FileCh, S$
-      IF ERR() <> 1 THEN EXIT
-      IF S$ = "*" THEN EXIT
-      INC Dir
-      Found = SameName()
-      IF Found THEN From$ = S$[1, 40]
-      INPUT #FileCh, T$
-      INPUT #FileCh, S$
-      IF Found
-        IF LEN(S$) = 6 AND S$[5, 1] = ","
-          UserLevel = VAL(S$[6])
-          IF UserLevel >= 0 AND UserLevel <= 9
-            Name$ = From$
-            Addr$ = T$[1, 40]
-            UserPass$ = S$[1, 4]
-            IF NameIsSysop() THEN UserLevel = 9
-            EXIT
-          ENDIF
+    INPUT #FileCh, S$
+    IF ERR() = 1 AND S$ = "MUTINREX USERS 2"
+      DO
+        INPUT #FileCh, From$
+        IF ERR() <> 1 OR From$ = "*" THEN EXIT
+        INPUT #FileCh, S$
+        IF ERR() <> 1 THEN EXIT
+        INC Dir
+        Found = SameName()
+        IF Found THEN Spec$ = S$
+        INPUT #FileCh, T$
+        IF Found THEN Addr$ = T$[1, 20]
+        INPUT #FileCh, L$
+        IF Found THEN UserPass$ = L$[1, 12]
+        INPUT #FileCh, Q1
+        IF Found THEN UserLevel = Q1
+        IF NOT SkipUserLines(6) THEN EXIT
+        IF Found AND UserLevel >= 0 AND UserLevel <= 9
+          Name$ = Spec$
+          IF NameIsSysop() THEN UserLevel = 9
+          EXIT
         ENDIF
         Found = 0
-      ENDIF
-    LOOP
+      LOOP
+    ENDIF
   ENDIF
   CLOSE #FileCh
   OpenModem()
   RETURN Found
 ENDFUNC
 
-' Reads a password of up to 4 characters into L$, showing "*".
-' Letters are changed to uppercase
+' Reads a case-preserving password of up to 12 characters into L$, showing "*".
 FUNC GetPassword()
   LOCAL C, N
   L$ = ""
@@ -83,8 +92,7 @@ FUNC GetPassword()
         PRINT #ModemCh; CHR$(ControlChar(1)); " "; CHR$(ControlChar(1));
         L$ = L$[1, N - 1]
       ENDIF
-    ELIF C > 32 AND C < 127 AND N < 4
-      IF C >= 97 AND C <= 122 THEN C = C - 32
+    ELIF C > 32 AND C < 127 AND N < 12
       L$ =+ CHR$(C)
       PUT #ModemCh, 42
     ELSE
@@ -110,9 +118,61 @@ FUNC PlainLine()
   RETURN 1
 ENDFUNC
 
-' Registers Name$ as a new user.  Returns 1 when done
+' Convert the current MM/DD/YYYY clock string to USERS.DAT's YYYY-MM-DD.
+FUNC UserIsoDate()
+  MDate$ = NowDate$[7, 4]
+  MDate$ =+ "-" : MDate$ =+ NowDate$[1, 2]
+  MDate$ =+ "-" : MDate$ =+ NowDate$[4, 2]
+ENDFUNC
+
+' Update the fixed-width login stamp in a version-2 record.
+FUNC UpdateUserLogin()
+  LOCAL Code, Found
+  GetTime()
+  UserIsoDate()
+  CloseModem()
+  CLOSE #FileCh
+  OPEN #FileCh, 12, 0, UserFile$
+  Code = ERR()
+  IF Code = 1
+    INPUT #FileCh, S$
+    IF S$ = "MUTINREX USERS 2"
+      DO
+        INPUT #FileCh, S$
+        IF ERR() <> 1 OR S$ = "*" THEN EXIT
+        INPUT #FileCh, S$
+        Found = SameName()
+        IF NOT SkipUserLines(3) THEN EXIT
+        NOTE #FileCh, NoteSect, NoteByte
+        INPUT #FileCh, T$
+        INPUT #FileCh, T$
+        IF Found
+          POINT #FileCh, NoteSect, NoteByte
+          PRINT #FileCh; MDate$
+          PRINT #FileCh; NowTime$
+          Code = ERR()
+          EXIT
+        ENDIF
+        IF NOT SkipUserLines(4) THEN EXIT
+      LOOP
+    ENDIF
+  ENDIF
+  CLOSE #FileCh
+  OpenModem()
+  RETURN Code
+ENDFUNC
+
+' Registers handle Name$ as a new version-2 user. Returns 1 when done.
 FUNC Register()
-  Il = 40
+  Il = 30
+  DO
+    PRINT #ModemCh; "First and Last Name >";
+    GLine()
+    IF Lost THEN RETURN 0
+    IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
+  LOOP
+  From$ = L$
+  Il = 20
   DO
     PRINT #ModemCh; "From City,State >";
     GLine()
@@ -120,35 +180,44 @@ FUNC Register()
     IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
   LOOP
   Addr$ = L$
-  PRINT #ModemCh; "You are "; Name$
+  PRINT #ModemCh; "Name: "; From$
+  PRINT #ModemCh; "Handle: "; Name$
   PRINT #ModemCh; "Calling from "; Addr$
   PRINT #ModemCh; "CORRECT";
   IF NOT YesNo() THEN RETURN 0
   DO
-    PRINT #ModemCh; "Choose a 4 character password >";
+    PRINT #ModemCh; "Choose a 4-12 character password >";
     GetPassword()
     IF Lost THEN RETURN 0
-    IF LEN(L$) = 4
+    IF LEN(L$) >= 4 AND LEN(L$) <= 12
       UserPass$ = L$
       PRINT #ModemCh; "Type it again >";
       GetPassword()
       IF L$ = UserPass$ THEN EXIT
       PRINT #ModemCh; "The passwords are different."
     ELSE
-      PRINT #ModemCh; "The password must have 4 characters."
+      PRINT #ModemCh; "The password must have 4-12 characters."
     ENDIF
     IF Lost THEN RETURN 0
   LOOP
   CloseModem()
   CLOSE #FileCh
-  ' Find the end marker in the fixed user base. Older grow-as-needed
-  ' USERS.DAT files without a marker are accepted and gain one here.
+  ' Find the end marker in the fixed version-2 user base.
   OPEN #FileCh, 12, 0, UserFile$
   IF ERR() = 170
     CLOSE #FileCh
     OPEN #FileCh, 8, 0, UserFile$
+    PRINT #FileCh; "MUTINREX USERS 2"
+    PRINT #FileCh; "*"
     CLOSE #FileCh
     OPEN #FileCh, 12, 0, UserFile$
+  ENDIF
+  INPUT #FileCh, S$
+  IF S$ <> "MUTINREX USERS 2"
+    CLOSE #FileCh
+    OpenModem()
+    PRINT #ModemCh; "INVALID USER DATABASE."
+    RETURN 0
   ENDIF
   Dir = 0
   DO
@@ -156,23 +225,28 @@ FUNC Register()
     INPUT #FileCh, S$
     St = ERR()
     IF St <> 1 OR S$ = "*" THEN EXIT
-    INPUT #FileCh, T$
-    INPUT #FileCh, S$
-    IF ERR() <> 1 THEN EXIT
+    IF NOT SkipUserLines(10) THEN St = ERR() : EXIT
     INC Dir
   LOOP
   ' The first account is the sysop only when made at the BBS keyboard
   BFlag = 0
   IF Dir = 0 AND LocalMode THEN BFlag = 1
   POINT #FileCh, NoteSect, NoteByte
+  PRINT #FileCh; From$
   PRINT #FileCh; Name$
   PRINT #FileCh; Addr$
   UserLevel = 1
   IF BFlag OR NameIsSysop() THEN UserLevel = 9
-  T$ = UserPass$
-  T$ =+ ","
-  T$ =+ STR$(UserLevel)
-  PRINT #FileCh; T$
+  PRINT #FileCh; UserPass$
+  PRINT #FileCh; UserLevel
+  GetTime()
+  UserIsoDate()
+  PRINT #FileCh; MDate$
+  PRINT #FileCh; NowTime$
+  PRINT #FileCh; "0000000000"
+  PRINT #FileCh; "0000000000"
+  PRINT #FileCh; "0000000000"
+  PRINT #FileCh; "0000000000"
   PRINT #FileCh; "*"
   St = ERR()
   CLOSE #FileCh
@@ -199,23 +273,24 @@ FUNC NameIsSysop()
   RETURN SameName()
 ENDFUNC
 
-' Asks the name and the password, or registers a new user.
+' Asks the handle and password, or registers a new user.
 ' Sets UserLevel from 1 through 9.
 ' Returns 0 = failed, 1 = known user, 2 = new user
 FUNC UserLogin()
   LOCAL Tries
   UserLevel = 1
   DO
-    Il = 40
+    Il = 20
     DO
       PRINT #ModemCh,
-      PRINT #ModemCh; "Enter your Name >";
+      PRINT #ModemCh; "Enter your Handle >";
       GLine()
       IF Lost THEN RETURN 0
       IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
     LOOP
     Name$ = L$
     IF FindUser()
+      UserNumber = Dir
       IF UserLevel = 0
         PRINT #ModemCh; "THIS ACCOUNT IS DISABLED."
         PRINT #ModemCh; "CONTACT THE SYSOP."
@@ -226,6 +301,7 @@ FUNC UserLogin()
         GetPassword()
         IF Lost THEN RETURN 0
         IF L$ = UserPass$
+          Q1 = UpdateUserLogin()
           PRINT #ModemCh; "Welcome back, "; Name$; " from "; Addr$
           PRINT #ModemCh; "Access level "; UserLevel
           RETURN 1
@@ -248,6 +324,7 @@ FUNC UserLogin()
       PRINT #ModemCh; "Register as a new user";
       IF YesNo()
         IF Register()
+          UserNumber = Dir + 1
           RETURN 2
         ENDIF
       ENDIF
@@ -256,116 +333,3 @@ FUNC UserLogin()
   LOOP
 ENDFUNC
 
-' True if S$ and Spec$ are the same name, ignoring case
-FUNC SameTarget()
-  Dir = 0
-  Q2 = LEN(Spec$)
-  IF LEN(S$) <> Q2 THEN RETURN
-  Q5 = ADR(S$)
-  Q6 = ADR(Spec$)
-  FOR Q1 = 1 TO Q2
-    Q3 = PEEK(Q5 + Q1)
-    Q4 = PEEK(Q6 + Q1)
-    IF Q3 >= 97 AND Q3 <= 122 THEN Q3 = Q3 - 32
-    IF Q4 >= 97 AND Q4 <= 122 THEN Q4 = Q4 - 32
-    IF Q3 <> Q4 THEN RETURN
-  NEXT Q1
-  Dir = 1
-ENDFUNC
-
-' Z: level 9 changes a user's access level; level 0 disables the account.
-' Names, cities and passwords
-' are copied unchanged while USERS.DAT is rewritten.
-FUNC ManageUsers()
-  IF UserLevel < 9
-    PRINT #ModemCh; "LEVEL 9 REQUIRED"
-    RETURN
-  ENDIF
-  PRINT #ModemCh; "User name >";
-  Il = 40
-  GLine()
-  IF L$ = "" THEN RETURN
-  Spec$ = L$
-  PRINT #ModemCh; "New level 0-9 (0=disabled) >";
-  GLine()
-  From = VAL(L$)
-  IF From < 0 OR From > 9
-    PRINT #ModemCh; "NOT VALID"
-    RETURN
-  ENDIF
-  S$ = SysopName$
-  SameTarget()
-  IF Dir AND From <> 9
-    PRINT #ModemCh; "CONFIGURED SYSOP IS ALWAYS LEVEL 9"
-    RETURN
-  ENDIF
-  CloseModem()
-  CLOSE #FileCh
-  OPEN #FileCh, 4, 0, UserFile$
-  St = ERR()
-  BufLen = 0
-  BFlag = 0
-  IF St = 1
-    DO
-      INPUT #FileCh, S$
-      IF ERR() <> 1 THEN EXIT
-      IF S$ = "*" THEN EXIT
-      SameTarget()
-      T$ = S$
-      IF BufLen + LEN(T$) + 1 > BufSize
-        St = 162
-        EXIT
-      ENDIF
-      BufAdd(1)
-      INPUT #FileCh, S$
-      IF ERR() <> 1
-        St = ERR()
-        EXIT
-      ENDIF
-      T$ = S$
-      IF BufLen + LEN(T$) + 1 > BufSize
-        St = 162
-        EXIT
-      ENDIF
-      BufAdd(1)
-      INPUT #FileCh, S$
-      IF ERR() <> 1
-        St = ERR()
-        EXIT
-      ENDIF
-      IF Dir
-        BFlag = 1
-        S$ = S$[1, 4]
-        S$ =+ ","
-        S$ =+ STR$(From)
-      ENDIF
-      T$ = S$
-      IF BufLen + LEN(T$) + 1 > BufSize
-        St = 162
-        EXIT
-      ENDIF
-      BufAdd(1)
-    LOOP
-  ENDIF
-  CLOSE #FileCh
-  IF St = 1 AND BFlag = 1
-    T$ = "*"
-    BufAdd(1)
-    OPEN #FileCh, 12, 0, UserFile$
-    IF BufLen > 0 THEN BPUT #FileCh, ADR(Buf), BufLen
-    St = ERR()
-    CLOSE #FileCh
-  ENDIF
-  IF BFlag = 1 AND St = 1
-    PRINT #LogCh; "USER LEVEL "; Spec$; " = "; From; " BY "; Name$
-    LogCheck()
-  ENDIF
-  OpenModem()
-  IF NOT BFlag
-    PRINT #ModemCh; "USER NOT FOUND"
-  ELIF St <> 1
-    PRINT #ModemCh; "ERROR "; St; " UPDATING USERS"
-  ELSE
-    PRINT #ModemCh; Spec$; " IS NOW LEVEL "; From
-  ENDIF
-ENDFUNC

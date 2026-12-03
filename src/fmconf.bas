@@ -12,6 +12,14 @@ DIM Work(254) BYTE, BasePresent(25) BYTE, BaseFmail(25) BYTE
 INCLUDE "settings.bas"
 INCLUDE "jobs_settings.bas"
 
+FUNC UpperFmString(BYREF Value AS STRING)
+  LOCAL K, C
+  FOR K = 1 TO LEN(Value)
+    C = PEEK(ADR(Value) + K)
+    IF C >= 97 AND C <= 122 THEN POKE ADR(Value) + K, C - 32
+  NEXT K
+ENDFUNC
+
 InitSettings()
 Status = LoadSettings()
 LoadFmailAdmin()
@@ -33,7 +41,7 @@ DO
   PRINT " X BACK"
   PRINT
   INPUT "CHOICE >"; In$
-  In$ = UCASE$(In$)
+  UpperFmString(In$)
   IF In$ = "1"
     PRINT "BOARD NAME (25, RETURN=KEEP) >";
     INPUT ; In$
@@ -186,7 +194,7 @@ ENDFUNC
 FUNC ValidImportMap()
   LOCAL C
   IF LEN(Import$) <> 26 THEN RETURN 0
-  Import$ = UCASE$(Import$)
+  UpperFmString(Import$)
   FOR I = 1 TO 26
     C = PEEK(ADR(Import$) + I)
     IF C <> 45 AND (C < 65 OR C > 90) THEN RETURN 0
@@ -338,7 +346,7 @@ FUNC FmailBaseManager()
     NEXT I
     PRINT "LETTER TO TOGGLE  N NEXT"
     PRINT "S SAVE  X BACK >";
-    INPUT ; In$ : In$ = UCASE$(In$)
+    INPUT ; In$ : UpperFmString(In$)
     IF In$ = "N"
       Page = 1 - Page
     ELIF In$ = "S"

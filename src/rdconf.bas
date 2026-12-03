@@ -48,20 +48,19 @@ ReadRamCapacity()
 DO
   ShowPlanner()
   INPUT "CHOICE >"; In$
-  In$ = UCASE$(In$)
   Choice = VAL(In$)
   IF Choice >= 1 AND Choice <= 6
     ToggleGroup(Choice - 1)
-  ELIF In$ = "P"
+  ELIF SameText(In$, "P")
     PickFiles()
-  ELIF In$ = "R"
+  ELIF SameText(In$, "R")
     PRINT "RESCANNING..."
     DiscoverFiles()
     LoadManifest()
     ReadRamCapacity()
-  ELIF In$ = "S"
+  ELIF SameText(In$, "S")
     SaveManifest()
-  ELIF In$ = "X"
+  ELIF SameText(In$, "X")
     EXIT
   ENDIF
 LOOP
@@ -101,20 +100,41 @@ FUNC ParseCacheLine()
   RETURN 1
 ENDFUNC
 
-FUNC CacheName$()
+FUNC SetCacheName()
   LOCAL Q, Ch
+  T$ = ""
   Q = 0
   FOR Ch = 1 TO LEN(Drive$)
     IF PEEK(ADR(Drive$) + Ch) = 58 OR PEEK(ADR(Drive$) + Ch) = 47 OR PEEK(ADR(Drive$) + Ch) = 92 OR PEEK(ADR(Drive$) + Ch) = 62 THEN Q = Ch
   NEXT Ch
-  IF Q > 0 AND Q < LEN(Drive$) THEN RETURN Drive$[Q + 1, LEN(Drive$) - Q]
-  RETURN ""
+  IF Q > 0 AND Q < LEN(Drive$) THEN T$ = Drive$[Q + 1, LEN(Drive$) - Q]
 ENDFUNC
 
-' Core modules and caller-facing screens are one system asset set. They come
-' from General Config's SYSTEM path and are mandatory whenever RAM cache is
-' enabled; similarly named files on another disk are not allowed to override
-' that configured source.
+FUNC SameText(CONST Left AS STRING, CONST Right AS STRING)
+  LOCAL N, A, B
+  IF LEN(Left) <> LEN(Right) THEN RETURN 0
+  FOR N = 1 TO LEN(Left)
+    A = PEEK(ADR(Left) + N)
+    B = PEEK(ADR(Right) + N)
+    IF A >= 97 AND A <= 122 THEN A = A - 32
+    IF B >= 97 AND B <= 122 THEN B = B - 32
+    IF A <> B THEN RETURN 0
+  NEXT N
+  RETURN 1
+ENDFUNC
+
+FUNC UpperString(BYREF Value AS STRING)
+  LOCAL N, C
+  FOR N = 1 TO LEN(Value)
+    C = PEEK(ADR(Value) + N)
+    IF C >= 97 AND C <= 122 THEN POKE ADR(Value) + N, C - 32
+  NEXT N
+ENDFUNC
+
+' Keep the caller-session working set coherent. Waiting/configuration,
+' scheduled-maintenance and door programs stay on the System drive; SDX O:
+' is intentionally too small for the complete release. Similarly named files
+' on another disk are not allowed to override the configured source.
 FUNC EnsureMandatorySelection()
   FOR K = 0 TO Count - 1
     F$ = $(ADR(FileSpecs) + K * 48)
@@ -123,25 +143,21 @@ FUNC EnsureMandatorySelection()
       IF PEEK(ADR(F$) + C) = 58 OR PEEK(ADR(F$) + C) = 47 OR PEEK(ADR(F$) + C) = 92 OR PEEK(ADR(F$) + C) = 62 THEN P = C
     NEXT C
     IF P > 0 AND P < LEN(F$)
-      Code = UCASE$(F$[1, P]) = UCASE$(TextDrive$)
-      Name$ = UCASE$(F$[P + 1, LEN(F$) - P])
+      Spec$ = F$[1, P]
+      Code = SameText(Spec$, TextDrive$)
+      Name$ = F$[P + 1, LEN(F$) - P]
+      UpperString(Name$)
       P = INSTR(Name$, ".")
       Status = 0
       IF P > 1
         Ext$ = Name$[P + 1, LEN(Name$) - P]
         T$ = "|" : T$ =+ Name$[1, P - 1] : T$ =+ "|"
         IF Ext$ = "COM"
-          S$ = "|WFC|LOGIN|MAINBBS|MESSAGE|MSGSAVE|MAIL|FSE|"
-          IF INSTR(S$, T$) THEN Status = 1
-          S$ = "|FILES|DOORS|JOBS|FMAIL|FMNET|WFCLOAD|"
-          IF INSTR(S$, T$) THEN Status = 1
-          S$ = "|BJACK|SLOTS|REMMS|"
+          S$ = "|WFCLOAD|LOGIN|MAINBBS|MESSAGE|MSGSAVE|MAIL|FSE|FILES|"
           IF INSTR(S$, T$) THEN Status = 1
         ELIF Ext$ = "ATA" OR Ext$ = "TXT"
-          S$ = "|WFC|WELC|BULL|FUNC|HELP|MESGM|FILEM|NEWU|"
+          S$ = "|WELC|BULL|FUNC|HELP|MESGM|FILEM|NEWU|"
           IF INSTR(S$, T$) THEN Status = 1
-        ELIF Ext$ = "SCR" AND T$ = "|WFC|"
-          Status = 1
         ENDIF
       ENDIF
       IF Status THEN Selected(K) = Code
@@ -149,22 +165,24 @@ FUNC EnsureMandatorySelection()
   NEXT K
 ENDFUNC
 
-FUNC GroupExt$(N)
-  IF N = 0 THEN RETURN "COM"
-  IF N = 1 THEN RETURN "ATA"
-  IF N = 2 THEN RETURN "TXT"
-  IF N = 3 THEN RETURN "V52"
-  IF N = 4 THEN RETURN "RIP"
-  RETURN "IG"
+FUNC SetGroupExt(N)
+  IF N = 0 THEN Ext$ = "COM"
+  IF N = 1 THEN Ext$ = "ATA"
+  IF N = 2 THEN Ext$ = "TXT"
+  IF N = 3 THEN Ext$ = "V52"
+  IF N = 4 THEN Ext$ = "RIP"
+  IF N = 5 THEN Ext$ = "IG"
 ENDFUNC
 
-FUNC ExtensionGroup(E$)
-  E$ = UCASE$(E$)
-  ' The raw WFC screen-code template is a mandatory native screen asset.
-  IF E$ = "SCR" THEN RETURN 1
-  FOR G = 0 TO 5
-    IF E$ = GroupExt$(G) THEN RETURN G
-  NEXT G
+FUNC ExtensionGroup(CONST E AS STRING)
+  ' WFC.SCR can be selected manually even though WFC stays on disk by default.
+  IF SameText(E, "SCR") THEN RETURN 1
+  IF SameText(E, "COM") THEN RETURN 0
+  IF SameText(E, "ATA") THEN RETURN 1
+  IF SameText(E, "TXT") THEN RETURN 2
+  IF SameText(E, "V52") THEN RETURN 3
+  IF SameText(E, "RIP") THEN RETURN 4
+  IF SameText(E, "IG") THEN RETURN 5
   RETURN -1
 ENDFUNC
 
@@ -174,10 +192,10 @@ FUNC DirectoryExtra(N)
   RETURN ((N + 1) * 44 + 255) / 256 - 1
 ENDFUNC
 
-FUNC CountFileSectors(Path$)
+FUNC CountFileSectors(CONST Path AS STRING)
   LOCAL Code, N, Total
   CLOSE #2
-  OPEN #2, 4, 0, Path$
+  OPEN #2, 4, 0, Path
   Code = ERR()
   IF Code <> 1 THEN CLOSE #2 : RETURN 999
   Remain = 0
@@ -200,28 +218,49 @@ FUNC CountFileSectors(Path$)
   RETURN Total
 ENDFUNC
 
-FUNC FindSpec(Path$)
+FUNC FindSpec(CONST Path AS STRING)
   FOR K = 0 TO Count - 1
-    IF UCASE$($(ADR(FileSpecs) + K * 48)) = UCASE$(Path$) THEN RETURN K
+    T$ = $(ADR(FileSpecs) + K * 48)
+    IF SameText(T$, Path) THEN RETURN K
   NEXT K
   RETURN -1
 ENDFUNC
 
-FUNC AddDirectoryLine(Path$)
+FUNC AddDirectoryLine(CONST Path AS STRING)
   LOCAL N
   IF LEN(S$) < 17 THEN RETURN
-  Ext$ = UCASE$(S$[11, 3])
+  ' Directory fields have fixed widths. Copy them into the compact global
+  ' buffers directly instead of creating a 255-character CHR$ temporary.
+  MOVE ADR(S$) + 11, ADR(Ext$) + 1, 3
+  POKE ADR(Ext$), 3
+  UpperString(Ext$)
   IF ExtensionGroup(Ext$) < 0 OR Count > 87 THEN RETURN
-  Name$ = ""
-  P = 3
-  FOR J = P TO P + 7
+  P = 0
+  FOR J = 3 TO 10
     C = PEEK(ADR(S$) + J)
-    IF C <> 32 THEN Name$ =+ CHR$(C)
+    IF C <> 32
+      INC P
+      POKE ADR(Name$) + P, C
+    ENDIF
   NEXT J
-  Name$ =+ "." : Name$ =+ Ext$
-  Spec$ = Path$ : Spec$ =+ Name$
+  POKE ADR(Name$) + P + 1, 46
+  MOVE ADR(Ext$) + 1, ADR(Name$) + P + 2, 3
+  POKE ADR(Name$), P + 4
+  Spec$ = Path
+  P = LEN(Spec$)
+  C = LEN(Name$)
+  MOVE ADR(Name$) + 1, ADR(Spec$) + P + 1, C
+  POKE ADR(Spec$), P + C
   IF LEN(Spec$) > 47 OR FindSpec(Spec$) >= 0 THEN RETURN
-  N = VAL(S$[15, 3])
+  N = 0
+  FOR J = 15 TO 17
+    C = PEEK(ADR(S$) + J)
+    IF C >= 48 AND C <= 57
+      N = N * 10 + C - 48
+    ELIF C <> 32
+      N = 999
+    ENDIF
+  NEXT J
   IF N >= 999 THEN N = CountFileSectors(Spec$)
   MOVE ADR(Spec$), ADR(FileSpecs) + Count * 48, LEN(Spec$) + 1
   FileSectors(Count) = N
@@ -229,29 +268,32 @@ FUNC AddDirectoryLine(Path$)
   INC Count
 ENDFUNC
 
-FUNC ScanDrive(Path$)
+FUNC ScanDrive(CONST Path AS STRING)
   CLOSE #1
-  F$ = Path$ : F$ =+ "*.???"
+  F$ = Path : F$ =+ "*.???"
   OPEN #1, 6, 0, F$
   IF ERR() <> 1 THEN CLOSE #1 : RETURN
   DO
     INPUT #1, S$
     Status = ERR()
     IF Status <> 1 OR INSTR(S$, "FREE SECTORS") > 0 THEN EXIT
-    IF LEN(S$) >= 17 THEN AddDirectoryLine(Path$)
+    IF LEN(S$) >= 17 THEN AddDirectoryLine(Path)
   LOOP
   CLOSE #1
 ENDFUNC
 
 FUNC FileAreaRootSeen()
   FOR J = 0 TO AreaRootCount - 1
-    IF UCASE$($(ADR(AreaRoots) + J * 31)) = UCASE$(AreaPath$) THEN RETURN 1
+    T$ = $(ADR(AreaRoots) + J * 31)
+    IF SameText(T$, AreaPath$) THEN RETURN 1
   NEXT J
   RETURN 0
 ENDFUNC
 
 FUNC RememberFileAreaRoot()
-  MOVE ADR(AreaPath$), ADR(AreaRoots) + AreaRootCount * 31, LEN(AreaPath$) + 1
+  P = ADR(AreaRoots) + AreaRootCount * 31
+  C = LEN(AreaPath$) : POKE P, C
+  FOR J = 1 TO C : POKE P + J, PEEK(ADR(AreaPath$) + J) : NEXT J
   INC AreaRootCount
 ENDFUNC
 
@@ -259,8 +301,8 @@ FUNC DiscoverFiles()
   Count = 0
   AreaRootCount = 0
   ScanDrive("D1:")
-  IF UCASE$(TextDrive$) <> "D1:" THEN ScanDrive(TextDrive$)
-  IF UCASE$(FileDrive$) <> "D1:" AND UCASE$(FileDrive$) <> UCASE$(TextDrive$) THEN ScanDrive(FileDrive$)
+  IF NOT SameText(TextDrive$, "D1:") THEN ScanDrive(TextDrive$)
+  IF NOT SameText(FileDrive$, "D1:") AND NOT SameText(FileDrive$, TextDrive$) THEN ScanDrive(FileDrive$)
   FOR K = 0 TO 5
     Status = ResolveFileArea(K)
     IF Status < 0
@@ -270,7 +312,7 @@ FUNC DiscoverFiles()
     ENDIF
     IF NOT FileAreaRootSeen()
       RememberFileAreaRoot()
-      IF UCASE$(AreaPath$) <> "D1:" AND UCASE$(AreaPath$) <> UCASE$(TextDrive$) AND UCASE$(AreaPath$) <> UCASE$(FileDrive$) THEN ScanDrive(AreaPath$)
+      IF NOT SameText(AreaPath$, "D1:") AND NOT SameText(AreaPath$, TextDrive$) AND NOT SameText(AreaPath$, FileDrive$) THEN ScanDrive(AreaPath$)
     ENDIF
   NEXT K
 ENDFUNC
@@ -357,32 +399,41 @@ FUNC NeededSectors()
   RETURN N + DirectoryExtra(Files)
 ENDFUNC
 
-FUNC GroupState$(N)
+FUNC SetGroupState(N)
   LOCAL All, On
-  Ext$ = GroupExt$(N)
   FOR K = 0 TO Count - 1
     Spec$ = $(ADR(FileSpecs) + K * 48)
     P = INSTR(Spec$, ".")
-    IF P > 0 AND UCASE$(Spec$[P + 1, 3]) = Ext$
+    IF P > 0
+      Ext$ = Spec$[P + 1, 3]
+    ENDIF
+    IF P > 0 AND ExtensionGroup(Ext$) = N
       INC All
       IF Selected(K) THEN INC On
     ENDIF
   NEXT K
-  IF All = 0 THEN RETURN "NONE"
-  IF On = 0 THEN RETURN "OFF"
-  IF On = All THEN RETURN "ALL"
-  RETURN "SOME"
+  IF All = 0
+    T$ = "NONE"
+  ELIF On = 0
+    T$ = "OFF"
+  ELIF On = All
+    T$ = "ALL"
+  ELSE
+    T$ = "SOME"
+  ENDIF
 ENDFUNC
 
 FUNC ToggleGroup(N)
   LOCAL TurnOn
-  T$ = GroupState$(N)
+  SetGroupState(N)
   TurnOn = T$ <> "ALL"
-  Ext$ = GroupExt$(N)
   FOR K = 0 TO Count - 1
     Spec$ = $(ADR(FileSpecs) + K * 48)
     P = INSTR(Spec$, ".")
-    IF P > 0 AND UCASE$(Spec$[P + 1, 3]) = Ext$ THEN Selected(K) = TurnOn
+    IF P > 0
+      Ext$ = Spec$[P + 1, 3]
+      IF ExtensionGroup(Ext$) = N THEN Selected(K) = TurnOn
+    ENDIF
   NEXT K
 ENDFUNC
 
@@ -405,7 +456,10 @@ FUNC ShowPlanner()
   ENDIF
   PRINT
   FOR G = 0 TO 5
-    PRINT G + 1; " ["; GroupState$(G); "] ALL ."; GroupExt$(G); " FILES"
+    SetGroupState(G)
+    PRINT G + 1; " ["; T$; "] ALL .";
+    SetGroupExt(G)
+    PRINT Ext$; " FILES"
   NEXT G
   PRINT
   PRINT "P PICK FILES  R RESCAN  S SAVE  X BACK"
@@ -445,16 +499,15 @@ FUNC PickFiles()
     PRINT "1-9 TOGGLE  N NEXT  P PREV  X BACK"
     PRINT "[!] WILL NOT FIT WITH SELECTION"
     INPUT "CHOICE >"; In$
-    In$ = UCASE$(In$)
     Choice = VAL(In$)
     IF Choice >= 1 AND Choice <= 9
       K = Page * 9 + Choice - 1
       IF K < Count THEN Selected(K) = NOT Selected(K)
-    ELIF In$ = "N" AND (Page + 1) * 9 < Count
+    ELIF SameText(In$, "N") AND (Page + 1) * 9 < Count
       INC Page
-    ELIF In$ = "P" AND Page > 0
+    ELIF SameText(In$, "P") AND Page > 0
       DEC Page
-    ELIF In$ = "X"
+    ELIF SameText(In$, "X")
       RETURN
     ENDIF
   LOOP
@@ -505,13 +558,13 @@ FUNC WriteStartup()
           Code = ERR()
           IF Code <> 1 THEN EXIT
           IF ParseCacheLine()
-            T$ = CacheName$()
+            SetCacheName()
             PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
             PRINT #1; "cp "; F$; " O:"; T$
-            IF UCASE$(T$) = "WFCLOAD.COM" THEN WfcRam = 1
-            IF UCASE$(T$) = "REMMS.COM" THEN RemmsRam = 1
-            IF UCASE$(F$) = "D1:RS232.COM" THEN Handler850Ram = 1
-            IF UCASE$(F$) = "D1:APETIME.COM" THEN ApeRam = 1
+            IF SameText(T$, "WFCLOAD.COM") THEN WfcRam = 1
+            IF SameText(T$, "REMMS.COM") THEN RemmsRam = 1
+            IF SameText(F$, "D1:RS232.COM") THEN Handler850Ram = 1
+            IF SameText(F$, "D1:APETIME.COM") THEN ApeRam = 1
           ENDIF
         LOOP
       ENDIF
@@ -597,17 +650,17 @@ FUNC WriteSdxStartup()
           Code = ERR()
           IF Code <> 1 THEN EXIT
           IF ParseCacheLine()
-            T$ = CacheName$()
+            SetCacheName()
             PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
             PRINT #1; "COPY "; F$; " O:"; T$
-            IF UCASE$(T$) = "WFCLOAD.COM" THEN WfcRam = 1
-            IF UCASE$(T$) = "REMMS.COM" THEN RemmsRam = 1
-            IF UCASE$(F$) = "D1:RHND850.COM" THEN Handler850Ram = 1
-            IF UCASE$(F$) = "D1:APETIME.COM" THEN ApeRam = 1
-            IF RDriver = 1 AND UCASE$(F$) = "D1:RHND850.COM" THEN DriverRam = 1
-            IF RDriver = 2 AND UCASE$(F$) = "D1:RVRFULL.COM" THEN DriverRam = 1
-            IF RDriver = 3 AND UCASE$(F$) = "D1:RVRTWOW.COM" THEN DriverRam = 1
-            IF RDriver = 4 AND UCASE$(F$) = "D1:NHAND.COM" THEN DriverRam = 1
+            IF SameText(T$, "WFCLOAD.COM") THEN WfcRam = 1
+            IF SameText(T$, "REMMS.COM") THEN RemmsRam = 1
+            IF SameText(F$, "D1:RHND850.COM") THEN Handler850Ram = 1
+            IF SameText(F$, "D1:APETIME.COM") THEN ApeRam = 1
+            IF RDriver = 1 AND SameText(F$, "D1:RHND850.COM") THEN DriverRam = 1
+            IF RDriver = 2 AND SameText(F$, "D1:RVRFULL.COM") THEN DriverRam = 1
+            IF RDriver = 3 AND SameText(F$, "D1:RVRTWOW.COM") THEN DriverRam = 1
+            IF RDriver = 4 AND SameText(F$, "D1:NHAND.COM") THEN DriverRam = 1
           ENDIF
         LOOP
       ENDIF

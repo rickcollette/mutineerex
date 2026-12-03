@@ -3,12 +3,16 @@
 DIM NoteSect, NoteByte
 
 FUNC CommitStoreLine(K)
-  IF LEN(S$) > 120 THEN S$ = S$[1, 120]
-  MOVE ADR(S$), ADR(MsgText) + (K - 1) * 121, LEN(S$) + 1
+  LOCAL N, Dest, I
+  N = LEN(S$) : IF N > 120 THEN N = 120
+  Dest = ADR(MsgText) + (K - 1) * 121
+  POKE Dest, N
+  FOR I = 1 TO N : POKE Dest + I, PEEK(ADR(S$) + I) : NEXT I
 ENDFUNC
 
 FUNC CommitMessage(Rec)
-  LOCAL K, Sect, Bt, Code, P, NRec
+  LOCAL K, Sect, Bt, Code, P, NRec, NewMessage
+  NewMessage = Rec = 0
   IF Rec = 0
     INC HMsg
     MsgNo$ = STR$(10000 + HMsg)[2]
@@ -82,6 +86,10 @@ FUNC CommitMessage(Rec)
   CLOSE #FileCh
   Msgs = NRec
   SaveBaseMeta()
+  IF NewMessage
+    Q1 = UpdateUserStatistic(Name$, 2)
+    Q1 = UpdateUserStatistic(ToWho$, 3)
+  ENDIF
   PRINT #LogCh; MSect - NoteSect
   LogCheck()
   OpenModem()

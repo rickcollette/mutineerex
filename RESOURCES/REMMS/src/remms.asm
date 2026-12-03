@@ -42,11 +42,12 @@ remms_locator_record
         dta a(remms_api),a(remms_public_block)
         dta a(remms_session_block),a(REMMS_END)
 
-REMMS_END
-
 ; SpartaDOS X runs binary load files after loading. Keep the resident API jump
 ; table from being executed as a program by providing a harmless run stub.
-; Page six is outside BASIC's allocated program/string area.
+; The text service occupies the otherwise-unused protected gap below $4000.
 .ifndef REMMS_RELOC
         icl 'remms_text_file.asm'
 .endif
+
+REMMS_END
+        ert REMMS_END>$4000     ; resident services must not enter module RAM

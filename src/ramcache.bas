@@ -1,9 +1,23 @@
 ' Resolve a configured source path through the explicit RAM-cache manifest.
-' RDCONF makes core modules and terminal screens from the SYSTEM path
-' mandatory entries; optional files still follow the sysop's selections.
+' RDCONF keeps the active caller-session modules and screens from the SYSTEM
+' path selected; WFCLOAD is cached, while WFC, configuration, jobs and doors
+' stay on disk by default.
 ' FileName$ enters as the disk path.  It changes to O:<basename> only when
 ' that exact source is selected.  A selected file that failed to copy therefore
 ' fails visibly on O: instead of silently falling back to disk.
+FUNC CachePathMatches()
+  LOCAL K, A, B
+  IF LEN(T$) <> LEN(FileName$) THEN RETURN 0
+  FOR K = 1 TO LEN(T$)
+    A = PEEK(ADR(T$) + K)
+    B = PEEK(ADR(FileName$) + K)
+    IF A >= 97 AND A <= 122 THEN A = A - 32
+    IF B >= 97 AND B <= 122 THEN B = B - 32
+    IF A <> B THEN RETURN 0
+  NEXT K
+  RETURN 1
+ENDFUNC
+
 FUNC ResolveCachePath()
   LOCAL Code, P, K, C, ManifestVersion
   IF NOT StartOption(2) THEN RETURN 0
@@ -25,7 +39,7 @@ FUNC ResolveCachePath()
     IF ManifestVersion = 2 AND P > 1 AND P < LEN(S$)
       T$ = S$[1, P - 1]
     ENDIF
-    IF UCASE$(T$) = UCASE$(FileName$)
+    IF CachePathMatches()
       CLOSE #FileCh
       IF ManifestVersion = 2 AND P > 1 AND P < LEN(S$)
         FileName$ = S$[P + 1, LEN(S$) - P]

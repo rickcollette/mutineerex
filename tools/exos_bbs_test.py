@@ -22,6 +22,7 @@ sys.path.insert(0, str(MUTINEER / "tools"))
 import run_altirra_850  # type: ignore  # noqa: E402
 from run_mutineer_telnet_test import stop_process_tree  # type: ignore  # noqa: E402
 from altirra_debug import (  # noqa: E402
+    halt_execution,
     read_memory as alt_read_memory,
     read_screen as alt_read_screen,
 )
@@ -108,7 +109,7 @@ def screen_to_text(data: bytes) -> str:
 
 
 def validate_state(driver: str, driver_number: int, cfg_status: int,
-                   serial_ready: int, ready: int, configured: int,
+                   serial_ready: int, configured: int,
                    basic_top: int, memtop: int, installed: int,
                    hatabs: bytes, screen_text: str) -> list[str]:
     failures: list[str] = []
@@ -124,8 +125,6 @@ def validate_state(driver: str, driver_number: int, cfg_status: int,
         failures.append(f"REMMS installed flag was {installed}, expected {expected_serial}")
     if r_count != expected_serial:
         failures.append(f"R: handler count was {r_count}, expected {expected_serial}")
-    if driver == "NONE" and ready != 0:
-        failures.append(f"driver-free WFC reported Ready={ready}")
     if basic_top > memtop:
         failures.append(f"BASIC top ${basic_top:04X} exceeds MEMTOP ${memtop:04X}")
     if "MUTINEER-EX" not in screen_text.upper():
@@ -166,17 +165,16 @@ def run_case(driver: str, driver_number: int, work: Path,
             screen_to_text(screen[offset:offset + 40])
             for offset in range(0, len(screen), 40)
         )
-        cfg_status = number(emulator, symbols, "fb_var_CFGSTATUS")
-        serial_ready = number(emulator, symbols, "fb_var_SERIALREADY")
-        ready = number(emulator, symbols, "fb_var_011_WAITFORCALL_READY")
-        configured = number(emulator, symbols, "fb_var_RDRIVER")
+        cfg_status = number(emulator, symbols, "eb_var_CFGSTATUS")
+        serial_ready = number(emulator, symbols, "eb_var_SERIALREADY")
+        configured = number(emulator, symbols, "eb_var_RDRIVER")
         basic_top = number(emulator, symbols, "BASIC_TOP")
         memtop = int.from_bytes(read_memory(emulator, 0x02E5, 2), "little")
-        public = number(emulator, symbols, "fb_var_REMMSPUBLIC")
+        public = number(emulator, symbols, "eb_var_REMMSPUBLIC")
         installed = read_memory(emulator, public + 12, 1)[0]
         hatabs = read_memory(emulator, 0x031A, 36)
         failures.extend(validate_state(
-            driver, driver_number, cfg_status, serial_ready, ready, configured,
+            driver, driver_number, cfg_status, serial_ready, configured,
             basic_top, memtop, installed, hatabs, screen_text
         ))
         emulator.save(str(work / f"{driver.lower()}.png"))
@@ -220,25 +218,39 @@ def run_driver_case(driver: str, driver_number: int, work: Path, index: int,
             raise RuntimeError("WFC console breakpoint was not armed")
         if not proc.wait_for_debugger_text(f"{console_ready:04X}:", 120):
             debugger = proc.debugger_text()
+            halt_execution(proc)
+            _, failed_screen = alt_read_screen(proc)
+            failed_text = " | ".join(
+                line.rstrip() for line in "\n".join(
+                    screen_to_text(failed_screen[offset:offset + 40])
+                    for offset in range(0, len(failed_screen), 40)
+                ).splitlines() if line.strip()
+            )
+            locator = alt_read_memory(proc, 0x3EB0, 16).hex(" ")
+            hatabs_failed = alt_read_memory(proc, 0x031A, 36).hex(" ")
             tail = " | ".join(debugger.splitlines()[-20:])
-            raise RuntimeError("WFC did not reach its console loop: " + tail)
+            raise RuntimeError(
+                "WFC did not reach its console loop: " + tail
+                + "; screen=" + failed_text
+                + "; locator=" + locator
+                + "; HATABS=" + hatabs_failed
+            )
         time.sleep(0.25)
         _, screen = alt_read_screen(proc)
         screen_text = "\n".join(
             screen_to_text(screen[offset:offset + 40])
             for offset in range(0, len(screen), 40)
         )
-        cfg_status = alt_number(proc, symbols, "fb_var_CFGSTATUS")
-        serial_ready = alt_number(proc, symbols, "fb_var_SERIALREADY")
-        ready = alt_number(proc, symbols, "fb_var_011_WAITFORCALL_READY")
-        configured = alt_number(proc, symbols, "fb_var_RDRIVER")
+        cfg_status = alt_number(proc, symbols, "eb_var_CFGSTATUS")
+        serial_ready = alt_number(proc, symbols, "eb_var_SERIALREADY")
+        configured = alt_number(proc, symbols, "eb_var_RDRIVER")
         basic_top = alt_number(proc, symbols, "BASIC_TOP")
         memtop = int.from_bytes(alt_read_memory(proc, 0x02E5, 2), "little")
-        public = alt_number(proc, symbols, "fb_var_REMMSPUBLIC")
+        public = alt_number(proc, symbols, "eb_var_REMMSPUBLIC")
         installed = alt_read_memory(proc, public + 12, 1)[0]
         hatabs = alt_read_memory(proc, 0x031A, 36)
         failures.extend(validate_state(
-            driver, driver_number, cfg_status, serial_ready, ready, configured,
+            driver, driver_number, cfg_status, serial_ready, configured,
             basic_top, memtop, installed, hatabs, screen_text
         ))
         if run_altirra_850.process_owns_foreground(proc.pid):

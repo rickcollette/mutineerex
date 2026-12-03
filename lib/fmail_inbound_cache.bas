@@ -27,7 +27,10 @@ FUNC CacheFmailInbound()
       CLOSE #FileCh
       RETURN 0
     ENDIF
-    Spec$ = UCASE$(Spec$)
+    FOR K = 1 TO LEN(Spec$)
+      Q1 = PEEK(ADR(Spec$) + K)
+      IF Q1 >= 97 AND Q1 <= 122 THEN POKE ADR(Spec$) + K, Q1 - 32
+    NEXT K
     Base = RemmsSession + 169 + Entry * 20
     DPOKE Base, CacheNode
     DPOKE Base + 2, CacheLocal

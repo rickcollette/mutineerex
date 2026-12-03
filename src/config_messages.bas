@@ -16,7 +16,7 @@ FUNC MessageBaseManager()
     PRINT " X BACK"
     PRINT
     INPUT "CHOICE >"; In$
-    In$ = UCASE$(In$)
+    UpperString(In$)
     IF In$ = "L"
       ListBases()
     ELIF In$ = "A"
@@ -148,7 +148,7 @@ ENDFUNC
 FUNC AskBaseId()
   PRINT "BASE LETTER A-Z >";
   INPUT ; In$
-  In$ = UCASE$(In$)
+  UpperString(In$)
   IF LEN(In$) <> 1
     BaseId = -1
     RETURN

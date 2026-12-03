@@ -4,34 +4,29 @@
 ; in FILES a native transfer overlay at $8900 may overwrite them.
 
         .export BIND_AREA_STRINGS
-        .import fb_str_AREAPATH, fb_str_AREALINE
-        .import fb_var_017_NORMALIZEAREAPATH_0T
-        .import fb_var_016_RESOLVECACHEPATH_0T
-        .import fb_var_016_RESOLVECACHEPATH_1T
+        .import eb_str_AREAPATH, eb_str_AREALINE
 
-.macro bind var, buffer
+.macro bind var, buffer, capacity
         lda     #<buffer
         sta     var
         lda     #>buffer
         sta     var+1
+        lda     #capacity
+        sta     buffer-1
         lda     #0
         sta     buffer
 .endmacro
 
         .code
 .proc BIND_AREA_STRINGS
-        bind fb_str_AREAPATH, buf_areapath
-        bind fb_str_AREALINE, buf_arealine
-        bind fb_var_017_NORMALIZEAREAPATH_0T, buf_normalized
-        bind fb_var_016_RESOLVECACHEPATH_0T, buf_cache_left
-        bind fb_var_016_RESOLVECACHEPATH_1T, buf_cache_right
+        bind eb_str_AREAPATH, buf_areapath, 30
+        bind eb_str_AREALINE, buf_arealine, 80
         ldx     #0
         rts
 .endproc
 
         .segment "HEAPA"
+        .res 1
 buf_areapath: .res 31
+        .res 1
 buf_arealine: .res 81
-buf_normalized: .res 31
-buf_cache_left: .res 65
-buf_cache_right: .res 65

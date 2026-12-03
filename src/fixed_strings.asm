@@ -9,23 +9,24 @@
         .export BIND_FIXED_STRINGS, REMMS_CALL0, REMMS_CALL1, REMMS_NATIVE_CALL0
         .export FIXED_STRING_SCRATCH
 
-        .import fb_str_SYSOPNAME, fb_str_MODEMINIT
-        .import fb_str_DATADRIVE, fb_str_MSGDRIVE
-        .import fb_str_TEXTDRIVE, fb_str_FILEDRIVE
-        .import fb_str_CFGFILE, fb_str_CFGTAG
-        .import fb_str_L, fb_str_S, fb_str_T, fb_str_SPEC
-        .import fb_str_NAME, fb_str_ADDR, fb_str_PROMPT, fb_str_PEERUPLOAD
-        .import fb_str_NOWDATE, fb_str_NOWTIME
-        .import fb_str_MSGNO, fb_str_SUBJ, fb_str_MARKER
-        .import fb_str_MDATE, fb_str_MTIME
-        .import fb_str_FROM, fb_str_TOWHO, fb_str_FILENAME
-        .import fb_str_BASENAME, fb_str_BASEDESC, fb_str_CTRLMSG
-        .import fb_str_MIF, fb_str_MDF, fb_str_CDF
-        .import fb_str_USERFILE, fb_str_SYSTEMFILE, fb_str_USERPASS
-        .import fb_var_STARTOPTION, fb_var_CONTROLCHAR
+        .import eb_str_SYSOPNAME, eb_str_MODEMINIT
+        .import eb_str_DATADRIVE, eb_str_MSGDRIVE
+        .import eb_str_TEXTDRIVE, eb_str_FILEDRIVE
+        .import eb_str_CFGFILE, eb_str_CFGTAG
+        .import eb_str_L, eb_str_S, eb_str_T, eb_str_SPEC
+        .import eb_str_NAME, eb_str_ADDR, eb_str_PROMPT, eb_str_PEERUPLOAD
+        .import eb_str_NOWDATE, eb_str_NOWTIME
+        .import eb_str_MSGNO, eb_str_SUBJ, eb_str_MARKER
+        .import eb_str_MDATE, eb_str_MTIME
+        .import eb_str_FROM, eb_str_TOWHO, eb_str_FILENAME
+        .import eb_str_BASENAME, eb_str_BASEDESC, eb_str_CTRLMSG
+        .import eb_str_MIF, eb_str_MDF, eb_str_CDF
+        .import eb_str_USERFILE, eb_str_SYSTEMFILE, eb_str_USERPASS
+        .import eb_var_STARTOPTION, eb_var_CONTROLCHAR
 
-; Point each exBASIC string variable at its fixed buffer and make it empty.
-; A table plus one loop is ~300 bytes smaller than unrolled stores, which
+; Point each exBASIC string variable at its fixed buffer, install the 1.2
+; capacity byte immediately before its length, and make it empty. A table
+; plus one loop is ~300 bytes smaller than unrolled stores, which
 ; matters to WFC's EOS-cartridge heap (HEAPA is page aligned after the code).
 ;
 ; DIM'd arrays live on the exBASIC heap, which in FILES starts above $8900
@@ -47,17 +48,33 @@
         lda     bind_table+2,x          ; buffer
         sta     @clr+1
 @lo:    sta     $FFFF
+        sec
+        sbc     #1
+        sta     @cap+1
         lda     bind_table+3,x
         sta     @clr+2
 @hi:    sta     $FFFF
+        sbc     #0
+        sta     @cap+2
+        lda     bind_table+4,x          ; capacity
+@cap:   sta     $FFFF
         lda     #0
 @clr:   sta     $FFFF                   ; empty string: length byte is zero
-        inx
-        inx
-        inx
-        inx
+        txa
+        clc
+        adc     #5
+        tax
         cpx     #bind_table_end - bind_table
         bne     @next
+        lda     #<arr_startoption
+        sta     eb_var_STARTOPTION
+        lda     #>arr_startoption
+        sta     eb_var_STARTOPTION+1
+        lda     #<arr_controlchar
+        sta     eb_var_CONTROLCHAR
+        lda     #>arr_controlchar
+        sta     eb_var_CONTROLCHAR+1
+        lda     #0
         ldx     #arr_end - arr_startoption - 1
 @zero:  sta     arr_startoption,x       ; A is still zero
         dex
@@ -67,43 +84,76 @@
 .endproc
 
 bind_table:
-        .word   fb_str_SYSOPNAME,   buf_sysopname
-        .word   fb_str_MODEMINIT,   buf_modeminit
-        .word   fb_str_DATADRIVE,   buf_datadrive
-        .word   fb_str_MSGDRIVE,    buf_msgdrive
-        .word   fb_str_TEXTDRIVE,   buf_textdrive
-        .word   fb_str_FILEDRIVE,   buf_filedrive
-        .word   fb_str_CFGFILE,     buf_cfgfile
-        .word   fb_str_CFGTAG,      buf_cfgtag
-        .word   fb_str_L,           buf_l
-        .word   fb_str_S,           buf_s
-        .word   fb_str_T,           buf_t
-        .word   fb_str_SPEC,        buf_spec
-        .word   fb_str_NAME,        buf_name
-        .word   fb_str_ADDR,        buf_addr
-        .word   fb_str_PROMPT,      buf_prompt
-        .word   fb_str_PEERUPLOAD,  buf_peerupload
-        .word   fb_str_NOWDATE,     buf_nowdate
-        .word   fb_str_NOWTIME,     buf_nowtime
-        .word   fb_str_MSGNO,       buf_msgno
-        .word   fb_str_SUBJ,        buf_subj
-        .word   fb_str_MARKER,      buf_marker
-        .word   fb_str_MDATE,       buf_mdate
-        .word   fb_str_MTIME,       buf_mtime
-        .word   fb_str_FROM,        buf_from
-        .word   fb_str_TOWHO,       buf_towho
-        .word   fb_str_FILENAME,    buf_filename
-        .word   fb_str_BASENAME,    buf_basename
-        .word   fb_str_BASEDESC,    buf_basedesc
-        .word   fb_str_CTRLMSG,     buf_ctrlmsg
-        .word   fb_str_MIF,         buf_mif
-        .word   fb_str_MDF,         buf_mdf
-        .word   fb_str_CDF,         buf_cdf
-        .word   fb_str_USERFILE,    buf_userfile
-        .word   fb_str_SYSTEMFILE,  buf_systemfile
-        .word   fb_str_USERPASS,    buf_userpass
-        .word   fb_var_STARTOPTION, arr_startoption
-        .word   fb_var_CONTROLCHAR, arr_controlchar
+        .word   eb_str_SYSOPNAME,   buf_sysopname
+        .byte   40
+        .word   eb_str_MODEMINIT,   buf_modeminit
+        .byte   80
+        .word   eb_str_DATADRIVE,   buf_datadrive
+        .byte   30
+        .word   eb_str_MSGDRIVE,    buf_msgdrive
+        .byte   30
+        .word   eb_str_TEXTDRIVE,   buf_textdrive
+        .byte   30
+        .word   eb_str_FILEDRIVE,   buf_filedrive
+        .byte   30
+        .word   eb_str_CFGFILE,     buf_cfgfile
+        .byte   16
+        .word   eb_str_CFGTAG,      buf_cfgtag
+        .byte   14
+        .word   eb_str_L,           buf_l
+        .byte   120
+        .word   eb_str_S,           buf_s
+        .byte   255
+        .word   eb_str_T,           buf_t
+        .byte   120
+        .word   eb_str_SPEC,        buf_spec
+        .byte   120
+        .word   eb_str_NAME,        buf_name
+        .byte   40
+        .word   eb_str_ADDR,        buf_addr
+        .byte   40
+        .word   eb_str_PROMPT,      buf_prompt
+        .byte   45
+        .word   eb_str_PEERUPLOAD,  buf_peerupload
+        .byte   40
+        .word   eb_str_NOWDATE,     buf_nowdate
+        .byte   10
+        .word   eb_str_NOWTIME,     buf_nowtime
+        .byte   8
+        .word   eb_str_MSGNO,       buf_msgno
+        .byte   4
+        .word   eb_str_SUBJ,        buf_subj
+        .byte   33
+        .word   eb_str_MARKER,      buf_marker
+        .byte   1
+        .word   eb_str_MDATE,       buf_mdate
+        .byte   10
+        .word   eb_str_MTIME,       buf_mtime
+        .byte   8
+        .word   eb_str_FROM,        buf_from
+        .byte   40
+        .word   eb_str_TOWHO,       buf_towho
+        .byte   40
+        .word   eb_str_FILENAME,    buf_filename
+        .byte   64
+        .word   eb_str_BASENAME,    buf_basename
+        .byte   32
+        .word   eb_str_BASEDESC,    buf_basedesc
+        .byte   70
+        .word   eb_str_CTRLMSG,     buf_ctrlmsg
+        .byte   46
+        .word   eb_str_MIF,         buf_mif
+        .byte   48
+        .word   eb_str_MDF,         buf_mdf
+        .byte   48
+        .word   eb_str_CDF,         buf_cdf
+        .byte   48
+        .word   eb_str_USERFILE,    buf_userfile
+        .byte   48
+        .word   eb_str_SYSTEMFILE,  buf_systemfile
+        .byte   48
+        .word   eb_str_USERPASS,    buf_userpass
+        .byte   12
 bind_table_end:
 
 ; REMMS 1.10 deliberately publishes the Atari BASIC USR convention: its
@@ -174,52 +224,89 @@ remms_return:
 
 remms_value:   .word 0
 
-; One length byte followed by the maximum number of characters.
-; HEAPA is below EXB_FREE, so FRE() automatically excludes these buffers.
+; One capacity byte, one length byte, then the maximum characters. Persistent
+; values go in DATA so overlay-loading modules keep them below $8900 even
+; when 1.2.x places relocatable globals and frames later in the image.
 ;
 ; FILES and FMNET load the native transfer overlay at $8900-$9C1F, over the
 ; top of their own HEAPA. Everything a transfer must preserve comes first;
 ; only per-command scratch (L$, S$, T$, Spec$, then the area-path work
 ; buffers linked after this file) may extend past $8900. tools/build.py
 ; audits FIXED_STRING_SCRATCH <= $8900 for every overlay-loading module.
-        .segment "HEAPA"
+        .segment "DATA"
+        .res 1
 buf_sysopname:  .res 41         ; 40
+        .res 1
 buf_modeminit:  .res 81         ; 80
+        .res 1
 buf_datadrive:  .res 31         ; 30
+        .res 1
 buf_msgdrive:   .res 31         ; 30
+        .res 1
 buf_textdrive:  .res 31         ; 30
+        .res 1
 buf_filedrive:  .res 31         ; 30
+        .res 1
 buf_cfgfile:    .res 17         ; 16
+        .res 1
 buf_cfgtag:     .res 15         ; MUTINREX CFG 1 (14)
+        .res 1
 buf_name:       .res 41         ; 40
+        .res 1
 buf_addr:       .res 41         ; 40
+        .res 1
 buf_prompt:     .res 46         ; 45
+        .res 1
 buf_peerupload: .res 41         ; 40, ExpressNet upload dial command
+        .res 1
 buf_nowdate:    .res 11         ; MM/DD/YYYY
+        .res 1
 buf_nowtime:    .res 9          ; HH:MM:SS
+        .res 1
 buf_msgno:      .res 5          ; 4 digits
+        .res 1
 buf_subj:       .res 34         ; 33
+        .res 1
 buf_marker:     .res 2          ; + or *
+        .res 1
 buf_mdate:      .res 11         ; MM/DD/YYYY
+        .res 1
 buf_mtime:      .res 9          ; HH:MM:SS
+        .res 1
 buf_from:       .res 41         ; 40
+        .res 1
 buf_towho:      .res 41         ; 40
+        .res 1
 buf_filename:   .res 65         ; 30-char drive/folder + 12-char name
+        .res 1
 buf_basename:   .res 33         ; 32
+        .res 1
 buf_basedesc:   .res 71         ; 70
+        .res 1
 buf_ctrlmsg:    .res 47         ; original CTRL$(46)
+        .res 1
 buf_mif:        .res 49         ; message index path
+        .res 1
 buf_mdf:        .res 49         ; message data path
+        .res 1
 buf_cdf:        .res 49         ; callers path
+        .res 1
 buf_userfile:   .res 49         ; users path
+        .res 1
 buf_systemfile: .res 49         ; system metadata path
-buf_userpass:   .res 7          ; PASSWORD,LEVEL while reading
+        .res 1
+buf_userpass:   .res 13         ; case-preserving login password
 arr_startoption: .res 3         ; StartOption(2) BYTE
 arr_controlchar: .res 3         ; ControlChar(2) BYTE
 arr_end:
 ; Per-command scratch: nothing here survives a native transfer.
 FIXED_STRING_SCRATCH:
+        .segment "HEAPA"
+        .res 1
 buf_l:          .res 121        ; 120, original L$
+        .res 1
 buf_s:          .res 256        ; unrestricted disk/work input
+        .res 1
 buf_t:          .res 121        ; 120, original TEMP$
+        .res 1
 buf_spec:       .res 121        ; command number list

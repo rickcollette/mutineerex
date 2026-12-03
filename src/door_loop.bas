@@ -4,7 +4,9 @@
 FUNC ParseDoor()
   Q1 = INSTR(S$, "|")
   IF Q1 <> 2 THEN RETURN 0
-  Marker$ = UCASE$(S$[1, 1])
+  Q2 = PEEK(ADR(S$) + 1)
+  IF Q2 >= 97 AND Q2 <= 122 THEN Q2 = Q2 - 32
+  Marker$ = CHR$(Q2)
   T$ = S$[Q1 + 1, 255]
   Q1 = INSTR(T$, "|")
   IF Q1 < 2 THEN RETURN 0
@@ -52,7 +54,7 @@ FUNC ShowDoors()
   PRINT #ModemCh; " [X] MAIN BBS              [?] LIST"
 ENDFUNC
 
-FUNC FindDoor(Key$)
+FUNC FindDoor(CONST Key AS STRING)
   LOCAL Code
   Code = OpenDoorCatalog()
   IF Code <> 1 THEN CLOSE #FileCh : RETURN 0
@@ -60,7 +62,7 @@ FUNC FindDoor(Key$)
     INPUT #FileCh, S$
     Code = ERR()
     IF Code <> 1 THEN EXIT
-    IF ParseDoor() AND Marker$ = Key$
+    IF ParseDoor() AND Marker$ = Key
       CLOSE #FileCh
       IF FileCategory > UserLevel THEN RETURN -1
       RETURN 1
@@ -98,11 +100,12 @@ FUNC DoorLoop()
     IF Lost OR Bye THEN RETURN
     OpenModem()
     PRINT #ModemCh; "DOOR >";
-    IF NOT LocalMode THEN PRINT : PRINT "DOOR >";
     Il = 8
     GLine()
     IF L$ <> ""
-      Marker$ = UCASE$(L$[1, 1])
+      Q1 = PEEK(ADR(L$) + 1)
+      IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
+      Marker$ = CHR$(Q1)
       IF Marker$ = "X" THEN RETURN
       IF Marker$ = "?"
         ShowDoors()

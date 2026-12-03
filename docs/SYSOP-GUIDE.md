@@ -80,7 +80,8 @@ The build uses the filesystem writer synchronized from exOS v0.4. The files:
 | `doors.com` | Access-filtered door catalog and launcher |
 | `bjack.com` | Blackjack game door with a session bankroll |
 | `slots.com` | Lucky Slots three-reel game door |
-| `config.com` | General, message-base, file-area and user administration (`CONFIG`) |
+| `config.com` | General, message-base and file-area administration (`CONFIG`); launches the specialized editors |
+| `userconf.com` | User-account administration, launched by CONFIG's User Editor choice |
 | `jobconf.com` | Scheduled-job time, task flags, rotation limit and FMail node editor |
 | `init.com` | One-time creation of a new board (`INIT`) |
 | `RS232.COM` | Legacy Atari 850 bootstrap retained for reference |
@@ -136,8 +137,9 @@ Type `D1:/config.com`. Its main menu has six choices:
 3. **File Areas** — register a file already copied to the downloads drive,
    assign its controlled name/category/type/level and description, edit the
    entry, or remove the entry and physical file.
-4. **User Editor** — list, create, fully edit, approve, ban or remove users.
-   A banned user is stored at level 0 and cannot log in.
+4. **User Editor** — opens `USERCONF.COM` to list, create, fully edit,
+   approve, ban or remove users. A banned user is stored at level 0 and
+   cannot log in. Save changed General Config settings before opening it.
 5. **Scheduled Jobs** — opens `JOBCONF.COM` to set the daily time, enabled
    jobs and message retention.
 6. **RAMDISK Files** — opens `RDCONF.COM`.
@@ -156,7 +158,7 @@ Type `D1:/remms.com` then `D1:/wfcload.com` (or restart the computer to let exOS
 appears press **SELECT**: this logs you on at the keyboard (local mode).
 Press RETURN; the Atari keyboard supplies native ATASCII RETURN 155, so local
 mode selects the `.ATA` screens. Enter the sysop account name you set in
-CONFIG, answer Y to register, and choose a 4 character password. The first
+CONFIG, answer Y to register, and choose a 4–12 character password. The first
 account made at the keyboard is stored at level 9. A caller who registers
 first on an empty board gets level 1 like any other caller.
 
@@ -193,7 +195,7 @@ end; the prompt is repeated until they type one.
 | 14 | Start the BBS | ON | The start-up batch starts the BBS, with the date and time of the EOS clock |
 | 15 | Start with X | OFF | Direct start fits because the BBS uses field-sized strings. Turn this on to switch the EOS cartridge off and give the message/file buffer 8 KB more room. |
 | 16 | Clock source | MANUAL | MANUAL asks at every BBS start; EOS/JIFFY trusts the current volatile clock; APETIME asks an APE-family SIO host; R-TIME 8 uses a persistent hardware/emulated RTC. |
-| 17 | RAM cache | OFF | Uses the platform RAM disk. Core modules and terminal screens are mandatory RAM contents; other assets remain individually selectable. With this OFF, modules and screens load only from the System drive in item 11. EOS also caches the per-boot `BBS.CFG`; its authoritative copy and all databases remain on D1. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
+| 17 | RAM cache | OFF | Uses the platform RAM disk. WFCLOAD plus the active caller-session modules and screens are the default RAM contents; other assets remain individually selectable. WFC itself, configuration, jobs, and doors stay on the System drive by default so the selection fits SDX's 999-sector O:. With this OFF, modules and screens load only from the System drive in item 11. EOS also caches the per-boot `BBS.CFG`; its authoritative copy and all databases remain on D1. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
 
 A storage path is written like `D1:` or `D2:`. Folders use uppercase 8.3
 components, for example `D1:BBS>MESSAGES>`. CONFIG accepts `>` or `\`,
@@ -302,8 +304,10 @@ D1:wfcload.com
 With RAM cache on, run CONFIG item 6 (`RAMDISK FILES`) to open `RDCONF.COM`.
 It measures the installed O: volume, shows whether the selection fits, and
 allows optional files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
-`.IG` groups to be toggled. Core BBS modules and the standard terminal
-screens on the configured System drive are always selected. The batch prints every copy as
+`.IG` groups to be toggled. Caller-session modules and their standard terminal
+screens on the configured System drive are always selected. WFCLOAD is also
+selected as the startup entry; WFC itself, configuration, jobs, and doors
+remain on disk unless selected manually. The batch prints every copy as
 `COPYING source -> RAMDISK:file`, then loads REMMS's EOS-only CIO bridge.
 Shell commands use `O:` before that bridge and `DO:` afterward; exBASIC BBS
 programs use the installed `O:` device. `WFCVIEW.DAT` always remains on the
@@ -318,8 +322,8 @@ are not recognized by EOS's RAM-disk driver.
 On the SDX image, RDCONF writes `AUTOEXEC.BAT` instead of the EOS files.
 SpartaDOS X installs its native RAM disk as shell drive `O:`; exBASIC/CIO uses
 the equivalent `DO:` path. `RAMCACHE.CFG` records that destination separately
-for every selected file. Core modules and standard screens load from RAM;
-optional assets follow the picker. With caching off, modules and screens load
+for every selected file. Caller-session modules and standard screens load from
+RAM; optional assets follow the picker. With caching off, modules and screens load
 from the configured System drive and never probe `O:`/`DO:`. The generated batch
 opens a five-second maintenance window. Press any key to consume it and leave
 the sysop at the SDX prompt; with no input, startup continues into the BBS.
@@ -350,9 +354,9 @@ D1:wfcload.com
 ```
 
 Do not start two R: backends in one boot. If the R: handler is already
-resident, use CONFIG item 13 EXISTING R: / NONE. The direct BBS start works with the EOS
-cartridge mapped. Prefix the second command with `X ` only when you want the
-larger message/file buffer.
+resident, use CONFIG item 13 EXISTING R: / NONE. The direct BBS start works with
+the EOS cartridge mapped. Prefix the second command with `X ` only when you
+want the larger message/file buffer.
 
 If item 13 is NONE and no preloaded R: exists, WFC deliberately starts in
 `OFFLINE / LOCAL LOGON ONLY` mode. SELECT still starts a keyboard session;
@@ -504,13 +508,14 @@ The comments a caller leaves with G go to the log too.
 
 ## 6. Users
 
-A caller logs on with a name (3 to 40 characters) and a password of
-exactly **4 characters** (letters are not case sensitive). A name not in
-`USERS.DAT` can register: the caller gives the city, checks the data and
-chooses the password twice. Three wrong passwords end the call.
+A caller logs on with a handle (3 to 20 characters) and a case-sensitive
+password of **4 to 12 characters**. A handle not in `USERS.DAT` can register:
+the caller gives a first/last name and city/state, checks the data, and chooses
+the password twice. Three wrong passwords end the call.
 
-`USERS.DAT` is a preallocated 100-sector file with three lines per user:
-name, city, and `PASSWORD,LEVEL`; `*` marks the end. Callers start at level
+`USERS.DAT` is a preallocated 100-sector, versioned text database with eleven
+lines per user: full name, handle, city, password, level, last-login date/time,
+and upload/download/message counters; `*` marks the end. Callers start at level
 1; only the first account made at the keyboard and the configured sysop are
 level 9. Use CONFIG's User Editor to list,
 create, rename, edit, approve, ban or remove accounts. The editor maintains
