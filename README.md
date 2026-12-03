@@ -55,7 +55,7 @@ Clone `https://github.com/rickcollette/mutinrex.git`, then:
 
 | Path | Contents |
 |------|----------|
-| `src/wfc.bas`, `src/mainbbs.bas`, `src/message_module.bas`, `src/msgsave_module.bas`, `src/mail_module.bas`, `src/fse_module.bas`, `src/files_module.bas`, `src/doors_module.bas` | The independently loaded caller-facing BBS modules; MAIL provides private user-to-user e-mail, FSE is the native ATASCII editor, MSGSAVE commits edited message drafts, and WFC includes login/register and the idle scheduler |
+| `src/wfc.bas`, `src/mainbbs.bas`, `src/message_module.bas`, `src/mbase_module.bas`, `src/msgops_module.bas`, `src/msgsave_module.bas`, `src/mail_module.bas`, `src/fse_module.bas`, `src/files_module.bas`, `src/doors_module.bas` | The independently loaded caller-facing BBS modules; cached MESSAGE contains reader/new-draft paths while disk-resident MBASE and MSGOPS handle base selection and maintenance, MAIL provides private user-to-user e-mail, FSE is the native ATASCII editor, MSGSAVE commits edited message drafts, and WFC includes login/register and the idle scheduler |
 | `src/jobs_module.bas`, `src/fmail_module.bas`, `src/fmnet_module.bas` | Scheduled message/file maintenance and BBS Express! Pro ExpressNet-compatible FMail packet/link modules |
 | `src/door_blackjack.bas`, `src/door_slots.bas`, `text/DOORS.dat` | Blackjack and Lucky Slots doors plus their catalog |
 | `src/remms.bas`, `RESOURCES/REMMS/` | exBASIC client and full REMMS 1.10/session-9 source, including all current communications drivers |
@@ -71,6 +71,7 @@ Clone `https://github.com/rickcollette/mutinrex.git`, then:
 | `tools/release.py` | Bumps the version, validates both platforms, creates the release commit/tag, pushes, and publishes both ATRs plus checksums |
 | `VERSION` | Mutineer-eX product and release-artifact version |
 | `tools/atascii.py` | Converts text screens between PC text and ATASCII |
+| `EXBASIC_COMPILER_FEEDBACK.md` | Living exBASIC compiler bug, optimization, measurement, workaround and regression-test log |
 | `tools/atrx.py`, `tools/detok.py` | Extract files from a DOS 2 ATR and list tokenized Atari BASIC programs |
 | `tools/sdfs.py` | Build, check, list and extract EOSFS v2 and SpartaDOS SDFS ATR images; synchronized with exOS v0.4 |
 | `tools/carfs.py` | List and extract the CAR: files of an EOS cartridge image |

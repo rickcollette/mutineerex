@@ -803,9 +803,12 @@ def main() -> int:
                 session = locator[12] | locator[13] << 8
                 public_state = read_memory(proc, public, 12)
                 session_state = read_memory(proc, session, 161)
+                basic_top = int.from_bytes(read_memory(proc, 0x009C, 2), "little")
+                memtop = int.from_bytes(read_memory(proc, 0x02E5, 2), "little")
                 failures.append(
                     "REMMS at failure: "
                     f"public={public_state.hex(' ')}; "
+                    f"app={session_state[102]} "
                     f"online={session_state[87]} "
                     f"physical={session_state[139]} "
                     f"connection={session_state[140]} "
@@ -813,19 +816,24 @@ def main() -> int:
                     f"cio={session_state[143]} "
                     f"wfc={session_state[154]} "
                     f"profile={session_state[157]} "
-                    f"rings={session_state[160]}/{session_state[159]}"
+                    f"rings={session_state[160]}/{session_state[159]} "
+                    f"BASIC_TOP=${basic_top:04X} MEMTOP=${memtop:04X}"
                 )
                 # If a module handoff stalls, retain the source module's
                 # resolved RUN pathname and exBASIC I/O status.  String
                 # variables contain a pointer to their length-prefixed value.
                 current_app = session_state[102]
-                source_module = {1: "WFC", 2: "LOGIN", 3: "MAINBBS"}.get(current_app)
+                source_module = {
+                    1: "WFC", 2: "LOGIN", 3: "MAINBBS", 4: "MESSAGE",
+                    14: "MSGOPS", 15: "MBASE",
+                }.get(current_app)
                 if source_module:
                     filename_var = module_label(source_module, "eb_str_FILENAME")
                     filename_ref = read_memory(proc, filename_var, 2)
                     filename_ptr = filename_ref[0] | filename_ref[1] << 8
                     filename_value = read_memory(proc, filename_ptr, 80)
-                    ioerror = read_memory(proc, 0x00C3, 1)[0]
+                    ioerror_addr = module_label(source_module, "IOERROR")
+                    ioerror = read_memory(proc, ioerror_addr, 1)[0]
                     failures.append(
                         f"handoff at failure: source={source_module} "
                         f"filename@${filename_ptr:04X}={filename_value.hex(' ')} "

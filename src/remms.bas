@@ -213,6 +213,8 @@ FUNC RunModule(App)
   IF App = 11 THEN T$ = "SCHEDULED JOBS"
   IF App = 12 THEN T$ = "EXPRESSNET FMAIL"
   IF App = 13 THEN T$ = "EXPRESSNET LINK"
+  IF App = 14 THEN T$ = "MESSAGE ACTION"
+  IF App = 15 THEN T$ = "MESSAGE BASES"
   NextApp = App
   RemmsSaveSession()
   POKE RemmsSession + 161, App

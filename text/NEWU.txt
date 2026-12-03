@@ -16,8 +16,8 @@
  EXAMPLE: 1-5 to retrieve a range.
  Use the 'H' (HELP) function if you
  need more information.
- Your name and 4 character password
- are your account: use them every
- time you call.
+ Your handle and 4-12 character
+ password are your account: use them
+ every time you call.
  New accounts start at level 1.
  The SysOp approves higher access.

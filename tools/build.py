@@ -301,6 +301,16 @@ WFC_FRAME_BUDGET = 128
 WFC_HEAP_SAFETY = 768
 LOGIN_FRAME_BUDGET = 128
 LOGIN_HEAP_RESERVE = 2000
+MESSAGE_FRAME_BUDGET = 128
+MESSAGE_HEAP_SAFETY = 256
+MESSAGE_RESERVE_TOP = 0
+MAPPED_MESSAGE_RESERVE = {
+    "src/message_module.bas": MESSAGE_RESERVE_TOP,
+    "src/msgops_module.bas": 256,
+    "src/mbase_module.bas": 256,
+}
+# MsgText(0), BaseLevel(25), BasePresent(25), MonthDays(12), Buf(256).
+MAPPED_MESSAGE_ARRAY_BYTES = 1 + 26 + 26 + 13 + 257
 WFCLOAD_ARRAY_BYTES = 960 + 125 + 25 + 3
 WFCLOAD_HEAP_SAFETY = 768
 RDCONF_ARRAY_BYTES = 4224 + 186 + 176 + 88 + 125 + 3
@@ -325,6 +335,8 @@ PROGRAMS = [
     ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/fixed_strings.asm"]),
     ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/fixed_strings.asm"]),
     ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/msgops_module.bas", "build/MSGOPS.XEX", "msgops.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
+    ("src/mbase_module.bas", "build/MBASE.XEX", "mbase.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/msgsave_module.bas", "build/MSGSAVE.XEX", "msgsave.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
     ("src/mail_module.bas", "build/MAIL.XEX", "mail.com", ["src/fixed_strings.asm"]),
     ("src/fse_module.bas", "build/FSE.XEX", "fse.com", ["src/fixed_strings.asm"]),
@@ -467,10 +479,18 @@ def compile_program(src, out, modules):
     # lower address because CONFIG needs the extra EOS-cartridge heap.
     if src not in ("src/config.bas", "src/userconf.bas", "src/init.bas"):
         cmd.append("-S:16384")
-    if src in ("src/message_module.bas", "src/msgsave_module.bas", "src/mail_module.bas", "src/fse_module.bas"):
+    if src in ("src/message_module.bas", "src/msgops_module.bas",
+               "src/mbase_module.bas", "src/msgsave_module.bas",
+               "src/mail_module.bas", "src/fse_module.bas"):
         # The message/mail editors are over the address-space limit when
         # their hottest paths are expanded to native 6502; bytecode is smaller.
         cmd.append("-no-native")
+    if src in MAPPED_MESSAGE_RESERVE:
+        # These message images run while EOS.car remains mapped. Compile
+        # against the real ceiling and retain minimum streaming/index heap.
+        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP,
+                "-reserve-top:%d" % MAPPED_MESSAGE_RESERVE[src],
+                "-no-ext"]
     if src == "src/files_module.bas":
         # FILES loads the native XMODEM/YMODEM overlay at $8900-$9C1F, so its
         # code, fixed strings and first heap arrays must end below $8900
@@ -510,7 +530,7 @@ def compile_program(src, out, modules):
     # are also the canonical address map for diagnosing startup ERROR- 2.
     if out in ("build/CONFIG.XEX", "build/USERCONF.XEX", "build/WFC.XEX", "build/WFCLOAD.XEX",
                "build/LOGIN.XEX", "build/MAINBBS.XEX",
-               "build/RDCONF.XEX",
+               "build/RDCONF.XEX", "build/MSGOPS.XEX", "build/MBASE.XEX",
                "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX",
                "build/FILES.XEX"):
         cmd.append("-g")
@@ -764,6 +784,32 @@ def verify_login_heap():
           "(largest frame %d)" % (available, max_frame))
 
 
+def verify_mapped_message_heap(src, out):
+    """Audit the three message images against their configured EOS ceiling."""
+    label_file = os.path.splitext(path(out))[0] + ".lbl"
+    with open(label_file, encoding="ascii") as source:
+        labels = source.read()
+    match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels,
+                      re.MULTILINE)
+    if not match:
+        sys.exit("can't find EXB_FREE in " + label_file)
+    free_start = int(match.group(1), 16)
+    reserve = MAPPED_MESSAGE_RESERVE[src]
+    ceiling = EOS_CART_MEMTOP + 1 - reserve
+    max_frame = report_max_frame(os.path.splitext(out)[0] + ".mem")
+    if max_frame > MESSAGE_FRAME_BUDGET:
+        sys.exit("%s call frame grew to %d bytes (budget %d)" %
+                 (src, max_frame, MESSAGE_FRAME_BUDGET))
+    required = (MAPPED_MESSAGE_ARRAY_BYTES + MESSAGE_FRAME_BUDGET +
+                MESSAGE_HEAP_SAFETY)
+    available = ceiling - free_start
+    if available < required:
+        sys.exit("%s needs %d startup heap bytes but its mapped EOS target "
+                 "leaves %d" % (src, required, available))
+    print("  mapped EOS heap margin: %d bytes (largest frame %d, reserve %d)"
+          % (available - required, max_frame, reserve))
+
+
 def verify_wfcload_heap():
     """Audit WFCLOAD's fixed snapshot work areas and transient strings."""
     with open(path("build/WFCLOAD.lbl"), encoding="ascii") as source:
@@ -856,6 +902,8 @@ def main():
             verify_wfc_heap()
         if out == "build/LOGIN.XEX":
             verify_login_heap()
+        if src in MAPPED_MESSAGE_RESERVE:
+            verify_mapped_message_heap(src, out)
         if out == "build/WFCLOAD.XEX":
             verify_wfcload_heap()
         if out == "build/RDCONF.XEX":

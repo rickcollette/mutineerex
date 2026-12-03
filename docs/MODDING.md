@@ -83,7 +83,12 @@ the next BBS run.
 src/wfc.bas        wait for call/local logon/quit plus login/register
 src/login_flow.bas terminal negotiation and login/register flow
 src/mainbbs.bas    main BBS command loop
-src/message_module.bas  message bases
+src/message_module.bas  cached message reader/scanner/new-draft launcher
+src/mbase_module.bas    default message-base discovery and J selection
+src/msgops_module.bas   message K/M delete and modify actions
+src/message_reader*.bas reader-only message implementation and base metadata
+src/message_select.bas  base discovery/selection used only by MBASE
+src/message_ops.bas     maintenance actions used only by MSGOPS
 src/msgsave_module.bas  small FSE message-draft commit helper
 src/message_commit.bas  minimal writer used only by MSGSAVE
 src/mail_module.bas     private user-to-user e-mail
@@ -134,12 +139,18 @@ WFC:     WaitForCall()             wait for CONNECT, SELECT, OPTION or a job
              RunModule(3)
 MAINBBS: MainBbsLoop()             prompt, GLine(), DoMainCommand(letter)
              RunModule(4/5/6/9)    message, file, door or private-mail module
+MESSAGE: MessageLoop()             read/scan/enter, or chain J to MBASE
+                                      and K/M to MSGOPS, then resume MESSAGE
           goodbye/lost carrier -> RunModule(1) -> WFC
 ```
 
 Main commands are dispatched by `DoMainCommand`; the message, file and door
-modules dispatch their own area commands. When a command returns, the caller is
-back at the same menu. The 1983 program left
+modules dispatch their own area commands. MESSAGE is a deliberately physical
+source split: including unused selection/maintenance functions still grows an
+exBASIC 1.2.2 image, so `message_reader.bas`, `message_select.bas` and
+`message_ops.bas` must remain in their respective overlays until compiler
+dead-function elimination makes the split unnecessary. When a command returns,
+the caller is back at the same menu. The 1983 program left
 commands with `GOTO MAIN`; here they just `RETURN`.
 
 `RunModule()` suspends a connected R: stream before the filesystem load.

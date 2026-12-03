@@ -7,7 +7,6 @@
 ' message number.  Base IDs are A through Z and the last extension digit
 ' is the minimum access level.
 
-DIM NoteSect, NoteByte
 
 ' Builds and sends the list of message bases visible at the user's level
 FUNC ListMessageBases()
@@ -67,9 +66,8 @@ ENDFUNC
 ' MESSAGE.DIL holds, for each message, the lines: number, subject,
 ' date, time, from, to, number of lines, then the lines.
 ' MSect/MByte is the end of the used part of MESSAGE.DIL.
-' The lines of a message being written or read are kept in MsgText,
-' 121 bytes each: a length byte and up to 120 characters, the format of
-' an exBASIC string, so line K is $(ADR(MsgText) + (K - 1) * 121).
+' Editor and commit modules keep message bodies in MsgText. MESSAGE itself
+' streams bodies from disk so its cached image can run below EOS.car.
 
 ' Message number of index record R (1 = first)
 FUNC RecNum(R)
@@ -79,15 +77,6 @@ FUNC RecNum(R)
     Q2 = Q2 * 10 + PEEK(Q1 + Q3) - 48
   NEXT Q3
   RETURN Q2
-ENDFUNC
-
-' Stores S$ as line K of MsgText
-FUNC StoreLine(K)
-  LOCAL N, Dest, I
-  N = LEN(S$) : IF N > 120 THEN N = 120
-  Dest = ADR(MsgText) + (K - 1) * 121
-  POKE Dest, N
-  FOR I = 1 TO N : POKE Dest + I, PEEK(ADR(S$) + I) : NEXT I
 ENDFUNC
 
 ' Reads the first range of message numbers of Spec$ ("5", "1-9" or
@@ -173,15 +162,10 @@ FUNC ShowMessage(R, Mode)
   INPUT #FileCh, MsgLines
   Code = ERR()
   IF MsgLines > 16 THEN MsgLines = 16
-  IF Mode <= 0
-    FOR K = 1 TO MsgLines
-      INPUT #FileCh, S$
-      StoreLine(K)
-    NEXT K
-  ENDIF
-  CLOSE #FileCh
+  IF Mode > 0 THEN CLOSE #FileCh
   OpenModem()
   IF Code <> 1
+    CLOSE #FileCh
     PRINT #ModemCh; "SYSTEM ERROR --- TRY AGAIN."
     RETURN 24
   ENDIF
@@ -210,9 +194,16 @@ FUNC ShowMessage(R, Mode)
     IF C = 24 THEN RETURN C
   ELSE
     FOR K = 1 TO MsgLines
-      C = SendLine($(ADR(MsgText) + (K - 1) * 121))
-      IF C = 24 THEN RETURN C
+      INPUT #FileCh, S$
+      IF ERR() <> 1
+        CLOSE #FileCh
+        PRINT #ModemCh; "SYSTEM ERROR --- TRY AGAIN."
+        RETURN 24
+      ENDIF
+      C = SendLine(S$)
+      IF C = 24 THEN CLOSE #FileCh : RETURN C
     NEXT K
+    CLOSE #FileCh
   ENDIF
   PRINT #ModemCh,
   RETURN C
@@ -310,12 +301,43 @@ FUNC EnterMessage()
   ToWho$ = L$[1, 40]
   MsgLines = 0
   Q5 = 0
-  StartScreenEditor()
+  StartNewEditor()
+ENDFUNC
+
+' Starts a blank draft without linking the existing-body copy path into the
+' cartridge-constrained MESSAGE image.
+FUNC StartNewEditor()
+  FileName$ = DataDrive$
+  FileName$ =+ "MSGEDIT.TMP"
+  CloseModem()
+  CLOSE #FileCh
+  XIO 33, #FileCh, 0, 0, FileName$
+  OPEN #FileCh, 8, 0, FileName$
+  PRINT #FileCh; "MUTINREX EDIT 2"
+  PRINT #FileCh; "EDIT"
+  PRINT #FileCh; 10
+  PRINT #FileCh; 0
+  PRINT #FileCh; MsgNo$
+  PRINT #FileCh; Subj$
+  PRINT #FileCh; From$
+  PRINT #FileCh; ToWho$
+  PRINT #FileCh; 0
+  St = ERR()
+  CLOSE #FileCh
+  OpenModem()
+  IF St <> 1
+    PRINT #ModemCh; "CAN'T START EDITOR, ERROR "; St
+    RETURN
+  ENDIF
+  FileName$ = TextDrive$ : FileName$ =+ "fse.com"
+  Q1 = ResolveCachePath()
+  RunModule(8)
 ENDFUNC
 
 ' Saves the message envelope and body for the independently loaded ATASCII
 ' editor. FSE.COM rewrites this draft and returns through MSGSAVE.COM.
 FUNC StartScreenEditor()
+  LOCAL P, Sect, Bt, K
   FileName$ = DataDrive$
   FileName$ =+ "MSGEDIT.TMP"
   CloseModem()
@@ -331,10 +353,35 @@ FUNC StartScreenEditor()
   PRINT #FileCh; From$
   PRINT #FileCh; ToWho$
   PRINT #FileCh; MsgLines
-  FOR Q1 = 1 TO MsgLines
-    PRINT #FileCh; $(ADR(MsgText) + (Q1 - 1) * 121)
-  NEXT Q1
   St = ERR()
+  IF Q5 > 0 AND St = 1
+    P = ADR(Buf) + (Q5 - 1) * 40
+    Sect = PEEK(P + 37) * 256 + PEEK(P + 38)
+    Bt = PEEK(P + 39)
+    OPEN #6, 4, 0, MDF$
+    POINT #6, Sect, Bt
+    ' Skip the stored envelope; the possibly edited globals above are the
+    ' envelope that MSGSAVE will commit.
+    FOR K = 1 TO 7 : INPUT #6, S$ : NEXT K
+    IF ERR() <> 1
+      St = ERR()
+    ELSE
+      FOR K = 1 TO MsgLines
+        INPUT #6, S$
+        IF ERR() <> 1
+          St = ERR()
+          EXIT
+        ENDIF
+        PRINT #FileCh; S$
+        IF ERR() <> 1
+          St = ERR()
+          EXIT
+        ENDIF
+      NEXT K
+    ENDIF
+    CLOSE #6
+  ENDIF
+  IF St = 1 THEN St = ERR()
   CLOSE #FileCh
   OpenModem()
   IF St <> 1
@@ -344,166 +391,6 @@ FUNC StartScreenEditor()
   FileName$ = TextDrive$ : FileName$ =+ "fse.com"
   Q1 = ResolveCachePath()
   RunModule(8)
-ENDFUNC
-
-' The menu of the message editor.  Returns 1 to save the message
-FUNC EditorMenu()
-  LOCAL C
-  DO
-    IF Lost THEN RETURN 0
-    PRINT #ModemCh; "(A)dd,(E)dit,(L)ist,(Q)uit,(S)ave ?";
-    C = GetChr()
-    PRINT #ModemCh; CHR$(C)
-    IF C > 96 THEN C = C - 32
-    IF C = 65
-      AddLines()
-    ELIF C = 69
-      EditLines()
-    ELIF C = 76
-      ListLines()
-    ELIF C = 81
-      PRINT #ModemCh; "MESSAGE ABORTED"
-      RETURN 0
-    ELIF C = 83 AND MsgLines > 0
-      RETURN 1
-    ENDIF
-  LOOP
-ENDFUNC
-
-' Adds lines to the message, until an empty line or 16 lines
-FUNC AddLines()
-  Il = 120
-  DO
-    INC MsgLines
-    IF MsgLines > 16 THEN EXIT
-    IF MsgLines > 13 THEN PRINT #ModemCh; "Only "; 17 - MsgLines; " Lines left"
-    PRINT #ModemCh; MsgLines; " ";
-    GLine()
-    IF L$ = "" THEN EXIT
-    S$ = L$
-    StoreLine(MsgLines)
-  LOOP
-  DEC MsgLines
-ENDFUNC
-
-' Changes lines of the message
-FUNC EditLines()
-  LOCAL Z
-  IF MsgLines = 0 THEN RETURN
-  DO
-    IF Lost THEN RETURN
-    PRINT #ModemCh; "EDIT WHICH LINE 1-"; MsgLines; " ?";
-    GLine()
-    IF L$ = "" THEN RETURN
-    Z = VAL(L$)
-    IF Z >= 1 AND Z <= MsgLines
-      PRINT #ModemCh; "OLD LINE "; Z; " READS:"
-      PRINT #ModemCh,
-      PRINT #ModemCh; Z; " "; $(ADR(MsgText) + (Z - 1) * 121)
-      PRINT #ModemCh; "CHANGE TO:  <RETURN>=NO CHANGE"
-      PRINT #ModemCh; Z; " ";
-      GLine()
-      IF L$ <> ""
-        S$ = L$
-        StoreLine(Z)
-      ENDIF
-    ENDIF
-  LOOP
-ENDFUNC
-
-' Lists the lines of the message
-FUNC ListLines()
-  LOCAL K
-  FOR K = 1 TO MsgLines
-    PRINT #ModemCh; K; " "; $(ADR(MsgText) + (K - 1) * 121)
-  NEXT K
-ENDFUNC
-
-' Writes the message at the end of MESSAGE.DIL.  Rec = 0 adds it to the
-' index as a new message (Create); else index record Rec is changed to
-' point to the new copy, keeping its number (Update).  The old copy stays
-' in MESSAGE.DIL until a compactor rewrites the base
-FUNC SaveMessage(Rec)
-  LOCAL K, Sect, Bt, Code, P, NRec
-  IF Rec = 0
-    INC HMsg
-    MsgNo$ = STR$(10000 + HMsg)[2]
-  ENDIF
-  PRINT #ModemCh; "SAVING MESSAGE...."
-  CloseModem()
-  CLOSE #FileCh
-  OPEN #FileCh, 12, 0, MDF$
-  NOTE #FileCh, NoteSect, NoteByte
-  POINT #FileCh, MSect, MByte
-  GetTime()
-  Sect = MSect
-  Bt = MByte
-  PRINT #FileCh; MsgNo$
-  PRINT #FileCh; Subj$
-  PRINT #FileCh; NowDate$
-  PRINT #FileCh; NowTime$
-  PRINT #FileCh; From$
-  PRINT #FileCh; ToWho$
-  PRINT #FileCh; MsgLines
-  Code = ERR()
-  FOR K = 1 TO MsgLines
-    PRINT #FileCh; $(ADR(MsgText) + (K - 1) * 121)
-    St = ERR()
-    IF St <> 1 THEN Code = St
-  NEXT K
-  NOTE #FileCh, MSect, MByte
-  CLOSE #FileCh
-  IF Code <> 1
-    MSect = Sect
-    MByte = Bt
-    IF Rec = 0 THEN DEC HMsg
-    OpenModem()
-    PRINT #ModemCh; "MESSAGE FILE FULL, NOT SAVED"
-    RETURN
-  ENDIF
-  IF Rec = 0
-    PRINT #LogCh; "MSG #:"; MsgNo$; ".  SUBJ:"; Subj$; ".  FROM:"; From$; ".  TO:"; ToWho$
-  ELSE
-    PRINT #LogCh; "CHANGED MSG #:"; MsgNo$; " BY "; Name$
-  ENDIF
-  FOR K = 1 TO MsgLines
-    PRINT #LogCh; $(ADR(MsgText) + (K - 1) * 121)
-  NEXT K
-  LogCheck()
-  ' Update the index
-  FileName$ = MIF$
-  IF ReadFile() <> 1 THEN RETURN
-  CloseModem()
-  NRec = BufLen / 40
-  IF Rec = 0
-    IF (NRec + 1) * 40 > BufSize
-      OpenModem()
-      PRINT #ModemCh; "MESSAGE INDEX FULL"
-      RETURN
-    ENDIF
-    INC NRec
-    Rec = NRec
-  ENDIF
-  P = ADR(Buf) + (Rec - 1) * 40
-  MOVE ADR(MsgNo$) + 1, P, 4
-  MSET P + 4, 33, 32
-  MOVE ADR(Subj$) + 1, P + 4, LEN(Subj$)
-  ' High byte of the 16-bit sector, also above 32767 (negative here)
-  K = (Sect & $7FFF) / 256
-  IF Sect < 0 THEN K = K + 128
-  POKE P + 37, K
-  POKE P + 38, Sect & 255
-  POKE P + 39, Bt
-  BufLen = NRec * 40
-  OPEN #FileCh, 8, 0, MIF$
-  BPUT #FileCh, ADR(Buf), BufLen
-  CLOSE #FileCh
-  Msgs = NRec
-  SaveBaseMeta()
-  PRINT #LogCh; MSect - NoteSect
-  LogCheck()
-  OpenModem()
-  PRINT #ModemCh; "SAVED AS MSG#"; MsgNo$
 ENDFUNC
 
 ' True if the logged in user may change the message just read (From$):

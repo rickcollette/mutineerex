@@ -6,6 +6,8 @@ module so WFC retains ample EOS/DLI headroom:
 
 ```
 WFCLOAD -> WFC (wait) -> LOGIN -> MAINBBS -> MESSAGE -> MAINBBS
+                                           \-> MBASE -> MESSAGE
+                                           \-> MSGOPS -> MESSAGE
                                            \-> FSE -> MSGSAVE -> MESSAGE
                                       \-> MAIL    -> MAINBBS
                                            \-> FSE -> MAIL
@@ -45,6 +47,8 @@ CONFIG setting 17 enables the platform RAM cache. Active caller-session modules
 and their standard `.ATA`/`.TXT` screens are the bounded default cache contents.
 WFC/WFC.SCR, configuration, jobs, FMail, and doors stay on the System drive
 unless selected manually; WFCLOAD is cached as the startup entry;
+the infrequent MBASE message-base selector and MSGOPS delete/modify overlay
+also stay on the System drive while the reader-focused MESSAGE image is cached.
 RDCONF selects additional individual files or whole `.COM`, `.ATA`, `.TXT`,
 `.V52`, `.RIP`, and `.IG` groups. At cold startup, `eosauto.bat` uses `cp` to
 populate the set and starts the module chain from RAM. With caching disabled,
@@ -95,6 +99,15 @@ app. Published BASIC scratch byte `+96` records Mutineer-eX local-login mode;
 | 11 | Scheduled maintenance runner (`JOBS`) |
 | 12 | ExpressNet packet preparation/import (`FMAIL`) |
 | 13 | ExpressNet credentials and XMODEM-CRC link helper (`FMNET`) |
+| 14 | Message delete/modify actions (`MSGOPS`) |
+| 15 | Message-base discovery and selection (`MBASE`) |
+
+MESSAGE is physically source-separated, not merely call-graph separated.
+Its cached image contains reading, scanning and new-draft launch code. MBASE
+owns default-base discovery and the `J` command; MSGOPS owns `K` and `M`.
+The initiating command is carried in Mutineer-eX private session byte `+330`,
+and each helper returns to MESSAGE after completing its one action. This keeps
+MESSAGE's startup heap below the mapped EOS cartridge ceiling.
 
 ### Terminal-mode handoff
 

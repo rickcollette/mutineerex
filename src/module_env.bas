@@ -83,7 +83,9 @@ FileName$ = ""
 ' state that must survive (StartOption, ControlChar) is bound to fixed
 ' storage by BIND_FIXED_STRINGS.
 Q1 = 0
-IF ModuleImage = 4 OR ModuleImage = 8 OR ModuleImage = 9 OR ModuleImage = 10 OR ModuleImage = 12 THEN Q1 = 1935
+' MESSAGE streams existing bodies and copies edits directly between CIO
+' channels. Only the editor/commit/mail images need the full 16-line buffer.
+IF ModuleImage = 8 OR ModuleImage = 9 OR ModuleImage = 10 OR ModuleImage = 12 THEN Q1 = 1935
 DIM MsgText(Q1) BYTE
 DIM BaseLevel(25) BYTE
 DIM BasePresent(25) BYTE

@@ -12,7 +12,13 @@ IF ActiveBase >= 0
   ReadBaseMeta(ActiveBase)
   OpenModem()
 ELSE
-  LoadDefaultBase()
+  ' Default-base discovery lives with the infrequent J/K/M operations so the
+  ' cached reader keeps enough mapped-cartridge heap. MBASE is deliberately
+  ' System-drive resident; do not scan the full cache manifest for an entry
+  ' that the bounded default policy never contains.
+  POKE RemmsSession + 330, 0
+  FileName$ = TextDrive$ : FileName$ =+ "mbase.com"
+  RunModule(15)
 ENDIF
 MessageLoop()
 IF Lost
@@ -25,13 +31,13 @@ FileName$ = TextDrive$ : FileName$ =+ "mainbbs.com"
 Q1 = ResolveCachePath()
 RunModule(3)
 
-INCLUDE "clock.bas"
 INCLUDE "remms.bas"
 INCLUDE "module_support.bas"
+INCLUDE "clock.bas"
 INCLUDE "modem.bas"
 INCLUDE "chat.bas"
 INCLUDE "textio.bas"
 INCLUDE "names.bas"
-INCLUDE "message_base.bas"
-INCLUDE "messages.bas"
+INCLUDE "message_reader_base.bas"
+INCLUDE "message_reader.bas"
 INCLUDE "message_loop.bas"
