@@ -4,12 +4,10 @@ This is a living engineering log for compiler bugs, missed optimizations, and
 diagnostic improvements discovered while building Mutineer-eX. Keep resolved
 items here as regression-test candidates instead of deleting them.
 
-Current release baseline: exBASIC 1.2.4, Atari target, modules normally loaded
-at `$4000`. The `UPDATE_EXB` source clone is based on 1.2.4 and now contains
-local fixes for every item below; those source changes are ready for manual
-upstreaming and are not yet a new upstream release. EOS keeps an 8 KB cartridge
-mapped at `$A000-$BFFF`, so a GRAPHICS 0 executable has an inclusive `MEMTOP`
-of about `$9C1F`.
+Current release baseline: exBASIC 1.2.5, Atari target, modules normally loaded
+at `$4000`. The `UPDATE_EXB` source clone captured the fixes now included in
+the release. EOS keeps an 8 KB cartridge mapped at `$A000-$BFFF`, so a
+GRAPHICS 0 executable has an inclusive `MEMTOP` of about `$9C1F`.
 
 ## Updating this file
 
@@ -27,19 +25,20 @@ For each new observation:
 | ID | Status | Priority | Subject |
 | --- | --- | --- | --- |
 | EXB-001 | Fixed in 1.2.4; retain regression case | High | Unreachable functions from an included source still consume linked space |
-| EXB-002 | Fixed in UPDATE_EXB source patch | High | Target fitting should include provable startup heap allocations |
-| EXB-003 | Fixed in UPDATE_EXB source patch | Medium | Constant propagation should specialize module configuration and `DIM` bounds |
+| EXB-002 | Fixed in 1.2.5; retain regression case | High | Target fitting should include provable startup heap allocations |
+| EXB-003 | Fixed in 1.2.5; retain regression case | Medium | Constant propagation should specialize module configuration and `DIM` bounds |
 | EXB-004 | Fixed in 1.2.3; retain regression case | Medium | Failed optimizer candidates leak linker-error diagnostics before a successful fallback |
-| EXB-005 | Fixed in UPDATE_EXB source patch | Medium | Memory reports need emitted/reachable status and per-routine size attribution |
-| EXB-006 | Fixed in UPDATE_EXB source patch | Medium | Optimizer scoring should expose and maximize usable runtime headroom |
-| EXB-007 | Fixed in UPDATE_EXB source patch | High | Legacy string parameters/temporaries can create 259-1,299 byte frames |
-| EXB-008 | Fixed in UPDATE_EXB source patch | Medium | Infer bounded string capacities through slices, assignments, and `CONST` calls |
+| EXB-005 | Fixed in 1.2.5; retain regression case | Medium | Memory reports need emitted/reachable status and per-routine size attribution |
+| EXB-006 | Fixed in 1.2.5; retain regression case | Medium | Optimizer scoring should expose and maximize usable runtime headroom |
+| EXB-007 | Fixed in 1.2.5; retain regression case | High | Legacy string parameters/temporaries can create 259-1,299 byte frames |
+| EXB-008 | Fixed in 1.2.5; retain regression case | Medium | Infer bounded string capacities through slices, assignments, and `CONST` calls |
 
-The local source patch is verified with `make -C UPDATE_EXB test`,
-`UPDATE_EXB\testsuite\frame-tests.py`, the Mutineer-eX full build, and the WFC
-screen tests. The targeted frame suite checks optimizer headroom selection,
-startup-fit rejection, module/DIM specialization, string-capacity propagation,
-and per-routine attribution. See each item below for the measured behavior.
+The `UPDATE_EXB` source clone passes `make -C UPDATE_EXB test` and
+`UPDATE_EXB\testsuite\frame-tests.py`. The installed v1.2.5 release passes the
+Mutineer-eX full build and WFC screen tests. The targeted frame suite checks
+optimizer headroom selection, startup-fit rejection, module/DIM specialization,
+string-capacity propagation, and per-routine attribution. See each item below
+for the measured behavior.
 
 ## EXB-001: unreachable included functions remain in the linked image
 
@@ -118,7 +117,8 @@ bytes`. The marker was absent from both XEX files. This resolves the prior
 
 ## EXB-002: target fitting does not include startup heap requirements
 
-Status: **fixed in UPDATE_EXB source patch**  
+Status: **fixed in 1.2.5; retain regression cases**
+
 Observed in: **1.2.2**
 
 `-memtop` and `-reserve-top` correctly constrain linked regions and frame
@@ -190,7 +190,7 @@ the EOS and SDX disk images, succeeded. The WFC screen tests passed (6 tests),
 and the direct frame/startup-memory regression passed with the release
 compiler.
 
-UPDATE_EXB source patch: startup propagation now resolves deterministic signed
+v1.2.5 implementation: startup propagation resolves deterministic signed
 word assignments and constant branches before `DIM`; provable global array
 allocations contribute to startup-heap and post-startup-headroom estimates.
 Fixed buffers are reported separately because they are already part of linked
@@ -203,7 +203,8 @@ bytes, and a 32,768-byte startup allocation rejected with no output XEX.
 
 ## EXB-003: specialize constant module configuration
 
-Status: **fixed in UPDATE_EXB source patch**  
+Status: **fixed in 1.2.5; retain regression cases**
+
 Compiler: **1.2.2**
 
 All BBS overlays share startup code resembling:
@@ -229,7 +230,7 @@ Useful related features would be either:
 The lack of specialization currently encourages duplicated physical source,
 which is harder to maintain.
 
-UPDATE_EXB source patch: module configuration assignments are propagated
+v1.2.5 implementation: module configuration assignments are propagated
 through supported signed-word arithmetic and deterministic `IF`/short-circuit
 paths. The regression specializes image 4 to a one-byte `MsgText` array and
 image 8 to 1,936 bytes, and confirms the generated bytecode no longer loads
@@ -265,7 +266,8 @@ Expected behavior:
 
 ## EXB-005: memory report should distinguish emitted from analyzed routines
 
-Status: **fixed in UPDATE_EXB source patch**  
+Status: **fixed in 1.2.5; retain regression cases**
+
 Observed in: **1.2.2**
 
 The memory report lists frames for routines found in included source even
@@ -295,7 +297,7 @@ and emitted state, callers, and startup-memory fields; the frame/startup-memory
 test passes. Per-routine code/literal/runtime-helper attribution remains
 absent.
 
-UPDATE_EXB source patch: each routine now reports reachable/emitted state,
+v1.2.5 implementation: each routine reports reachable/emitted state,
 callers, bytecode bytes, estimated native bytes, literal storage bytes,
 runtime helpers, and helpers used exclusively by that routine. The memory
 report also shows temporary-pool sizes and the source line for string
@@ -307,7 +309,8 @@ source line.
 
 ## EXB-006: optimize for usable headroom, not just linked bytes
 
-Status: **fixed in UPDATE_EXB source patch**  
+Status: **fixed in 1.2.5; retain regression cases**
+
 Observed in: **1.2.2**
 
 On these modules, the smallest executable file, the smallest linked `MAIN`,
@@ -337,7 +340,7 @@ bytes with 27,203 bytes of reported headroom. Runtime-bound startup arrays
 remain excluded from the provable headroom, so this is not a guaranteed
 runtime-free-memory figure.
 
-UPDATE_EXB source patch: `-optimize:headroom` ranks fitting candidates by
+v1.2.5 implementation: `-optimize:headroom` ranks fitting candidates by
 post-startup headroom, using linked regions, known startup arrays, and the
 largest reachable frame. The compact table reports each linked candidate's
 size and headroom and marks the selected candidate. The regression verifies
@@ -348,7 +351,8 @@ silently treated as zero.
 
 ## EXB-007: large legacy-string frames need permanent regression tests
 
-Status: **fixed in UPDATE_EXB source patch; retain regression cases**  
+Status: **fixed in 1.2.5; retain regression cases**
+
 Seen during: **1.2.1 to 1.2.2 migration**
 
 The migration exposed these frame sizes:
@@ -375,7 +379,7 @@ retain regression cases proving that:
 - expression lifetime ends at the earliest safe point;
 - frame reports show the exact expression responsible for a large temporary.
 
-UPDATE_EXB source patch: by-value STRING parameters use the largest bound
+v1.2.5 implementation: by-value STRING parameters use the largest bound
 proven at all analyzed call sites, including bounded slices and concatenated
 arguments; an unknown call site retains the legacy 255-character capacity.
 `CONST` parameters remain reference-only. Local concatenation capacity is
@@ -391,7 +395,8 @@ The Mutineer-eX build's largest reachable frame is 88 bytes.
 
 ## EXB-008: infer bounded capacities through ordinary string code
 
-Status: **fixed in UPDATE_EXB source patch**  
+Status: **fixed in 1.2.5; retain regression cases**
+
 Compiler: **1.2.2**
 
 Mutineer-eX frequently writes values such as:
@@ -417,7 +422,7 @@ This should remain conservative at public/indirect boundaries, but local
 inference would remove a substantial amount of repetitive annotation and
 reduce accidental 257-byte allocations.
 
-UPDATE_EXB source patch: capacity inference now covers literals, statically
+v1.2.5 implementation: capacity inference covers literals, statically
 bounded slices, safe string functions, concatenation, local assignments, and
 by-value call arguments with fully analyzed call sites. It never shrinks after
 an unknown write/call or at a module boundary where external callers may
