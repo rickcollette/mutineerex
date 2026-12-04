@@ -18,10 +18,10 @@ FmailGood = LoadFmailHeader()
 IF FmailGood
   CLOSE #1 : OPEN #1, 4, 0, "D1:FMAIL.RUN"
   IF ERR() = 1
-    INPUT #1, S$ : INPUT #1, Q6 : INPUT #1, Q5 : INPUT #1, Q4
+    INPUT #1, ScratchText : INPUT #1, Q6 : INPUT #1, Q5 : INPUT #1, Q4
   ENDIF
   CLOSE #1
-  IF S$ = "MUTINREX FMAILRUN 1" AND LoadFmailPeer(Q6)
+  IF ScratchText = "MUTINREX FMAILRUN 1" AND LoadFmailPeer(Q6)
     PRINT "EXPRESSNET UPLOAD TO NODE "; PeerNode
     FmailUploadGood = FmailUploadPeer()
     IF NOT FmailUploadGood THEN Q4 = 1
@@ -36,7 +36,7 @@ IF FmailGood
   ENDIF
 ENDIF
 LocalMode = 0
-FileName$ = TextDrive$ : FileName$ =+ "fmail.com"
+FileName = TextDrive$ : FileName =+ "fmail.com"
 Q1 = ResolveCachePath()
 RunModule(12)
 

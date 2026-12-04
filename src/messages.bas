@@ -12,7 +12,6 @@
 FUNC ListMessageBases()
   LOCAL K
   Dir = ActiveBase
-  CloseModem()
   DiscoverBases()
   BufLen = 0
   T$ = "MESSAGE BASES:"
@@ -48,7 +47,6 @@ FUNC ChangeMessageBase()
     PRINT #ModemCh; "NO ACCESS TO THAT BASE"
     RETURN
   ENDIF
-  CloseModem()
   ReadBaseMeta(Q1)
   OpenModem()
   IF St <> 1
@@ -143,7 +141,6 @@ FUNC ShowMessage(R, Mode)
   P = ADR(Buf) + (R - 1) * 40
   Sect = PEEK(P + 37) * 256 + PEEK(P + 38)
   Bt = PEEK(P + 39)
-  CloseModem()
   CLOSE #FileCh
   OPEN #FileCh, 4, 0, MDF$
   POINT #FileCh, Sect, Bt
@@ -212,6 +209,7 @@ ENDFUNC
 ' Prints the message just shown on the log printer
 FUNC PrintMessage(Mode)
   LOCAL K
+  PrinterOwn()
   PRINT #LogCh; "MSG# "; MsgNo$; " DATE:"; MDate$; " TIME:"; MTime$
   PRINT #LogCh; "FROM: "; From$
   PRINT #LogCh; "  TO: "; ToWho$
@@ -309,7 +307,6 @@ ENDFUNC
 FUNC StartNewEditor()
   FileName$ = DataDrive$
   FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
   CLOSE #FileCh
   XIO 33, #FileCh, 0, 0, FileName$
   OPEN #FileCh, 8, 0, FileName$
@@ -340,7 +337,6 @@ FUNC StartScreenEditor()
   LOCAL P, Sect, Bt, K
   FileName$ = DataDrive$
   FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
   CLOSE #FileCh
   XIO 33, #FileCh, 0, 0, FileName$
   OPEN #FileCh, 8, 0, FileName$
@@ -458,13 +454,13 @@ FUNC KillMessage()
   P = ADR(Buf) + (F - 1) * 40
   IF F < NRec THEN MOVE P + 40, P, (NRec - F) * 40
   BufLen = (NRec - 1) * 40
-  CloseModem()
   CLOSE #FileCh
   OPEN #FileCh, 8, 0, MIF$
   IF BufLen > 0 THEN BPUT #FileCh, ADR(Buf), BufLen
   CLOSE #FileCh
   Msgs = NRec - 1
   SaveBaseMeta()
+  PrinterOwn()
   PRINT #LogCh; "KILLED MSG "; MsgNo$; " BY "; Name$
   LogCheck()
   OpenModem()

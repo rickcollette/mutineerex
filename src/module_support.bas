@@ -6,15 +6,19 @@ FUNC AttachModule(App)
     PRINT "LOAD REMMS.COM BEFORE WFC"
     END
   ENDIF
+  POKE RemmsSession + 339, 21
   SerialReady = RemmsHasR()
   IF SerialReady
     IF USR(@REMMS_CALL0, RemmsApi) <> 0
+      POKE RemmsSession + 339, 22
       PRINT "REMMS COULD NOT INSTALL R: WRAPPERS"
       END
     ENDIF
   ENDIF
+  POKE RemmsSession + 339, 23
   CurrentApp = App
   RemmsLoadSession()
+  POKE RemmsSession + 339, 24
   CurrentApp = App
   IF Fps = 0
     Fps = 60
@@ -28,6 +32,7 @@ FUNC AttachModule(App)
   CLOSE #KbdCh
   OPEN #ModemCh, 12, 0, "E:"
   OPEN #KbdCh, 4, 0, "K:"
+  POKE RemmsSession + 339, 25
   LogOk = 0
   IF UsePrinter
     CLOSE #LogCh
@@ -35,9 +40,11 @@ FUNC AttachModule(App)
     IF ERR() = 1 THEN LogOk = 1
   ENDIF
   RemmsApplyRoute()
+  POKE RemmsSession + 339, 27
 ENDFUNC
 
 FUNC LoadSystemMeta()
+  POKE RemmsSession + 339, 30
   ' WFC owns the initial disk read. Module RUN handoffs use REMMS's resident
   ' Mutineer control block so EOS does not rescan a 16 MB D1 directory before
   ' every caller prompt.
@@ -45,19 +52,22 @@ FUNC LoadSystemMeta()
     CSect = DPEEK(RemmsSession + 341)
     CByte = DPEEK(RemmsSession + 343)
     CallNo = DPEEK(RemmsSession + 345)
+    POKE RemmsSession + 339, 31
     RETURN 1
   ENDIF
+  POKE RemmsSession + 339, 32
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, SystemFile$
+  OPEN #FileCh, 4, 0, SystemFile
   INPUT #FileCh, CSect, CByte, CallNo
   St = ERR()
   CLOSE #FileCh
   IF St <> 1 AND St <> 136
-    PRINT "CAN'T READ "; SystemFile$; ", ERROR "; St
+    PRINT "CAN'T READ "; SystemFile; ", ERROR "; St
     PRINT "RUN CONFIG AND INITIALIZE FIRST"
     RETURN 0
   ENDIF
   CacheSystemMeta()
+  POKE RemmsSession + 339, 33
   RETURN 1
 ENDFUNC
 
@@ -79,8 +89,8 @@ ENDFUNC
 
 FUNC SetPrompt()
   IF XMode
-    Prompt$ = "OK >"
+    PromptText = "OK >"
   ELSE
-    Prompt$ = "A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >"
+    PromptText = "A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >"
   ENDIF
 ENDFUNC

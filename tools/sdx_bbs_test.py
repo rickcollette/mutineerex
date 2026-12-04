@@ -117,7 +117,6 @@ def run_case(driver: str, driver_number: int, work: Path, index: int,
         )
         cfg_status = alt_number(proc, symbols, "eb_var_CFGSTATUS")
         serial_ready = alt_number(proc, symbols, "eb_var_SERIALREADY")
-        ready = alt_number(proc, symbols, "eb_var_011_WAITFORCALL_READY")
         configured = alt_number(proc, symbols, "eb_var_RDRIVER")
         basic_top = alt_number(proc, symbols, "BASIC_TOP")
         memtop = int.from_bytes(read_memory(proc, 0x02E5, 2), "little")
@@ -125,7 +124,7 @@ def run_case(driver: str, driver_number: int, work: Path, index: int,
         installed = read_memory(proc, public + 12, 1)[0]
         hatabs = read_memory(proc, 0x031A, 36)
         failures.extend(validate_state(
-            driver, driver_number, cfg_status, serial_ready, ready, configured,
+            driver, driver_number, cfg_status, serial_ready, configured,
             basic_top, memtop, installed, hatabs, screen_text
         ))
         if run_altirra_850.process_owns_foreground(proc.pid):

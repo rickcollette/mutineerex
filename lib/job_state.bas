@@ -7,8 +7,8 @@ FUNC LoadJobState()
   CLOSE #1 : OPEN #1, 4, 0, "D1:JOBS.STA"
   St = ERR()
   IF St = 1
-    INPUT #1, S$
-    IF S$ = "MUTINREX JOBSTATE 1"
+    INPUT #1, ScratchText
+    IF ScratchText = "MUTINREX JOBSTATE 1"
       INPUT #1, JobSetting(6) : INPUT #1, JobSetting(7)
     ELSE
       St = 18

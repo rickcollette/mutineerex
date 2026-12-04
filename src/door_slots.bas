@@ -5,6 +5,7 @@ BufReserve = 2300
 INCLUDE "module_env.bas"
 
 DIM Bankroll, Bet, GameDone, PeakBankroll, Reel1, Reel2, Reel3, Pay
+DIM DoorBackupName AS STRING(12)
 
 AttachModule(7)
 OpenModem()
@@ -33,7 +34,7 @@ IF NOT Lost
   PRINT #ModemCh; "LEAVING LUCKY SLOTS WITH "; Bankroll; " CREDITS."
 ENDIF
 
-FileName$ = TextDrive$ : FileName$ =+ "doors.com"
+FileName = TextDrive$ : FileName =+ "doors.com"
 Q1 = ResolveCachePath()
 RunModule(6)
 
@@ -45,12 +46,12 @@ INCLUDE "chat.bas"
 INCLUDE "door_scores.bas"
 
 FUNC SetSlotsScoreFiles()
-  FileName$ = DataDrive$ : FileName$ =+ "SLOTHI10.TXT"
-  BaseDesc$ = DataDrive$ : BaseDesc$ =+ "SLOTHI10.TMP"
-  Spec$ = DataDrive$ : Spec$ =+ "SLOTHI10.BAK"
-  Marker$ = "SLOTHI10.BAK"
-  Prompt$ = "SLOTHI10.TXT"
-  BaseName$ = "LUCKY SLOTS TOP TEN"
+  FileName = DataDrive$ : FileName =+ "SLOTHI10.TXT"
+  BaseDescription = DataDrive$ : BaseDescription =+ "SLOTHI10.TMP"
+  SpecText = DataDrive$ : SpecText =+ "SLOTHI10.BAK"
+  DoorBackupName = "SLOTHI10.BAK"
+  PromptText = "SLOTHI10.TXT"
+  BaseName = "LUCKY SLOTS TOP TEN"
 ENDFUNC
 
 FUNC ShowSlotsWelcome()
@@ -79,15 +80,15 @@ FUNC AskSlotBet()
     Il = 3
     GLine()
     IF Lost THEN RETURN
-    IF L$ <> ""
-      Q1 = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      Q1 = PEEK(ADR(LineText) + 1)
       IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
-      Marker$ = CHR$(Q1)
-      IF Marker$ = "Q"
+      MessageMarker = CHR$(Q1)
+      IF MessageMarker = "Q"
         GameDone = 1
         RETURN
       ENDIF
-      Bet = VAL(L$)
+      Bet = VAL(LineText)
       IF Bet >= 1 AND Bet <= MaxBet THEN RETURN
     ENDIF
     PRINT #ModemCh; "INVALID BET."

@@ -7,12 +7,12 @@
 ' The pre-release format has no legacy compatibility path.
 ' The sysop can edit it on a PC with tools/atascii.py.
 
-' True if S$ and Name$ are the same name, ignoring upper/lower case
+' True if ScratchText and NameText are the same name, ignoring upper/lower case
 FUNC SameName()
-  Q2 = LEN(Name$)
-  IF LEN(S$) <> Q2 THEN RETURN 0
-  Q5 = ADR(S$)
-  Q6 = ADR(Name$)
+  Q2 = LEN(NameText)
+  IF LEN(ScratchText) <> Q2 THEN RETURN 0
+  Q5 = ADR(ScratchText)
+  Q6 = ADR(NameText)
   FOR Q1 = 1 TO Q2
     Q3 = PEEK(Q5 + Q1)
     Q4 = PEEK(Q6 + Q1)
@@ -26,40 +26,39 @@ ENDFUNC
 ' Consume N input lines from the open USERS.DAT stream.
 FUNC SkipUserLines(N)
   FOR Q1 = 1 TO N
-    INPUT #FileCh, T$
+    INPUT #FileCh, TempText
     IF ERR() <> 1 THEN RETURN 0
   NEXT Q1
   RETURN 1
 ENDFUNC
 
-' Looks for handle Name$ in USERS.DAT. When found, returns 1 and sets the
+' Looks for handle NameText in USERS.DAT. When found, returns 1 and sets the
 ' canonical handle, city/state, password, access level and record number.
 FUNC FindUser()
   LOCAL Found
   Dir = 0
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, UserFile$
+  OPEN #FileCh, 4, 0, UserFile
   IF ERR() = 1
-    INPUT #FileCh, S$
-    IF ERR() = 1 AND S$ = "MUTINREX USERS 2"
+    INPUT #FileCh, ScratchText
+    IF ERR() = 1 AND ScratchText = "MUTINREX USERS 2"
       DO
-        INPUT #FileCh, From$
-        IF ERR() <> 1 OR From$ = "*" THEN EXIT
-        INPUT #FileCh, S$
+        INPUT #FileCh, FromName
+        IF ERR() <> 1 OR FromName = "*" THEN EXIT
+        INPUT #FileCh, ScratchText
         IF ERR() <> 1 THEN EXIT
         INC Dir
         Found = SameName()
-        IF Found THEN Spec$ = S$
-        INPUT #FileCh, T$
-        IF Found THEN Addr$ = T$[1, 20]
-        INPUT #FileCh, L$
-        IF Found THEN UserPass$ = L$[1, 12]
+        IF Found THEN SpecText = ScratchText
+        INPUT #FileCh, TempText
+        IF Found THEN AddressText = TempText[1, 20]
+        INPUT #FileCh, LineText
+        IF Found THEN UserPassword = LineText[1, 12]
         INPUT #FileCh, Q1
         IF Found THEN UserLevel = Q1
         IF NOT SkipUserLines(6) THEN EXIT
         IF Found AND UserLevel >= 0 AND UserLevel <= 9
-          Name$ = Spec$
+          NameText = SpecText
           IF NameIsSysop() THEN UserLevel = 9
           EXIT
         ENDIF
@@ -72,28 +71,28 @@ FUNC FindUser()
   RETURN Found
 ENDFUNC
 
-' Reads a case-preserving password of up to 12 characters into L$, showing "*".
+' Reads a case-preserving password of up to 12 characters into LineText, showing "*".
 FUNC GetPassword()
   LOCAL C, N
-  L$ = ""
+  LineText = ""
   NoEcho = 1
   DO
     C = GetChr()
     IF Lost
-      L$ = ""
+      LineText = ""
       EXIT
     ENDIF
-    N = LEN(L$)
+    N = LEN(LineText)
     IF C = 155
       PRINT #ModemCh,
       EXIT
     ELIF C = ControlChar(1) OR C = ControlChar(2) OR (C = 127 AND NOT AMode)
       IF N > 0
         PRINT #ModemCh; CHR$(ControlChar(1)); " "; CHR$(ControlChar(1));
-        L$ = L$[1, N - 1]
+        LineText = LineText[1, N - 1]
       ENDIF
     ELIF C > 32 AND C < 127 AND N < 12
-      L$ =+ CHR$(C)
+      LineText =+ CHR$(C)
       PUT #ModemCh, 42
     ELSE
       PUT #ModemCh, ControlChar(0)
@@ -102,14 +101,14 @@ FUNC GetPassword()
   NoEcho = 0
 ENDFUNC
 
-' True when L$ is safe to show to other callers and on the console:
+' True when LineText is safe to show to other callers and on the console:
 ' characters 32-124 only (ATASCII 125-127 clear the screen, delete and
 ' tab) and no space at either end.  Names and cities are shown to others,
 ' so they must not carry escape sequences or screen controls, or pass for
 ' another user's name.
 FUNC PlainLine()
-  Q2 = LEN(L$)
-  Q5 = ADR(L$)
+  Q2 = LEN(LineText)
+  Q5 = ADR(LineText)
   IF PEEK(Q5 + 1) = 32 OR PEEK(Q5 + Q2) = 32 THEN RETURN 0
   FOR Q1 = 1 TO Q2
     Q3 = PEEK(Q5 + Q1)
@@ -120,9 +119,9 @@ ENDFUNC
 
 ' Convert the current MM/DD/YYYY clock string to USERS.DAT's YYYY-MM-DD.
 FUNC UserIsoDate()
-  MDate$ = NowDate$[7, 4]
-  MDate$ =+ "-" : MDate$ =+ NowDate$[1, 2]
-  MDate$ =+ "-" : MDate$ =+ NowDate$[4, 2]
+  MessageDate = NowDate[7, 4]
+  MessageDate =+ "-" : MessageDate =+ NowDate[1, 2]
+  MessageDate =+ "-" : MessageDate =+ NowDate[4, 2]
 ENDFUNC
 
 ' Update the fixed-width login stamp in a version-2 record.
@@ -130,26 +129,25 @@ FUNC UpdateUserLogin()
   LOCAL Code, Found
   GetTime()
   UserIsoDate()
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 12, 0, UserFile$
+  OPEN #FileCh, 12, 0, UserFile
   Code = ERR()
   IF Code = 1
-    INPUT #FileCh, S$
-    IF S$ = "MUTINREX USERS 2"
+    INPUT #FileCh, ScratchText
+    IF ScratchText = "MUTINREX USERS 2"
       DO
-        INPUT #FileCh, S$
-        IF ERR() <> 1 OR S$ = "*" THEN EXIT
-        INPUT #FileCh, S$
+        INPUT #FileCh, ScratchText
+        IF ERR() <> 1 OR ScratchText = "*" THEN EXIT
+        INPUT #FileCh, ScratchText
         Found = SameName()
         IF NOT SkipUserLines(3) THEN EXIT
         NOTE #FileCh, NoteSect, NoteByte
-        INPUT #FileCh, T$
-        INPUT #FileCh, T$
+        INPUT #FileCh, TempText
+        INPUT #FileCh, TempText
         IF Found
           POINT #FileCh, NoteSect, NoteByte
-          PRINT #FileCh; MDate$
-          PRINT #FileCh; NowTime$
+          PRINT #FileCh; MessageDate
+          PRINT #FileCh; NowTime
           Code = ERR()
           EXIT
         ENDIF
@@ -162,58 +160,57 @@ FUNC UpdateUserLogin()
   RETURN Code
 ENDFUNC
 
-' Registers handle Name$ as a new version-2 user. Returns 1 when done.
+' Registers handle NameText as a new version-2 user. Returns 1 when done.
 FUNC Register()
   Il = 30
   DO
     PRINT #ModemCh; "First and Last Name >";
     GLine()
     IF Lost THEN RETURN 0
-    IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
+    IF LEN(LineText) >= 3 AND PlainLine() THEN EXIT
   LOOP
-  From$ = L$
+  FromName = LineText
   Il = 20
   DO
     PRINT #ModemCh; "From City,State >";
     GLine()
     IF Lost THEN RETURN 0
-    IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
+    IF LEN(LineText) >= 3 AND PlainLine() THEN EXIT
   LOOP
-  Addr$ = L$
-  PRINT #ModemCh; "Name: "; From$
-  PRINT #ModemCh; "Handle: "; Name$
-  PRINT #ModemCh; "Calling from "; Addr$
+  AddressText = LineText
+  PRINT #ModemCh; "Name: "; FromName
+  PRINT #ModemCh; "Handle: "; NameText
+  PRINT #ModemCh; "Calling from "; AddressText
   PRINT #ModemCh; "CORRECT";
   IF NOT YesNo() THEN RETURN 0
   DO
     PRINT #ModemCh; "Choose a 4-12 character password >";
     GetPassword()
     IF Lost THEN RETURN 0
-    IF LEN(L$) >= 4 AND LEN(L$) <= 12
-      UserPass$ = L$
+    IF LEN(LineText) >= 4 AND LEN(LineText) <= 12
+      UserPassword = LineText
       PRINT #ModemCh; "Type it again >";
       GetPassword()
-      IF L$ = UserPass$ THEN EXIT
+      IF LineText = UserPassword THEN EXIT
       PRINT #ModemCh; "The passwords are different."
     ELSE
       PRINT #ModemCh; "The password must have 4-12 characters."
     ENDIF
     IF Lost THEN RETURN 0
   LOOP
-  CloseModem()
   CLOSE #FileCh
   ' Find the end marker in the fixed version-2 user base.
-  OPEN #FileCh, 12, 0, UserFile$
+  OPEN #FileCh, 12, 0, UserFile
   IF ERR() = 170
     CLOSE #FileCh
-    OPEN #FileCh, 8, 0, UserFile$
+    OPEN #FileCh, 8, 0, UserFile
     PRINT #FileCh; "MUTINREX USERS 2"
     PRINT #FileCh; "*"
     CLOSE #FileCh
-    OPEN #FileCh, 12, 0, UserFile$
+    OPEN #FileCh, 12, 0, UserFile
   ENDIF
-  INPUT #FileCh, S$
-  IF S$ <> "MUTINREX USERS 2"
+  INPUT #FileCh, ScratchText
+  IF ScratchText <> "MUTINREX USERS 2"
     CLOSE #FileCh
     OpenModem()
     PRINT #ModemCh; "INVALID USER DATABASE."
@@ -222,9 +219,9 @@ FUNC Register()
   Dir = 0
   DO
     NOTE #FileCh, NoteSect, NoteByte
-    INPUT #FileCh, S$
+    INPUT #FileCh, ScratchText
     St = ERR()
-    IF St <> 1 OR S$ = "*" THEN EXIT
+    IF St <> 1 OR ScratchText = "*" THEN EXIT
     IF NOT SkipUserLines(10) THEN St = ERR() : EXIT
     INC Dir
   LOOP
@@ -232,17 +229,17 @@ FUNC Register()
   BFlag = 0
   IF Dir = 0 AND LocalMode THEN BFlag = 1
   POINT #FileCh, NoteSect, NoteByte
-  PRINT #FileCh; From$
-  PRINT #FileCh; Name$
-  PRINT #FileCh; Addr$
+  PRINT #FileCh; FromName
+  PRINT #FileCh; NameText
+  PRINT #FileCh; AddressText
   UserLevel = 1
   IF BFlag OR NameIsSysop() THEN UserLevel = 9
-  PRINT #FileCh; UserPass$
+  PRINT #FileCh; UserPassword
   PRINT #FileCh; UserLevel
   GetTime()
   UserIsoDate()
-  PRINT #FileCh; MDate$
-  PRINT #FileCh; NowTime$
+  PRINT #FileCh; MessageDate
+  PRINT #FileCh; NowTime
   PRINT #FileCh; "0000000000"
   PRINT #FileCh; "0000000000"
   PRINT #FileCh; "0000000000"
@@ -255,7 +252,8 @@ FUNC Register()
     PRINT #ModemCh; "SYSTEM ERROR - YOU ARE NOT REGISTERED."
     RETURN 0
   ENDIF
-  PRINT #LogCh; "NEW USER "; Name$; " FROM "; Addr$
+  PrinterOwn()
+  PRINT #LogCh; "NEW USER "; NameText; " FROM "; AddressText
   LogCheck()
   OpenModem()
   IF UserLevel = 1
@@ -267,9 +265,9 @@ FUNC Register()
   RETURN 1
 ENDFUNC
 
-' True when Name$ is the sysop account (SysopName$ of the settings)
+' True when NameText is the sysop account (SysopName$ of the settings)
 FUNC NameIsSysop()
-  S$ = SysopName$
+  ScratchText = SysopName$
   RETURN SameName()
 ENDFUNC
 
@@ -286,9 +284,9 @@ FUNC UserLogin()
       PRINT #ModemCh; "Enter your Handle >";
       GLine()
       IF Lost THEN RETURN 0
-      IF LEN(L$) >= 3 AND PlainLine() THEN EXIT
+      IF LEN(LineText) >= 3 AND PlainLine() THEN EXIT
     LOOP
-    Name$ = L$
+    NameText = LineText
     IF FindUser()
       UserNumber = Dir
       IF UserLevel = 0
@@ -300,23 +298,23 @@ FUNC UserLogin()
         PRINT #ModemCh; "Password >";
         GetPassword()
         IF Lost THEN RETURN 0
-        IF L$ = UserPass$
+        IF LineText = UserPassword
           Q1 = UpdateUserLogin()
-          PRINT #ModemCh; "Welcome back, "; Name$; " from "; Addr$
+          PRINT #ModemCh; "Welcome back, "; NameText; " from "; AddressText
           PRINT #ModemCh; "Access level "; UserLevel
           RETURN 1
         ENDIF
         PRINT #ModemCh; "WRONG PASSWORD"; CHR$(ControlChar(0))
       NEXT Tries
-      CloseModem()
       GetTime()
-      PRINT #LogCh; "BAD PASSWORD FOR "; Name$; " AT "; NowTime$
+      PrinterOwn()
+      PRINT #LogCh; "BAD PASSWORD FOR "; NameText; " AT "; NowTime
       LogCheck()
       OpenModem()
       PRINT #ModemCh; "Sorry, please call again."
       RETURN 0
     ENDIF
-    PRINT #ModemCh; Name$; " is not a user of this BBS."
+    PRINT #ModemCh; NameText; " is not a user of this BBS."
     ' The sysop account can only be made at the BBS keyboard
     IF NameIsSysop() AND NOT LocalMode
       PRINT #ModemCh; "That name is reserved."

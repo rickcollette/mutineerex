@@ -1,24 +1,28 @@
 ' FILES - controlled-file command loop.  X returns to MAINBBS.
 
-FUNC FileLoop()
-  FileCategory = 0
-  FileName$ = TextDrive$ : FileName$ =+ "FILEM"
-  ShowTextFile()
-  T$ = ""
-  FileCategoryName()
-  PRINT #ModemCh; "CATEGORY: "; T$
+' Resumed is nonzero when FILES returns from a transfer: the caller keeps
+' the category and goes straight back to the prompt.
+FUNC FileLoop(Resumed)
+  IF NOT Resumed
+    FileCategory = 0
+    FileName = TextDrive$ : FileName =+ "FILEM"
+    ShowTextFile()
+    TempText = ""
+    FileCategoryName()
+    PRINT #ModemCh; "CATEGORY: "; TempText
+  ENDIF
   DO
     IF Lost OR Bye THEN RETURN
     OpenModem()
     PRINT #ModemCh; "FILE >";
     Il = 120
     GLine()
-    IF L$ <> ""
-      Q1 = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      Q1 = PEEK(ADR(LineText) + 1)
       IF Q1 >= 97 THEN Q1 = Q1 - 32
       IF Q1 = 88 THEN RETURN
       IF Q1 = 63
-        FileName$ = TextDrive$ : FileName$ =+ "FILEM" : ShowTextFile()
+        FileName = TextDrive$ : FileName =+ "FILEM" : ShowTextFile()
       ELIF Q1 = 68
         Download()
       ELIF Q1 = 70 OR Q1 = 73

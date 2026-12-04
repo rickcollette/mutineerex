@@ -118,7 +118,7 @@ remms_apply_snoop_store
 remms_detach_impl
         jsr remms_close_impl
         bcs remms_detach_fail
-        jsr remms_restore_handlers
+        jsr remms_unhook_d             ; falls into remms_restore_handlers
         lda #REMMS_TEXT_NONE
         sta remms_session_block+REMMS_S_TEXT_MODE
         lda #0
@@ -405,7 +405,37 @@ remms_reopen_connected_fail
 
 ; Preserve a live modem connection while BASIC performs disk I/O. The next
 ; ROPEN,RESUME rebuilds the connected concurrent stream without a hangup.
+; Caller I/O entry check: a connected call that disk I/O or a module RUN
+; released is reopened here, so applications never resume R: themselves. A
+; failed reopen is a dropped call. Returns A = remms_r_open.
+remms_r_ready
+        lda remms_public_physical_state
+        cmp #REMMS_PHYS_RESUME_PENDING
+        bne remms_r_ready_done
+        lda remms_session_block+REMMS_S_ONLINE
+        cmp #1
+        bne remms_r_ready_done
+        jsr REMMS_XFER_RESUME
+        bcc remms_r_ready_done
+        jsr remms_fail_cio
+remms_r_ready_done
+        lda remms_r_open
+        rts
+
+; D: wrapper hook: release a connected stream before disk SIO.
+remms_disk_release
+        lda remms_public_physical_state
+        cmp #REMMS_PHYS_OPEN
+        bne remms_r_ready_done
+        lda remms_session_block+REMMS_S_ONLINE
+        cmp #1
+        bne remms_r_ready_done
 remms_suspend_impl
+        ; A network backend has no serial stream for disk SIO to disturb, so
+        ; its call keeps R: open across disk I/O and module loads.
+        lda remms_r_caps
+        and #REMMS_R_CAP_NETWORK
+        bne remms_suspend_network
         ;##TRACE "REMMS suspend request physical=%u profile=%u online=%u" db(REMMS_PUBLIC_PHYSICAL_STATE) db(REMMS_SESSION_BLOCK+REMMS_S_CONFIG_PROFILE) db(REMMS_SESSION_BLOCK+REMMS_S_ONLINE)
         lda remms_session_block+REMMS_S_ONLINE
         cmp #1
@@ -422,6 +452,7 @@ remms_suspend_close
         lda #REMMS_TRANSITION_SUSPEND
         sta remms_session_block+REMMS_S_TRANSITION
         sta remms_public_transition
+remms_suspend_network
         clc
 remms_suspend_fail
         rts
@@ -745,7 +776,7 @@ remms_failure_from_cio_carrier
 remms_status_impl
         lda remms_mode
         beq remms_status_local
-        lda remms_r_open
+        jsr remms_r_ready
         beq remms_status_local
         lda remms_session_block+REMMS_S_ONLINE
         cmp #1

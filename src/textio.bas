@@ -2,10 +2,9 @@
 
 FUNC ReadFile()
   LOCAL Code, N, Got
-  CloseModem()
   CLOSE #FileCh
   BufLen = 0
-  OPEN #FileCh, 4, 0, FileName$
+  OPEN #FileCh, 4, 0, FileName
   Code = ERR()
   IF Code = 1
     DO
@@ -27,7 +26,8 @@ FUNC ReadFile()
   ENDIF
   CLOSE #FileCh
   IF Code <> 1
-    PRINT #LogCh; "Error- "; Code; " FILE "; FileName$
+    PrinterOwn()
+    PRINT #LogCh; "Error- "; Code; " FILE "; FileName
     LogCheck()
     OpenModem()
     PRINT #ModemCh,
@@ -41,9 +41,9 @@ ENDFUNC
 FUNC SelectTextFile()
   RawText = 0
   IF AMode
-    FileName$ =+ ".ATA"
+    FileName =+ ".ATA"
   ELSE
-    FileName$ =+ ".TXT"
+    FileName =+ ".TXT"
     RawText = 1
   ENDIF
   Q1 = ResolveCachePath()
@@ -70,10 +70,10 @@ FUNC ShowTextFile()
   ' REMMS's resident reader reserves Buf(0..63) for an EOL-terminated path
   ' and streams the file through Buf(64..191). Continuous pager mode keeps
   ' automatic --More-- off while still honoring CTRL-S/CTRL-X.
-  Q1 = LEN(FileName$)
+  Q1 = LEN(FileName)
   IF Q1 > 62 THEN Q1 = 62
   FOR Q3 = 1 TO Q1
-    Buf(Q3 - 1) = PEEK(ADR(FileName$) + Q3)
+    Buf(Q3 - 1) = PEEK(ADR(FileName) + Q3)
   NEXT Q3
   Buf(Q1) = 155
   Q1 = USR($3EC1, ADR(Buf))
@@ -96,9 +96,8 @@ ENDFUNC
 
 FUNC SaveSystemMeta()
   CacheSystemMeta()
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 8, 0, SystemFile$
+  OPEN #FileCh, 8, 0, SystemFile
   PRINT #FileCh; CSect
   PRINT #FileCh; CByte
   PRINT #FileCh; CallNo
@@ -106,9 +105,9 @@ FUNC SaveSystemMeta()
 ENDFUNC
 
 FUNC BufAdd(Eol)
-  Q1 = LEN(T$)
+  Q1 = LEN(TempText)
   IF BufLen + Q1 + 1 > BufSize THEN RETURN
-  MOVE ADR(T$) + 1, ADR(Buf) + BufLen, Q1
+  MOVE ADR(TempText) + 1, ADR(Buf) + BufLen, Q1
   BufLen = BufLen + Q1
   IF Eol
     Buf(BufLen) = 155

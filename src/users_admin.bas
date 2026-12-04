@@ -2,19 +2,19 @@
 
 FUNC SkipAdminUserLines(N)
   FOR Q1 = 1 TO N
-    INPUT #FileCh, T$
+    INPUT #FileCh, TempText
     IF ERR() <> 1 THEN RETURN 0
   NEXT Q1
   RETURN 1
 ENDFUNC
 
-' True if S$ and Spec$ are the same name, ignoring case
+' True if ScratchText and SpecText are the same name, ignoring case
 FUNC SameTarget()
   Dir = 0
-  Q2 = LEN(Spec$)
-  IF LEN(S$) <> Q2 THEN RETURN
-  Q5 = ADR(S$)
-  Q6 = ADR(Spec$)
+  Q2 = LEN(SpecText)
+  IF LEN(ScratchText) <> Q2 THEN RETURN
+  Q5 = ADR(ScratchText)
+  Q6 = ADR(SpecText)
   FOR Q1 = 1 TO Q2
     Q3 = PEEK(Q5 + Q1)
     Q4 = PEEK(Q6 + Q1)
@@ -36,34 +36,33 @@ FUNC ManageUsers()
   PRINT #ModemCh; "User name >";
   Il = 40
   GLine()
-  IF L$ = "" THEN RETURN
-  Spec$ = L$
+  IF LineText = "" THEN RETURN
+  SpecText = LineText
   PRINT #ModemCh; "New level 0-9 (0=disabled) >";
   GLine()
-  From = VAL(L$)
+  From = VAL(LineText)
   IF From < 0 OR From > 9
     PRINT #ModemCh; "NOT VALID"
     RETURN
   ENDIF
-  S$ = SysopName$
+  ScratchText = SysopName$
   SameTarget()
   IF Dir AND From <> 9
     PRINT #ModemCh; "CONFIGURED SYSOP IS ALWAYS LEVEL 9"
     RETURN
   ENDIF
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 12, 0, UserFile$
+  OPEN #FileCh, 12, 0, UserFile
   St = ERR() : BFlag = 0
   IF St = 1
-    INPUT #FileCh, S$
-    IF S$ <> "MUTINREX USERS 2"
+    INPUT #FileCh, ScratchText
+    IF ScratchText <> "MUTINREX USERS 2"
       St = 168
     ELSE
       DO
-        INPUT #FileCh, S$                 ' full name
-        IF ERR() <> 1 OR S$ = "*" THEN EXIT
-        INPUT #FileCh, S$                 ' handle
+        INPUT #FileCh, ScratchText                 ' full name
+        IF ERR() <> 1 OR ScratchText = "*" THEN EXIT
+        INPUT #FileCh, ScratchText                 ' handle
         SameTarget()
         IF NOT SkipAdminUserLines(2) THEN St = ERR() : EXIT
         NOTE #FileCh, NoteSect, NoteByte   ' fixed one-byte level line
@@ -80,7 +79,8 @@ FUNC ManageUsers()
   ENDIF
   CLOSE #FileCh
   IF BFlag = 1 AND St = 1
-    PRINT #LogCh; "USER LEVEL "; Spec$; " = "; From; " BY "; Name$
+    PrinterOwn()
+    PRINT #LogCh; "USER LEVEL "; SpecText; " = "; From; " BY "; NameText
     LogCheck()
   ENDIF
   OpenModem()
@@ -91,6 +91,6 @@ FUNC ManageUsers()
   ELIF St <> 1
     PRINT #ModemCh; "ERROR "; St; " UPDATING USERS"
   ELSE
-    PRINT #ModemCh; Spec$; " IS NOW LEVEL "; From
+    PRINT #ModemCh; SpecText; " IS NOW LEVEL "; From
   ENDIF
 ENDFUNC

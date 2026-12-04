@@ -7,6 +7,7 @@ INCLUDE "module_env.bas"
 
 DIM Deck(51) BYTE, PlayerHand(10) BYTE, DealerHand(10) BYTE
 DIM DeckLeft, PlayerCards, DealerCards, Bankroll, Bet, GameDone, PeakBankroll
+DIM DoorBackupName AS STRING(12)
 
 AttachModule(7)
 OpenModem()
@@ -36,7 +37,7 @@ IF NOT Lost
   PRINT #ModemCh; "LEAVING BLACKJACK WITH "; Bankroll; " CREDITS."
 ENDIF
 
-FileName$ = TextDrive$ : FileName$ =+ "doors.com"
+FileName = TextDrive$ : FileName =+ "doors.com"
 Q1 = ResolveCachePath()
 RunModule(6)
 
@@ -48,12 +49,12 @@ INCLUDE "chat.bas"
 INCLUDE "door_scores.bas"
 
 FUNC SetBlackjackScoreFiles()
-  FileName$ = DataDrive$ : FileName$ =+ "BJHI10.TXT"
-  BaseDesc$ = DataDrive$ : BaseDesc$ =+ "BJHI10.TMP"
-  Spec$ = DataDrive$ : Spec$ =+ "BJHI10.BAK"
-  Marker$ = "BJHI10.BAK"
-  Prompt$ = "BJHI10.TXT"
-  BaseName$ = "BLACKJACK TOP TEN"
+  FileName = DataDrive$ : FileName =+ "BJHI10.TXT"
+  BaseDescription = DataDrive$ : BaseDescription =+ "BJHI10.TMP"
+  SpecText = DataDrive$ : SpecText =+ "BJHI10.BAK"
+  DoorBackupName = "BJHI10.BAK"
+  PromptText = "BJHI10.TXT"
+  BaseName = "BLACKJACK TOP TEN"
 ENDFUNC
 
 FUNC ShowBlackjackWelcome()
@@ -178,11 +179,11 @@ ENDFUNC
 FUNC ReadGameKey()
   Il = 2
   GLine()
-  IF L$ = "" THEN RETURN 0
-  Q1 = PEEK(ADR(L$) + 1)
+  IF LineText = "" THEN RETURN 0
+  Q1 = PEEK(ADR(LineText) + 1)
   IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
-  Marker$ = CHR$(Q1)
-  RETURN PEEK(ADR(Marker$) + 1)
+  MessageMarker = CHR$(Q1)
+  RETURN PEEK(ADR(MessageMarker) + 1)
 ENDFUNC
 
 FUNC AskBet()
@@ -200,15 +201,15 @@ FUNC AskBet()
     Il = 5
     GLine()
     IF Lost THEN RETURN
-    IF L$ <> ""
-      Q1 = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      Q1 = PEEK(ADR(LineText) + 1)
       IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
-      Marker$ = CHR$(Q1)
-      IF Marker$ = "Q"
+      MessageMarker = CHR$(Q1)
+      IF MessageMarker = "Q"
         GameDone = 1
         RETURN
       ENDIF
-      Bet = VAL(L$)
+      Bet = VAL(LineText)
       IF Bet >= 1 AND Bet <= MaxBet THEN RETURN
     ENDIF
     PRINT #ModemCh; "INVALID BET."

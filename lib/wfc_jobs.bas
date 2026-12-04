@@ -7,16 +7,16 @@ FUNC LoadWfcJobs()
   WfcJob(4) = -1
   CLOSE #1 : OPEN #1, 4, 0, "D1:JOBS.CFG"
   IF ERR() = 1
-    INPUT #1, S$
-    IF S$ = "MUTINREX JOBS 1"
+    INPUT #1, ScratchText
+    IF ScratchText = "MUTINREX JOBS 1"
       INPUT #1, WfcJob(0) : INPUT #1, WfcJob(1)
       INPUT #1, WfcJob(2) : INPUT #1, WfcJob(3)
     ENDIF
   ENDIF
   CLOSE #1 : OPEN #1, 4, 0, "D1:JOBS.STA"
   IF ERR() = 1
-    INPUT #1, S$
-    IF S$ = "MUTINREX JOBSTATE 1" THEN INPUT #1, WfcJob(4)
+    INPUT #1, ScratchText
+    IF ScratchText = "MUTINREX JOBSTATE 1" THEN INPUT #1, WfcJob(4)
   ENDIF
   CLOSE #1
 ENDFUNC

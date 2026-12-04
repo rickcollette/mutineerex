@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Increment VERSION, build both OS variants, and run the full test suite.
+"""Increment VERSION, build the enabled OS variants, and run their test suites.
+
+Only SDX is enabled while EOS work is paused; MUTINEER_PLATFORMS=eos,sdx
+restores both (see tools/platforms.py).
 
 The default is a patch release bump. Use ``--bump minor`` or
 ``--bump major`` for other release types, and ``--bump none`` to rebuild the
@@ -15,9 +18,29 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import platforms  # noqa: E402
 VERSION_FILE = ROOT / "VERSION"
 PRODUCT_ID = "mutinrex"
 SOURCE_VERSION = re.compile(r"(Mutineer-eX )[0-9]+\.[0-9]+\.[0-9]+")
+# Emulator suites per platform, in run order.
+RUNTIME_TESTS = {
+    "eos": (
+        "tools/exos_remms_test.py",
+        "tools/exos_bbs_test.py",
+        "tools/rdconf_test.py",
+        "tools/eos_ramdisk_test.py",
+        "tools/eos_telnet_test.py",
+    ),
+    "sdx": (
+        "tools/sdx_rdconf_test.py",
+        "tools/sdx_rdconf_planner_test.py",
+        "tools/sdx_bbs_test.py",
+        "tools/sdx_ramdisk_test.py",
+        "tools/sdx_telnet_test.py",
+        "tools/sdx_ramdisk_telnet_test.py",
+    ),
+}
 
 
 class BuildError(RuntimeError):
@@ -73,28 +96,23 @@ def sync_source_versions(version: str) -> dict[Path, bytes]:
     return originals
 
 
-def build_and_test(version: str, skip_runtime_tests: bool) -> tuple[Path, Path]:
+def build_and_test(version: str, skip_runtime_tests: bool) -> tuple[Path, ...]:
+    enabled = platforms.enabled()
     run([sys.executable, "tools/wfc_screen_test.py"])
     run([sys.executable, "tools/build.py"])
-    eos_atr = ROOT / "disk" / ("%s-eos-v%s.atr" % (PRODUCT_ID, version))
-    sdx_atr = ROOT / "disk" / ("%s-sdx-v%s.atr" % (PRODUCT_ID, version))
-    for atr in (eos_atr, sdx_atr):
+    atrs = tuple(
+        ROOT / "disk" / ("%s-%s-v%s.atr" % (PRODUCT_ID, platform, version))
+        for platform in enabled
+    )
+    for atr in atrs:
         if not atr.is_file():
             raise BuildError("build did not produce " + str(atr))
         run([sys.executable, "tools/sdfs.py", "check", str(atr)])
     if not skip_runtime_tests:
-        run([sys.executable, "tools/exos_remms_test.py"])
-        run([sys.executable, "tools/exos_bbs_test.py"])
-        run([sys.executable, "tools/rdconf_test.py"])
-        run([sys.executable, "tools/sdx_rdconf_test.py"])
-        run([sys.executable, "tools/sdx_rdconf_planner_test.py"])
-        run([sys.executable, "tools/eos_ramdisk_test.py"])
-        run([sys.executable, "tools/eos_telnet_test.py"])
-        run([sys.executable, "tools/sdx_bbs_test.py"])
-        run([sys.executable, "tools/sdx_ramdisk_test.py"])
-        run([sys.executable, "tools/sdx_telnet_test.py"])
-        run([sys.executable, "tools/sdx_ramdisk_telnet_test.py"])
-    return eos_atr, sdx_atr
+        for platform in enabled:
+            for test in RUNTIME_TESTS[platform]:
+                run([sys.executable, test])
+    return atrs
 
 
 def parse_args() -> argparse.Namespace:
@@ -154,7 +172,7 @@ def main() -> int:
                 print("Could not restore VERSION: " + str(restore_error),
                       file=sys.stderr)
             else:
-                # build.py keeps only the declared version's two ATRs.  A
+                # build.py keeps only the declared version's enabled ATRs.  A
                 # failed bumped test run has already built the candidate pair,
                 # so regenerate the restored version and remove that failed
                 # candidate from disk/ as part of rollback.

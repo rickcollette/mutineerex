@@ -18,14 +18,14 @@ IF Q1 = 3
   CurrentApp = 11
   NextApp = 11
   RemmsSaveSession()
-  FileName$ = TextDrive$ : FileName$ =+ "jobs.com"
+  FileName = TextDrive$ : FileName =+ "jobs.com"
   Q1 = ResolveCachePath()
   RunModule(11)
 ENDIF
 CurrentApp = 2
 NextApp = 2
 RemmsSaveSession()
-FileName$ = TextDrive$ : FileName$ =+ "login.com"
+FileName = TextDrive$ : FileName =+ "login.com"
 Q1 = ResolveCachePath()
 RunModule(2)
 

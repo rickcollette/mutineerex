@@ -17,17 +17,11 @@ FUNC WaitSent()
   ' REMMS serializes each PUT through its private IOCB.
 ENDFUNC
 
-' Closes the modem channel, needed before any disk or printer access
-' (CLM of the original)
-FUNC CloseModem()
-  IF SerialReady
-    IF NOT LocalMode
-      IF PEEK(RemmsSession + 87) = 1 AND PEEK(RemmsPublic + 24) = 2
-        Q1 = RemmsSuspend()
-        IF Q1 THEN Lost = 1
-      ENDIF
-    ENDIF
-  ENDIF
+' P: shares the SIO bus with an 850 or R-Verter stream, and REMMS wraps only
+' D:, so printer logging releases a serial R: itself. REMMS reopens it on the
+' next caller I/O; a network R: is unaffected.
+FUNC PrinterOwn()
+  IF LogOk AND SerialReady AND NOT LocalMode THEN Q1 = RemmsSuspend()
 ENDFUNC
 
 ' Starts the R: concurrent mode with RBuf as the input buffer.
@@ -36,23 +30,19 @@ FUNC StartConcurrent()
   RETURN 1
 ENDFUNC
 
-' Opens the modem channel with the current translation (AMode) and
-' line feed (LMode) settings (OPM of the original)
+' Applies the current translation (AMode) and line feed (LMode) settings to
+' the modem channel (OPM of the original). Disk I/O needs no modem handling:
+' REMMS releases a serial R: stream around every D: call and reopens it on
+' the next caller I/O, dropping the call itself if that reopen fails.
 FUNC OpenModem()
+  POKE RemmsSession + 339, 40
   POKE 77, 0
-  IF SerialReady
-    IF NOT LocalMode
-      IF PEEK(RemmsPublic + 24) = 4
-        Q1 = RemmsResume()
-        IF Q1 THEN Lost = 1
-      ENDIF
-    ENDIF
-  ENDIF
   IF NOT ModemOpen()
     CLOSE #ModemCh
     OPEN #ModemCh, 12, 0, "E:"
   ENDIF
   RemmsApplyRoute()
+  POKE RemmsSession + 339, 42
 ENDFUNC
 
 ' Waits for a character from the caller or from the sysop keyboard and
@@ -177,12 +167,12 @@ FUNC CheckPause()
   RETURN C
 ENDFUNC
 
-' Reads a line from the caller into L$, at most Il characters, with
+' Reads a line from the caller into LineText, at most Il characters, with
 ' echo, backspace and delete line (GLINE of the original).
 ' SELECT on the console when it starts breaks into chat mode
 FUNC GLine()
   LOCAL C, N, K
-  L$ = ""
+  LineText = ""
   IF PEEK(53279) = 5
     Chat()
     RETURN
@@ -190,26 +180,26 @@ FUNC GLine()
   DO
     C = GetChr()
     IF Lost
-      L$ = ""
+      LineText = ""
       RETURN
     ENDIF
-    N = LEN(L$)
+    N = LEN(LineText)
     IF C = 155
       PRINT #ModemCh,
       RETURN
     ELIF C = ControlChar(1) OR (C = 127 AND NOT AMode)
       IF N > 0
         PRINT #ModemCh; CHR$(ControlChar(1)); " "; CHR$(ControlChar(1));
-        L$ = L$[1, N - 1]
+        LineText = LineText[1, N - 1]
       ENDIF
     ELIF C = ControlChar(2)
       FOR K = 1 TO N
         PRINT #ModemCh; CHR$(ControlChar(1)); " "; CHR$(ControlChar(1));
       NEXT K
-      L$ = ""
+      LineText = ""
     ELSE
       PUT #ModemCh, C
-      L$ =+ CHR$(C)
+      LineText =+ CHR$(C)
       IF N + 1 >= Il
         PRINT #ModemCh,
         RETURN
@@ -260,7 +250,7 @@ FUNC SendRaw()
 ENDFUNC
 
 FUNC ShowCtrlHelp()
-  PRINT #ModemCh; CtrlMsg$
+  PRINT #ModemCh; ControlMessage
   PRINT #ModemCh; "CTRL<X>=QUIT."
 ENDFUNC
 
@@ -304,10 +294,10 @@ FUNC SendLine(CONST Text AS STRING)
   RETURN C
 ENDFUNC
 
-' Changes the characters of T$ from position First to inverse video
+' Changes the characters of TempText from position First to inverse video
 FUNC SetInverse(First)
-  Q2 = ADR(T$)
-  FOR Q1 = First TO LEN(T$)
+  Q2 = ADR(TempText)
+  FOR Q1 = First TO LEN(TempText)
     POKE Q2 + Q1, PEEK(Q2 + Q1) ! 128
   NEXT Q1
 ENDFUNC

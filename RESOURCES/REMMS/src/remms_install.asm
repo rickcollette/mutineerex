@@ -24,21 +24,10 @@ remms_install
         rts
 remms_install_cold
         jsr remms_raise_memlo
-        lda #'E'
-        jsr remms_find_handler
+        ; Refresh saves every original handler that is not already REMMS's,
+        ; which is exactly the cold-install job, and hooks D:.
+        jsr remms_refresh_handlers
         bcs remms_install_no_handler
-        stx remms_e_index
-        lda #'K'
-        jsr remms_find_handler
-        bcs remms_install_no_handler
-        stx remms_k_index
-        lda #'R'
-        jsr remms_find_handler
-        bcs remms_install_no_handler
-        stx remms_r_index
-        jsr remms_save_e_handler
-        jsr remms_save_k_handler
-        jsr remms_save_r_handler
         jsr remms_set_local_route
         lda #0
         sta remms_r_open
@@ -65,9 +54,8 @@ remms_refresh_handlers
         jsr remms_find_handler
         bcs remms_refresh_fail
         stx remms_e_index
-        lda HATABS+1,x
-        cmp #<remms_e_table
-        bne remms_refresh_save_e
+        ; REMMS's tables are in REMMS's own pages; no original handler table
+        ; shares that page, so the high byte identifies an installed wrapper.
         lda HATABS+2,x
         cmp #>remms_e_table
         beq remms_refresh_k
@@ -84,17 +72,13 @@ remms_refresh_r
         jsr remms_find_handler
         bcs remms_refresh_fail
         stx remms_r_index
-        lda HATABS+1,x
-        cmp #<remms_r_table
-        bne remms_refresh_save_r
         lda HATABS+2,x
         cmp #>remms_r_table
         beq remms_refresh_ok
 remms_refresh_save_r
         jsr remms_save_r_handler
 remms_refresh_ok
-        clc
-        rts
+        jmp remms_hook_d
 remms_refresh_fail
         sec
         rts
@@ -278,6 +262,15 @@ remms_write_handlers
         sta HATABS+2,x
         rts
 
+; Only reached after an install, which wrapped D: whenever D: existed.
+remms_unhook_d
+        lda #'D'
+        jsr remms_find_handler
+        bcs remms_restore_handlers
+        lda remms_dh_table+1
+        sta HATABS+1,x
+        lda remms_dh_table+2
+        sta HATABS+2,x
 remms_restore_handlers
         lda #'R'
         jsr remms_find_handler

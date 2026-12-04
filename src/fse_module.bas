@@ -6,12 +6,10 @@ INCLUDE "module_env.bas"
 AttachModule(8)
 IF NOT LoadEditorDraft()
   PRINT #ModemCh; "EDITOR DRAFT ERROR"
-  FileName$ = DataDrive$
-  FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
+  FileName = DataDrive$
+  FileName =+ "MSGEDIT.TMP"
   CLOSE #FileCh
-  XIO 33, #FileCh, 0, 0, FileName$
-  OpenModem()
+  XIO 33, #FileCh, 0, 0, FileName
 ELSE
   Q1 = 0
   IF AMode OR LocalMode
@@ -22,8 +20,8 @@ ELSE
   IF Lost THEN Q1 = 0
   IF NOT SaveEditorDraft(Q1) THEN PRINT #ModemCh; "EDITOR SAVE ERROR"
 ENDIF
-FileName$ = TextDrive$
-IF NextApp = 9 THEN FileName$ =+ "mail.com" ELSE FileName$ =+ "msgsave.com"
+FileName = TextDrive$
+IF NextApp = 9 THEN FileName =+ "mail.com" ELSE FileName =+ "msgsave.com"
 Q1 = ResolveCachePath()
 IF NextApp = 9 THEN RunModule(9) ELSE RunModule(10)
 

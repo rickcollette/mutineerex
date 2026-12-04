@@ -30,6 +30,13 @@ REMMS_PAGER_KEY_OTHER      = 7
         icl 'remms_data.asm'
         icl 'remms_eos_cache.asm'
 
+; D: wrapper handler table (code in remms_disk.asm). It lives in the main
+; block because the protected gap below $4000 has no room for it.
+remms_d_table
+        dta v(remms_dh0-1),v(remms_dh2-1),v(remms_dh4-1)
+        dta v(remms_dh6-1),v(remms_dh8-1),v(remms_dh10-1)
+        jmp remms_h_init
+
 ; Authoritative discovery contract.  Unlike the legacy page-three mirror,
 ; this record is covered by MEMLO and survives every DOS executable load.
         ert *>REMMS_LOCATOR     ; resident code must not run into the locator
@@ -48,6 +55,7 @@ remms_locator_record
 .ifndef REMMS_RELOC
         icl 'remms_text_file.asm'
 .endif
+        icl 'remms_disk.asm'
 
 REMMS_END
         ert REMMS_END>$4000     ; resident services must not enter module RAM

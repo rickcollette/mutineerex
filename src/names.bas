@@ -1,10 +1,10 @@
 ' Case-insensitive comparison used by message ownership checks.
 
 FUNC SameName()
-  Q2 = LEN(Name$)
-  IF LEN(S$) <> Q2 THEN RETURN 0
-  Q5 = ADR(S$)
-  Q6 = ADR(Name$)
+  Q2 = LEN(NameText)
+  IF LEN(ScratchText) <> Q2 THEN RETURN 0
+  Q5 = ADR(ScratchText)
+  Q6 = ADR(NameText)
   FOR Q1 = 1 TO Q2
     Q3 = PEEK(Q5 + Q1)
     Q4 = PEEK(Q6 + Q1)

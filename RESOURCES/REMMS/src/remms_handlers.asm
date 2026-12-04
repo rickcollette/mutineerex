@@ -400,6 +400,7 @@ remms_e_put_remote_byte
         sec
         rts
 remms_e_put_remote_online
+        jsr remms_r_ready
         lda remms_io_byte
         sta remms_eol_save
         lda remms_session_block+REMMS_S_AMODE

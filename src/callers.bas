@@ -5,19 +5,19 @@
 ' file: each caller is the lines "+", name, city, date, time, and "*"
 ' marks the end (CSect/CByte).  When a record doesn't fit at the end of
 ' the file it is written at the start.
-' The records read back are kept in From$ (name), ToWho$ (city), MDate$
+' The records read back are kept in FromName (name), ToName (city), MessageDate
 
 DIM NoteSect, NoteByte
-' and MTime$.
+' and MessageTime.
 
 ' Writes the record of the caller and the end marker; returns the error
 FUNC WriteCaller()
   LOCAL Code
   PRINT #FileCh; "+"
-  PRINT #FileCh; Name$
-  PRINT #FileCh; Addr$
-  PRINT #FileCh; NowDate$
-  PRINT #FileCh; NowTime$
+  PRINT #FileCh; NameText
+  PRINT #FileCh; AddressText
+  PRINT #FileCh; NowDate
+  PRINT #FileCh; NowTime
   Code = ERR()
   NOTE #FileCh, CSect, CByte
   PRINT #FileCh; "*"
@@ -30,9 +30,8 @@ FUNC LogCaller()
   INC CallNo
   PRINT #ModemCh; "You are caller "; CallNo
   PRINT #ModemCh; "Saving name to disk."
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 12, 0, CDF$
+  OPEN #FileCh, 12, 0, CallerDataFile
   NOTE #FileCh, NoteSect, NoteByte
   POINT #FileCh, CSect, CByte
   GetTime()
@@ -42,7 +41,8 @@ FUNC LogCaller()
   ENDIF
   CLOSE #FileCh
   SaveSystemMeta()
-  PRINT #LogCh; "LOGGED ON "; Name$; " FROM "; Addr$; " ON "; NowDate$; " AT "; NowTime$; ".  CALLER # "; CallNo; " SECTOR # "; CSect - NoteSect
+  PrinterOwn()
+  PRINT #LogCh; "LOGGED ON "; NameText; " FROM "; AddressText; " ON "; NowDate; " AT "; NowTime; ".  CALLER # "; CallNo; " SECTOR # "; CSect - NoteSect
   LogCheck()
 ENDFUNC
 

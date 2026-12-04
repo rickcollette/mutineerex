@@ -1,13 +1,13 @@
-' Scheduled, caller-independent maintenance. FileName$ is the copy source
-' and S$ the destination for JobCopy().
+' Scheduled, caller-independent maintenance. FileName is the copy source
+' and ScratchText the destination for JobCopy().
 
 FUNC JobCopy()
   LOCAL Code, Got
   CLOSE #5 : CLOSE #6
-  OPEN #5, 4, 0, FileName$
+  OPEN #5, 4, 0, FileName
   Code = ERR()
   IF Code <> 1 THEN CLOSE #5 : RETURN 0
-  OPEN #6, 8, 0, S$
+  OPEN #6, 8, 0, ScratchText
   Code = ERR()
   IF Code <> 1 THEN CLOSE #5 : CLOSE #6 : RETURN 0
   DO
@@ -27,24 +27,24 @@ FUNC JobCopy()
 ENDFUNC
 
 FUNC JobPath(Role)
-  FileName$ = AreaPath$
-  FileName$ =+ "MESSAGE."
-  FileName$ =+ CHR$(Role)
-  FileName$ =+ CHR$(65 + From)
-  FileName$ =+ STR$(BaseLevel(From))
+  FileName = AreaPath
+  FileName =+ "MESSAGE."
+  FileName =+ CHR$(Role)
+  FileName =+ CHR$(65 + From)
+  FileName =+ STR$(BaseLevel(From))
 ENDFUNC
 
 FUNC JobDelete(Role)
   JobPath(Role)
-  XIO 33, #5, 0, 0, FileName$
+  XIO 33, #5, 0, 0, FileName
 ENDFUNC
 
 FUNC JobCopyRole(SourceRole, DestRole)
   JobPath(SourceRole)
-  T$ = FileName$
+  TempText = FileName
   JobPath(DestRole)
-  S$ = FileName$
-  FileName$ = T$
+  ScratchText = FileName
+  FileName = TempText
   RETURN JobCopy()
 ENDFUNC
 
@@ -73,7 +73,7 @@ FUNC MaintainOneBase(K)
   ReadBaseMeta(K)
   IF St <> 1 THEN RETURN 0
   CLOSE #1
-  OPEN #1, 4, 0, MIF$
+  OPEN #1, 4, 0, MessageIndexFile
   St = ERR()
   IF St <> 1 THEN CLOSE #1 : RETURN 0
   BufLen = 0
@@ -94,9 +94,9 @@ FUNC MaintainOneBase(K)
   IF JobSetting(4) > 0 AND NRec > JobSetting(4) THEN First = NRec - JobSetting(4) + 1
 
   JobDelete(78) : JobDelete(74) : JobDelete(75)
-  OPEN #1, 4, 0, MDF$
-  JobPath(78) : OPEN #3, 8, 0, FileName$
-  JobPath(74) : OPEN #4, 8, 0, FileName$
+  OPEN #1, 4, 0, MessageDataFile
+  JobPath(78) : OPEN #3, 8, 0, FileName
+  JobPath(74) : OPEN #4, 8, 0, FileName
   St = ERR()
   IF St <> 1 THEN CLOSE #1 : CLOSE #3 : CLOSE #4 : RETURN 0
   FOR R = First TO NRec
@@ -110,19 +110,19 @@ FUNC MaintainOneBase(K)
     JobRec(38) = Sect & 255
     JobRec(39) = Bt
     FOR I = 1 TO 6
-      INPUT #1, S$
+      INPUT #1, ScratchText
       St = ERR()
       IF St <> 1 THEN EXIT
-      PRINT #3; S$
+      PRINT #3; ScratchText
     NEXT I
     IF St <> 1 THEN EXIT
     INPUT #1, Lines
     PRINT #3; Lines
     FOR I = 1 TO Lines
-      INPUT #1, S$
+      INPUT #1, ScratchText
       St = ERR()
       IF St <> 1 THEN EXIT
-      PRINT #3; S$
+      PRINT #3; ScratchText
     NEXT I
     IF St <> 1 THEN EXIT
     BPUT #4, ADR(JobRec), 40
@@ -138,11 +138,11 @@ FUNC MaintainOneBase(K)
   ENDIF
   Msgs = Records
   JobPath(75)
-  OPEN #1, 8, 0, FileName$
+  OPEN #1, 8, 0, FileName
   St = ERR()
   IF St = 1
-    PRINT #1; BaseName$
-    PRINT #1; BaseDesc$
+    PRINT #1; BaseName
+    PRINT #1; BaseDescription
     PRINT #1; MSect
     PRINT #1; MByte
     PRINT #1; Msgs
@@ -175,18 +175,18 @@ ENDFUNC
 
 FUNC JobCatalogDescription()
   LOCAL P, Code
-  BaseDesc$ = "No description available."
-  T$ = FileDrive$ : T$ =+ "FILES.DAT"
-  CLOSE #4 : OPEN #4, 4, 0, T$
+  BaseDescription = "No description available."
+  TempText = FileDrive$ : TempText =+ "FILES.DAT"
+  CLOSE #4 : OPEN #4, 4, 0, TempText
   Code = ERR()
   IF Code = 1
     DO
-      INPUT #4, T$
+      INPUT #4, TempText
       Code = ERR()
       IF Code <> 1 THEN EXIT
-      P = INSTR(T$, "|")
-      IF P > 1 AND T$[1, P - 1] = FileName$
-        BaseDesc$ = T$[P + 1, 70]
+      P = INSTR(TempText, "|")
+      IF P > 1 AND TempText[1, P - 1] = FileName
+        BaseDescription = TempText[P + 1, 70]
         EXIT
       ENDIF
     LOOP
@@ -197,33 +197,33 @@ ENDFUNC
 FUNC RebuildFileIndex()
   LOCAL Area, Code, P
   PRINT "FILE CATALOG INDEX"
-  T$ = FileDrive$ : T$ =+ "FILES.NEW"
-  XIO 33, #3, 0, 0, T$
-  OPEN #3, 8, 0, T$
+  TempText = FileDrive$ : TempText =+ "FILES.NEW"
+  XIO 33, #3, 0, 0, TempText
+  OPEN #3, 8, 0, TempText
   St = ERR()
   IF St <> 1 THEN CLOSE #3 : RETURN 0
   JobCount = 0
   FOR Area = 0 TO 5
     IF ResolveFileArea(Area) <> 1 THEN St = AreaError : EXIT
-    S$ = AreaPath$ : S$ =+ "*.???"
-    CLOSE #2 : OPEN #2, 6, 0, S$
+    ScratchText = AreaPath : ScratchText =+ "*.???"
+    CLOSE #2 : OPEN #2, 6, 0, ScratchText
     DO
-      INPUT #2, S$
+      INPUT #2, ScratchText
       Code = ERR()
-      IF Code <> 1 OR INSTR(S$, "FREE SECTORS") > 0 THEN EXIT
-      IF LEN(S$) >= 13
-        Q1 = PEEK(ADR(S$) + 11)
-        Q2 = PEEK(ADR(S$) + 12)
-        Q3 = PEEK(ADR(S$) + 13) - 48
+      IF Code <> 1 OR INSTR(ScratchText, "FREE SECTORS") > 0 THEN EXIT
+      IF LEN(ScratchText) >= 13
+        Q1 = PEEK(ADR(ScratchText) + 11)
+        Q2 = PEEK(ADR(ScratchText) + 12)
+        Q3 = PEEK(ADR(ScratchText) + 13) - 48
         IF (Q1 = 71 OR Q1 = 65 OR Q1 = 84 OR Q1 = 82 OR Q1 = 85) AND (Q2 = 67 OR Q2 = 69 OR Q2 = 88 OR Q2 = 66 OR Q2 = 84 OR Q2 = 85) AND Q3 >= 1 AND Q3 <= 9
-          FileName$ = ""
+          FileName = ""
           FOR Q4 = 3 TO 10
-            IF PEEK(ADR(S$) + Q4) <> 32 THEN FileName$ =+ CHR$(PEEK(ADR(S$) + Q4))
+            IF PEEK(ADR(ScratchText) + Q4) <> 32 THEN FileName =+ CHR$(PEEK(ADR(ScratchText) + Q4))
           NEXT Q4
-          FileName$ =+ "." : FileName$ =+ S$[11, 3]
-          IF FileStorageArea(FileName$) = Area
+          FileName =+ "." : FileName =+ ScratchText[11, 3]
+          IF FileStorageArea(FileName) = Area
             JobCatalogDescription()
-            PRINT #3; FileName$; "|"; BaseDesc$
+            PRINT #3; FileName; "|"; BaseDescription
             INC JobCount
           ENDIF
         ENDIF
@@ -234,13 +234,13 @@ FUNC RebuildFileIndex()
   NEXT Area
   CLOSE #3
   IF St <> 1 THEN RETURN 0
-  FileName$ = FileDrive$ : FileName$ =+ "FILES.DAT"
-  S$ = FileDrive$ : S$ =+ "FILES.BAK"
+  FileName = FileDrive$ : FileName =+ "FILES.DAT"
+  ScratchText = FileDrive$ : ScratchText =+ "FILES.BAK"
   Q1 = JobCopy()
-  FileName$ = FileDrive$ : FileName$ =+ "FILES.NEW"
-  S$ = FileDrive$ : S$ =+ "FILES.DAT"
+  FileName = FileDrive$ : FileName =+ "FILES.NEW"
+  ScratchText = FileDrive$ : ScratchText =+ "FILES.DAT"
   IF NOT JobCopy() THEN RETURN 0
-  XIO 33, #3, 0, 0, FileName$
+  XIO 33, #3, 0, 0, FileName
   PRINT "  "; JobCount; " CONTROLLED FILES INDEXED"
   RETURN 1
 ENDFUNC

@@ -8,16 +8,16 @@ FUNC LoadFmailHeader()
   OPEN #6, 4, 0, "D1:FMAIL.CFG"
   St = ERR()
   IF St <> 1 THEN CLOSE #6 : RETURN 0
-  INPUT #6, S$
-  IF S$ <> "MUTINREX FMAIL 2" THEN CLOSE #6 : RETURN 0
-  INPUT #6, Name$
-  INPUT #6, Addr$
+  INPUT #6, ScratchText
+  IF ScratchText <> "MUTINREX FMAIL 2" THEN CLOSE #6 : RETURN 0
+  INPUT #6, NameText
+  INPUT #6, AddressText
   INPUT #6, FmailPeers
   St = ERR()
   CLOSE #6
   IF FmailPeers < 0 OR FmailPeers > 8 THEN RETURN 0
-  IF LEN(Name$) > 25 THEN Name$ = Name$[1, 25]
-  IF LEN(Addr$) > 25 THEN Addr$ = Addr$[1, 25]
+  IF LEN(NameText) > 25 THEN NameText = NameText[1, 25]
+  IF LEN(AddressText) > 25 THEN AddressText = AddressText[1, 25]
   RETURN St = 1
 ENDFUNC
 
@@ -27,22 +27,22 @@ FUNC LoadFmailPeer(N)
   OPEN #6, 4, 0, "D1:FMAIL.CFG"
   St = ERR()
   IF St <> 1 THEN CLOSE #6 : RETURN 0
-  INPUT #6, S$ : INPUT #6, S$ : INPUT #6, S$ : INPUT #6, Q1
+  INPUT #6, ScratchText : INPUT #6, ScratchText : INPUT #6, ScratchText : INPUT #6, Q1
   FOR I = 1 TO N
     INPUT #6, PeerNode
     INPUT #6, PeerRemoteUser
     INPUT #6, PeerLocalUser
-    INPUT #6, Spec$
-    INPUT #6, Prompt$
-    INPUT #6, PeerUpload$
-    INPUT #6, S$
-    INPUT #6, L$
+    INPUT #6, SpecText
+    INPUT #6, PromptText
+    INPUT #6, PeerUpload
+    INPUT #6, ScratchText
+    INPUT #6, LineText
   NEXT I
   St = ERR()
   CLOSE #6
   IF St <> 1 THEN RETURN 0
-  IF LEN(S$) < 26 OR LEN(L$) < 26 OR LEN(Spec$) > 15 THEN RETURN 0
-  FOR I = 0 TO 25 : FMask(I) = PEEK(ADR(S$) + I + 1) : NEXT I
+  IF LEN(ScratchText) < 26 OR LEN(LineText) < 26 OR LEN(SpecText) > 15 THEN RETURN 0
+  FOR I = 0 TO 25 : FMask(I) = PEEK(ADR(ScratchText) + I + 1) : NEXT I
   RETURN PeerNode > 0
 ENDFUNC
 
@@ -53,8 +53,8 @@ FUNC LoadFmailPointers()
   NEXT P
   CLOSE #6 : OPEN #6, 4, 0, "D1:FMAIL.PTR"
   IF ERR() <> 1 THEN CLOSE #6 : RETURN
-  INPUT #6, S$
-  IF S$ <> "MUTINREX FMAILPTR 1" THEN CLOSE #6 : RETURN
+  INPUT #6, ScratchText
+  IF ScratchText <> "MUTINREX FMAILPTR 1" THEN CLOSE #6 : RETURN
   FOR P = 0 TO 7
     INPUT #6, FNode(P)
     IF ERR() <> 1 THEN EXIT

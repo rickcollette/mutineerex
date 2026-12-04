@@ -12,14 +12,14 @@ IF Q2 = 1 AND NOT LocalMode THEN POKE RemmsSession + 103, 1
 SaveSystemMeta()
 IF Q2 = 1
   RemmsSaveSession()
-  FileName$ = TextDrive$ : FileName$ =+ "mainbbs.com"
+  FileName = TextDrive$ : FileName =+ "mainbbs.com"
   Q1 = ResolveCachePath()
   RunModule(3)
 ENDIF
 RemmsSaveSession()
-FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
+FileName = TextDrive$ : FileName =+ "wfcload.com"
 Q1 = ResolveCachePath()
-RUN FileName$
+RUN FileName
 
 INCLUDE "clock.bas"
 INCLUDE "remms.bas"

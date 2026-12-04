@@ -1,7 +1,7 @@
 ' MESSAGE - message-base command loop.  X returns to MAINBBS.
 
 FUNC MessageLoop()
-  FileName$ = TextDrive$ : FileName$ =+ "MESGM"
+  FileName = TextDrive$ : FileName =+ "MESGM"
   ShowTextFile()
   DO
     IF Lost OR Bye THEN RETURN
@@ -9,15 +9,15 @@ FUNC MessageLoop()
     PRINT #ModemCh; "MESSAGE >";
     Il = 120
     GLine()
-    IF L$ <> ""
-      Q1 = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      Q1 = PEEK(ADR(LineText) + 1)
       IF Q1 >= 97 THEN Q1 = Q1 - 32
       IF Q1 = 88 THEN RETURN
       IF Q1 = 63
-        FileName$ = TextDrive$ : FileName$ =+ "MESGM" : ShowTextFile()
+        FileName = TextDrive$ : FileName =+ "MESGM" : ShowTextFile()
       ELIF Q1 = 74
         POKE RemmsSession + 330, Q1
-        FileName$ = TextDrive$ : FileName$ =+ "mbase.com"
+        FileName = TextDrive$ : FileName =+ "mbase.com"
         RunModule(15)
       ELIF Q1 = 75 OR Q1 = 77
         ' Base selection, deletion and modification live in a separate image.
@@ -25,7 +25,7 @@ FUNC MessageLoop()
         ' the mapped EOS cartridge. Both helpers stay on the System drive, so
         ' bypass the cache-manifest scan. +330 is private session state.
         POKE RemmsSession + 330, Q1
-        FileName$ = TextDrive$ : FileName$ =+ "msgops.com"
+        FileName = TextDrive$ : FileName =+ "msgops.com"
         RunModule(14)
       ELIF Q1 = 81 OR Q1 = 82 OR Q1 = 83
         IF ActiveBase = -2

@@ -7,28 +7,27 @@
 DIM NoteSect, NoteByte
 
 FUNC LoadEditorDraft()
-  FileName$ = DataDrive$
-  FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
+  FileName = DataDrive$
+  FileName =+ "MSGEDIT.TMP"
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, FileName$
-  INPUT #FileCh, S$
-  INPUT #FileCh, Spec$
+  OPEN #FileCh, 4, 0, FileName
+  INPUT #FileCh, ScratchText
+  INPUT #FileCh, SpecText
   INPUT #FileCh, NextApp
   INPUT #FileCh, NoteSect
-  INPUT #FileCh, MsgNo$
-  INPUT #FileCh, Subj$
-  INPUT #FileCh, From$
-  INPUT #FileCh, ToWho$
+  INPUT #FileCh, MessageNumberText
+  INPUT #FileCh, SubjectText
+  INPUT #FileCh, FromName
+  INPUT #FileCh, ToName
   INPUT #FileCh, MsgLines
   St = ERR()
-  IF St = 1 AND S$ = "MUTINREX EDIT 2" AND Spec$ = "EDIT" AND (NextApp = 9 OR NextApp = 10) AND MsgLines >= 0 AND MsgLines <= 16
+  IF St = 1 AND ScratchText = "MUTINREX EDIT 2" AND SpecText = "EDIT" AND (NextApp = 9 OR NextApp = 10) AND MsgLines >= 0 AND MsgLines <= 16
     FOR Q1 = 1 TO MsgLines
-      INPUT #FileCh, S$
-      Q2 = LEN(S$) : IF Q2 > 120 THEN Q2 = 120
+      INPUT #FileCh, ScratchText
+      Q2 = LEN(ScratchText) : IF Q2 > 120 THEN Q2 = 120
       Q3 = ADR(MsgText) + (Q1 - 1) * 121
       POKE Q3, Q2
-      FOR Q4 = 1 TO Q2 : POKE Q3 + Q4, PEEK(ADR(S$) + Q4) : NEXT Q4
+      FOR Q4 = 1 TO Q2 : POKE Q3 + Q4, PEEK(ADR(ScratchText) + Q4) : NEXT Q4
     NEXT Q1
     St = ERR()
   ELSE
@@ -41,21 +40,20 @@ ENDFUNC
 
 ' Replaces the draft with SAVE or ABORT state for its return module to consume.
 FUNC SaveEditorDraft(SaveIt)
-  FileName$ = DataDrive$
-  FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
+  FileName = DataDrive$
+  FileName =+ "MSGEDIT.TMP"
   CLOSE #FileCh
-  XIO 33, #FileCh, 0, 0, FileName$
-  OPEN #FileCh, 8, 0, FileName$
+  XIO 33, #FileCh, 0, 0, FileName
+  OPEN #FileCh, 8, 0, FileName
   PRINT #FileCh; "MUTINREX EDIT 2"
   IF SaveIt THEN PRINT #FileCh; "SAVE" ELSE PRINT #FileCh; "ABORT"
   PRINT #FileCh; NextApp
   IF SaveIt
     PRINT #FileCh; NoteSect
-    PRINT #FileCh; MsgNo$
-    PRINT #FileCh; Subj$
-    PRINT #FileCh; From$
-    PRINT #FileCh; ToWho$
+    PRINT #FileCh; MessageNumberText
+    PRINT #FileCh; SubjectText
+    PRINT #FileCh; FromName
+    PRINT #FileCh; ToName
     PRINT #FileCh; MsgLines
     FOR Q1 = 1 TO MsgLines
       PRINT #FileCh; $(ADR(MsgText) + (Q1 - 1) * 121)
@@ -79,10 +77,10 @@ ENDFUNC
 ' Emits exactly one 40-column row. Filling column 40 advances the terminal
 ' to column zero of the next screen row without adding a message EOL.
 FUNC FseScreenLine()
-  Q4 = LEN(T$)
+  Q4 = LEN(TempText)
   IF Q4 > 40 THEN Q4 = 40
   FOR Q5 = 1 TO Q4
-    Q6 = PEEK(ADR(T$) + Q5)
+    Q6 = PEEK(ADR(TempText) + Q5)
     FsePutCell()
   NEXT Q5
   FOR Q5 = Q4 + 1 TO 40
@@ -94,10 +92,10 @@ ENDFUNC
 ' the left edge of the current 40-column page (1, 41 or 81).
 FUNC FseDraw()
   PUT #ModemCh, 125
-  T$ = "ATASCII MESSAGE EDITOR  COL "
-  T$ =+ STR$(1000 + Dir)[2]
-  T$ =+ "-"
-  T$ =+ STR$(1039 + Dir)[2]
+  TempText = "ATASCII MESSAGE EDITOR  COL "
+  TempText =+ STR$(1000 + Dir)[2]
+  TempText =+ "-"
+  TempText =+ STR$(1039 + Dir)[2]
   FseScreenLine()
   FOR Q1 = 1 TO 16
     Q2 = ADR(MsgText) + (Q1 - 1) * 121 + Dir
@@ -106,9 +104,9 @@ FUNC FseDraw()
       FsePutCell()
     NEXT Q3
   NEXT Q1
-  T$ = "^S SAVE  ^X ABORT  RETURN NEXT LINE"
+  TempText = "^S SAVE  ^X ABORT  RETURN NEXT LINE"
   FseScreenLine()
-  T$ = "ARROWS MOVE  ESC QUOTE  SH-DEL CLEAR"
+  TempText = "ARROWS MOVE  ESC QUOTE  SH-DEL CLEAR"
   FseScreenLine()
   FOR Q1 = From TO 18
     PUT #ModemCh, 28

@@ -8,11 +8,11 @@ FUNC MainBbsLoop()
     IF Lost OR Bye THEN EXIT
     OpenModem()
     PRINT #ModemCh,
-    PRINT #ModemCh; Prompt$;
+    PRINT #ModemCh; PromptText;
     Il = 120
     GLine()
-    IF L$ <> ""
-      C = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      C = PEEK(ADR(LineText) + 1)
       IF C >= 97 THEN C = C - 32
       IF C <> 59 THEN DoMainCommand(C)
     ENDIF
@@ -21,32 +21,32 @@ ENDFUNC
 
 FUNC DoMainCommand(C)
   IF C = 66
-    FileName$ = TextDrive$ : FileName$ =+ "BULL" : ShowTextFile()
+    FileName = TextDrive$ : FileName =+ "BULL" : ShowTextFile()
   ELIF C = 63
-    FileName$ = TextDrive$ : FileName$ =+ "FUNC" : ShowTextFile()
+    FileName = TextDrive$ : FileName =+ "FUNC" : ShowTextFile()
   ELIF C = 72
-    FileName$ = TextDrive$ : FileName$ =+ "HELP" : ShowTextFile()
+    FileName = TextDrive$ : FileName =+ "HELP" : ShowTextFile()
   ELIF C = 87
-    FileName$ = TextDrive$ : FileName$ =+ "WELC" : ShowTextFile()
+    FileName = TextDrive$ : FileName =+ "WELC" : ShowTextFile()
   ELIF C = 88
     ToggleExpert()
   ELIF C = 84
     GetTime()
-    PRINT #ModemCh; "TIME: "; NowTime$; "   DATE: "; NowDate$
+    PRINT #ModemCh; "TIME: "; NowTime; "   DATE: "; NowDate
   ELIF C = 77
-    FileName$ = TextDrive$ : FileName$ =+ "message.com"
+    FileName = TextDrive$ : FileName =+ "message.com"
     Q1 = ResolveCachePath()
     RunModule(4)
   ELIF C = 69
-    FileName$ = TextDrive$ : FileName$ =+ "mail.com"
+    FileName = TextDrive$ : FileName =+ "mail.com"
     Q1 = ResolveCachePath()
     RunModule(9)
   ELIF C = 70
-    FileName$ = TextDrive$ : FileName$ =+ "files.com"
+    FileName = TextDrive$ : FileName =+ "files.com"
     Q1 = ResolveCachePath()
     RunModule(5)
   ELIF C = 68
-    FileName$ = TextDrive$ : FileName$ =+ "doors.com"
+    FileName = TextDrive$ : FileName =+ "doors.com"
     Q1 = ResolveCachePath()
     RunModule(6)
   ELIF C = 89
@@ -62,7 +62,7 @@ FUNC DoMainCommand(C)
   ELIF C = 90
     ManageUsers()
   ELSE
-    PRINT #ModemCh; "I DON'T KNOW WHAT "; L$; " MEANS."; CHR$(ControlChar(0))
+    PRINT #ModemCh; "I DON'T KNOW WHAT "; LineText; " MEANS."; CHR$(ControlChar(0))
   ENDIF
 ENDFUNC
 
@@ -98,9 +98,9 @@ FUNC SwitchMode()
   RemmsSetControls()
   OpenModem()
   IF AMode
-    T$ = "ATASCII Mode"
+    TempText = "ATASCII Mode"
     SetInverse(1)
-    PRINT #ModemCh; T$
+    PRINT #ModemCh; TempText
   ELSE
     PRINT #ModemCh; "ASCII Mode"
   ENDIF
@@ -113,15 +113,17 @@ FUNC Goodbye()
     DO
       PRINT #ModemCh; ">";
       GLine()
-      IF L$ = "" THEN EXIT
-      PRINT #LogCh; L$
+      IF LineText = "" THEN EXIT
+      PrinterOwn()
+      PRINT #LogCh; LineText
       LogCheck()
     LOOP
   ENDIF
   GetTime()
-  PRINT #LogCh; "LOGGED-OFF AT "; NowTime$
+  PrinterOwn()
+  PRINT #LogCh; "LOGGED-OFF AT "; NowTime
   LogCheck()
-  PRINT #ModemCh; "Thanks for calling "; Name$
+  PRINT #ModemCh; "Thanks for calling "; NameText
   PRINT #ModemCh; "Please call again..."
   Bye = 1
 ENDFUNC
@@ -129,7 +131,7 @@ ENDFUNC
 FUNC Yell()
   LOCAL F, Start
   PRINT #ModemCh; "CHAT MODE, I'll call "; SysopName$; "......."
-  PRINT Name$; " FROM "; Addr$
+  PRINT NameText; " FROM "; AddressText
   PRINT
   PRINT "PRESS SELECT TO BEGIN, CTRL<X> TO END"
   FOR F = 1 TO 5

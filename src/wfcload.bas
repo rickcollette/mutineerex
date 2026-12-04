@@ -4,7 +4,10 @@ INCLUDE "settings.bas"
 DIM View(959) BYTE, Chunk(124) BYTE, LastCaller(24) BYTE
 DIM FileCh, CfgStatus, Q1, Q2, Q3, Q4, Users, Calls, Bases, FileAreas
 DIM Messages, MessageOk, SystemOk, AreaOk, LastOk, JobOk, RemmsSession
-DIM S$, T$, F$, D$, FileName$, CfgFile$, CfgTag$
+DIM F$, D$, CfgFile$, CfgTag$
+DIM ScratchText AS STRING(120)
+DIM TempText AS STRING(120)
+DIM FileName AS STRING(64)
 
 FileCh = 1
 InitSettings()
@@ -19,7 +22,7 @@ IF CfgStatus = 1 AND StartOption(2)
 ENDIF
 
 ReadPreviousCaller()
-FileName$ = TextDrive$ : FileName$ =+ "WFC.SCR"
+FileName = TextDrive$ : FileName =+ "WFC.SCR"
 Q1 = ResolveCachePath()
 IF LoadTemplate()
   CollectSystem()
@@ -33,14 +36,14 @@ ENDIF
 
 ' Preparation is deliberately best-effort. A previous valid view or WFC's
 ' raw/minimal fallback remains usable when a database or output disk fails.
-FileName$ = TextDrive$ : FileName$ =+ "wfc.com"
+FileName = TextDrive$ : FileName =+ "wfc.com"
 Q1 = ResolveCachePath()
-RUN FileName$
-PRINT "CAN'T RUN "; FileName$; ", ERROR "; ERR()
+RUN FileName
+PRINT "CAN'T RUN "; FileName; ", ERROR "; ERR()
 END
 
 FUNC LoadTemplate()
-  CLOSE #1 : OPEN #1, 4, 0, FileName$
+  CLOSE #1 : OPEN #1, 4, 0, FileName
   Q1 = ERR()
   IF Q1 = 1
     BGET #1, ADR(View), 960
@@ -53,10 +56,10 @@ ENDFUNC
 
 FUNC HeaderOk()
   LOCAL K, C
-  T$ = "MWFC"
+  TempText = "MWFC"
   FOR K = 1 TO 4
     GET #1, C
-    IF ERR() <> 1 OR C <> PEEK(ADR(T$) + K) THEN RETURN 0
+    IF ERR() <> 1 OR C <> PEEK(ADR(TempText) + K) THEN RETURN 0
   NEXT K
   GET #1, C : IF ERR() <> 1 OR C <> 1 THEN RETURN 0
   GET #1, C : IF ERR() <> 1 OR C <> 192 THEN RETURN 0
@@ -90,14 +93,14 @@ FUNC PutText(Offset, Width)
   FOR K = 0 TO Width - 1
     Inv = View(Offset + K) & 128
     C = 32
-    IF K < LEN(T$) THEN C = PEEK(ADR(T$) + K + 1) & 127
+    IF K < LEN(TempText) THEN C = PEEK(ADR(TempText) + K + 1) & 127
     IF C >= 32 AND C < 96 THEN C = C - 32
     View(Offset + K) = C + Inv
   NEXT K
 ENDFUNC
 
 FUNC PutDashes(Offset, Width)
-  T$ = "----------------------------------------"
+  TempText = "----------------------------------------"
   PutText(Offset, Width)
 ENDFUNC
 
@@ -105,23 +108,23 @@ FUNC PutNumber(Offset, Width, Number, Valid)
   LOCAL K, Pad
   IF NOT Valid THEN PutDashes(Offset, Width) : RETURN
   IF Number < 0
-    T$ = ""
-    FOR K = 1 TO Width - 1 : T$ =+ "9" : NEXT K
-    T$ =+ "+"
+    TempText = ""
+    FOR K = 1 TO Width - 1 : TempText =+ "9" : NEXT K
+    TempText =+ "+"
   ELSE
-    T$ = STR$(Number)
-    IF LEN(T$) < Width
-      Pad = Width - LEN(T$)
-      FOR K = LEN(T$) TO 1 STEP -1
-        POKE ADR(T$) + K + Pad, PEEK(ADR(T$) + K)
+    TempText = STR$(Number)
+    IF LEN(TempText) < Width
+      Pad = Width - LEN(TempText)
+      FOR K = LEN(TempText) TO 1 STEP -1
+        POKE ADR(TempText) + K + Pad, PEEK(ADR(TempText) + K)
       NEXT K
-      FOR K = 1 TO Pad : POKE ADR(T$) + K, 48 : NEXT K
-      POKE ADR(T$), Width
+      FOR K = 1 TO Pad : POKE ADR(TempText) + K, 48 : NEXT K
+      POKE ADR(TempText), Width
     ENDIF
-    IF LEN(T$) > Width
-      T$ = ""
-      FOR K = 1 TO Width - 1 : T$ =+ "9" : NEXT K
-      T$ =+ "+"
+    IF LEN(TempText) > Width
+      TempText = ""
+      FOR K = 1 TO Width - 1 : TempText =+ "9" : NEXT K
+      TempText =+ "+"
     ENDIF
   ENDIF
   PutText(Offset, Width)
@@ -145,15 +148,15 @@ FUNC CollectUsers()
   F$ = DataDrive$ : F$ =+ "USERS.DAT"
   CLOSE #1 : OPEN #1, 4, 0, F$
   IF ERR() <> 1 THEN CLOSE #1 : Users = -1 : RETURN
-  INPUT #1, S$ : Code = ERR()
-  IF Code <> 1 OR S$ <> "MUTINREX USERS 2" THEN CLOSE #1 : Users = -1 : RETURN
+  INPUT #1, ScratchText : Code = ERR()
+  IF Code <> 1 OR ScratchText <> "MUTINREX USERS 2" THEN CLOSE #1 : Users = -1 : RETURN
   DO
-    INPUT #1, S$ : Code = ERR()
-    IF Code <> 1 OR S$ = "*" THEN EXIT
-    INPUT #1, T$ : INPUT #1, F$ : INPUT #1, F$ : INPUT #1, Level
+    INPUT #1, ScratchText : Code = ERR()
+    IF Code <> 1 OR ScratchText = "*" THEN EXIT
+    INPUT #1, TempText : INPUT #1, F$ : INPUT #1, F$ : INPUT #1, Level
     IF ERR() <> 1 THEN Code = ERR() : EXIT
     FOR Q1 = 1 TO 6 : INPUT #1, F$ : NEXT Q1
-    IF LEN(S$) >= 3 AND LEN(S$) <= 30 AND LEN(T$) >= 3 AND LEN(T$) <= 20 AND Level >= 0 AND Level <= 9 THEN INC Users
+    IF LEN(ScratchText) >= 3 AND LEN(ScratchText) <= 30 AND LEN(TempText) >= 3 AND LEN(TempText) <= 20 AND Level >= 0 AND Level <= 9 THEN INC Users
   LOOP
   CLOSE #1
   IF Code <> 1 AND Code <> 136 THEN Users = -1
@@ -165,7 +168,7 @@ FUNC AddMessageMeta(CONST Path AS STRING, BaseId, Level)
   CLOSE #2 : OPEN #2, 4, 0, F$
   Code = ERR()
   IF Code = 1
-    INPUT #2, S$ : INPUT #2, S$ : INPUT #2, Q1 : INPUT #2, Q2
+    INPUT #2, ScratchText : INPUT #2, ScratchText : INPUT #2, Q1 : INPUT #2, Q2
     INPUT #2, Count : Code = ERR()
     IF Code = 1 OR Code = 136
       IF Count < 0 OR Messages < 0 OR Messages + Count < Messages
@@ -189,12 +192,12 @@ FUNC CollectLegacyAreas()
   CLOSE #3 : OPEN #3, 6, 0, F$
   IF ERR() <> 1 THEN CLOSE #3 : RETURN
   DO
-    INPUT #3, S$ : Code = ERR()
-    IF Code <> 1 OR INSTR(S$, "FREE SECTORS") > 0 THEN EXIT
-    IF LEN(S$) >= 13
-      Id = PEEK(ADR(S$) + 12) - 65
-      Level = PEEK(ADR(S$) + 13) - 48
-      IF PEEK(ADR(S$) + 11) = 77 AND Id >= 0 AND Id <= 25 AND Level >= 1 AND Level <= 9
+    INPUT #3, ScratchText : Code = ERR()
+    IF Code <> 1 OR INSTR(ScratchText, "FREE SECTORS") > 0 THEN EXIT
+    IF LEN(ScratchText) >= 13
+      Id = PEEK(ADR(ScratchText) + 12) - 65
+      Level = PEEK(ADR(ScratchText) + 13) - 48
+      IF PEEK(ADR(ScratchText) + 11) = 77 AND Id >= 0 AND Id <= 25 AND Level >= 1 AND Level <= 9
         INC Bases : AddMessageMeta(MsgDrive$, Id, Level)
       ENDIF
     ENDIF
@@ -207,20 +210,20 @@ FUNC CollectAreas()
   Bases = 0 : FileAreas = 0 : Messages = 0 : MessageOk = 1 : AreaOk = 0
   CLOSE #3 : OPEN #3, 4, 0, "D1:AREAS.CFG"
   IF ERR() <> 1 THEN CLOSE #3 : CollectLegacyAreas() : RETURN
-  INPUT #3, S$
-  IF S$ <> "MUTINREX AREAS 1" THEN CLOSE #3 : CollectLegacyAreas() : RETURN
+  INPUT #3, ScratchText
+  IF ScratchText <> "MUTINREX AREAS 1" THEN CLOSE #3 : CollectLegacyAreas() : RETURN
   AreaOk = 1
   DO
-    INPUT #3, S$ : Code = ERR()
+    INPUT #3, ScratchText : Code = ERR()
     IF Code <> 1 THEN EXIT
-    IF LEN(S$) >= 6 AND S$[1, 2] = "F|" AND S$[4, 1] = "|"
-      Id = PEEK(ADR(S$) + 3) - 48
+    IF LEN(ScratchText) >= 6 AND ScratchText[1, 2] = "F|" AND ScratchText[4, 1] = "|"
+      Id = PEEK(ADR(ScratchText) + 3) - 48
       IF Id >= 0 AND Id <= 5 THEN INC FileAreas
-    ELIF LEN(S$) >= 8 AND S$[1, 2] = "M|" AND S$[4, 1] = "|" AND S$[6, 1] = "|"
-      Id = PEEK(ADR(S$) + 3) - 65
-      Level = PEEK(ADR(S$) + 5) - 48
+    ELIF LEN(ScratchText) >= 8 AND ScratchText[1, 2] = "M|" AND ScratchText[4, 1] = "|" AND ScratchText[6, 1] = "|"
+      Id = PEEK(ADR(ScratchText) + 3) - 65
+      Level = PEEK(ADR(ScratchText) + 5) - 48
       IF Id >= 0 AND Id <= 25 AND Level >= 1 AND Level <= 9
-        INC Bases : T$ = S$[7] : AddMessageMeta(T$, Id, Level)
+        INC Bases : TempText = ScratchText[7] : AddMessageMeta(TempText, Id, Level)
       ENDIF
     ELSE
       AreaOk = 0
@@ -235,8 +238,8 @@ FUNC CollectJob()
   Q3 = 0 : Q4 = 0 : JobOk = 0
   CLOSE #1 : OPEN #1, 4, 0, "D1:JOBS.CFG"
   IF ERR() = 1
-    INPUT #1, S$
-    IF S$ = "MUTINREX JOBS 1"
+    INPUT #1, ScratchText
+    IF ScratchText = "MUTINREX JOBS 1"
       INPUT #1, Q3 : INPUT #1, Q1 : INPUT #1, Q2
       IF ERR() = 1
         IF NOT Q3
@@ -276,11 +279,11 @@ FUNC PatchSnapshot()
   PutNumber(425, 2, Bases, AreaOk)
   PutNumber(453, 2, FileAreas, AreaOk)
   IF NOT JobOk
-    T$ = "-----"
+    TempText = "-----"
   ELIF Q4
-    T$ = STR$(100 + Q1)[2] : T$ =+ ":" : T$ =+ STR$(100 + Q2)[2]
+    TempText = STR$(100 + Q1)[2] : TempText =+ ":" : TempText =+ STR$(100 + Q2)[2]
   ELSE
-    T$ = "OFF"
+    TempText = "OFF"
   ENDIF
   PutText(468, 5)
   IF LastOk
@@ -291,20 +294,20 @@ FUNC PatchSnapshot()
   IF CfgStatus <> 1
     PutDashes(673, 3) : PutDashes(690, 6)
   ELSE
-    IF CarrierWatch THEN T$ = "ON" ELSE T$ = "OFF"
+    IF CarrierWatch THEN TempText = "ON" ELSE TempText = "OFF"
     PutText(673, 3)
-    T$ = STR$(IdleMinutes) : T$ =+ " MIN" : PutText(690, 6)
+    TempText = STR$(IdleMinutes) : TempText =+ " MIN" : PutText(690, 6)
   ENDIF
-  T$ = "OFFLINE" : PutText(648, 10)
-  T$ = "0/1" : PutText(705, 3)
-  T$ = "INITIALIZING" : PutText(889, 30)
+  TempText = "OFFLINE" : PutText(648, 10)
+  TempText = "0/1" : PutText(705, 3)
+  TempText = "INITIALIZING" : PutText(889, 30)
 ENDFUNC
 
 FUNC WriteView(CONST Path AS STRING)
   CLOSE #1 : OPEN #1, 8, 0, Path
   IF ERR() <> 1 THEN CLOSE #1 : RETURN 0
-  T$ = "MWFC"
-  FOR Q1 = 1 TO 4 : PUT #1, PEEK(ADR(T$) + Q1) : NEXT Q1
+  TempText = "MWFC"
+  FOR Q1 = 1 TO 4 : PUT #1, PEEK(ADR(TempText) + Q1) : NEXT Q1
   PUT #1, 1 : PUT #1, 192 : PUT #1, 3 : PUT #1, 0
   BPUT #1, ADR(View), 960
   Q1 = ERR() : CLOSE #1
@@ -346,19 +349,19 @@ FUNC SaveSnapshot()
   D$ = DataDrive$ : D$ =+ "WFCVIEW.DAT"
   IF NOT WriteView(F$) THEN RETURN 0
   IF NOT VerifyView(F$) THEN XIO 33, #1, 0, 0, F$ : RETURN 0
-  S$ = DataDrive$ : S$ =+ "WFCVIEW.BAK"
-  XIO 33, #1, 0, 0, S$
-  Q1 = CopyFile(D$, S$)
+  ScratchText = DataDrive$ : ScratchText =+ "WFCVIEW.BAK"
+  XIO 33, #1, 0, 0, ScratchText
+  Q1 = CopyFile(D$, ScratchText)
   XIO 33, #1, 0, 0, D$
-  T$ = F$ : T$ =+ ",WFCVIEW.DAT"
-  XIO 32, #1, 0, 0, T$
+  TempText = F$ : TempText =+ ",WFCVIEW.DAT"
+  XIO 32, #1, 0, 0, TempText
   IF ERR() = 1 THEN RETURN 1
   IF CopyFile(F$, D$) AND VerifyView(D$)
     XIO 33, #1, 0, 0, F$
     RETURN 1
   ENDIF
   XIO 33, #1, 0, 0, D$
-  IF Q1 THEN Q2 = CopyFile(S$, D$)
+  IF Q1 THEN Q2 = CopyFile(ScratchText, D$)
   RETURN 0
 ENDFUNC
 

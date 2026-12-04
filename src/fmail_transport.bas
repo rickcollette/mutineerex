@@ -56,8 +56,8 @@ FUNC FmailDisconnect()
 ENDFUNC
 
 FUNC FmailOutboundReady()
-  FileName$ = DataDrive$ : FileName$ =+ "X_" : FileName$ =+ STR$(PeerNode) : FileName$ =+ ".DAT"
-  CLOSE #1 : OPEN #1, 4, 0, FileName$
+  FileName = DataDrive$ : FileName =+ "X_" : FileName =+ STR$(PeerNode) : FileName =+ ".DAT"
+  CLOSE #1 : OPEN #1, 4, 0, FileName
   Code = ERR()
   IF Code <> 1 THEN CLOSE #1 : RETURN 0
   CLOSE #1
@@ -67,8 +67,8 @@ ENDFUNC
 ' Load one flat native overlay before dialing. The $8900-$9C1F window is
 ' reserved by FMNET's heap policy and remains below the EOS cartridge.
 FUNC FmailLoadNativeXfer(Direction)
-  IF Direction = 1 THEN FileName$ = "D1:xmsend.ovl" ELSE FileName$ = "D1:xmrecv.ovl"
-  CLOSE #1 : OPEN #1, 4, 0, FileName$
+  IF Direction = 1 THEN FileName = "D1:xmsend.ovl" ELSE FileName = "D1:xmrecv.ovl"
+  CLOSE #1 : OPEN #1, 4, 0, FileName
   IF ERR() <> 1 THEN CLOSE #1 : RETURN 0
   Offset = 0 : Code = 1
   DO
@@ -88,19 +88,18 @@ ENDFUNC
 
 FUNC FmailRunNativeXfer(Operation)
   LOCAL Ok
-  N = LEN(FileName$) : IF N < 1 OR N > 63 THEN RETURN 0
+  N = LEN(FileName) : IF N < 1 OR N > 63 THEN RETURN 0
   POKE RemmsSession + 168, Operation
   POKE RemmsSession + 169, 2
   POKE RemmsSession + 170, 0
   POKE RemmsSession + 171, 1
   POKE RemmsSession + 172, 0 : POKE RemmsSession + 173, 0 : POKE RemmsSession + 174, 0
   POKE RemmsSession + 192, N
-  FOR I = 1 TO N : POKE RemmsSession + 192 + I, PEEK(ADR(FileName$) + I) : NEXT I
+  FOR I = 1 TO N : POKE RemmsSession + 192 + I, PEEK(ADR(FileName) + I) : NEXT I
   Q1 = USR(@REMMS_NATIVE_CALL0, DPEEK($890C))
   Ok = PEEK(RemmsSession + 171) = 8 AND PEEK(RemmsSession + 172) = 0
-  ' A serial backend's R: can still be released after the overlay's last
-  ' disk CIO; rebuild it before the next modem exchange.
-  IF PEEK(RemmsPublic + 24) = 4 THEN Q1 = RemmsResume()
+  ' A serial R: the overlay released for disk CIO is reopened by REMMS on
+  ' the next modem exchange.
   RETURN Ok
 ENDFUNC
 
@@ -109,10 +108,10 @@ FUNC ValidatePeerCredential()
   IF (Sum & 255) <> Route(20) OR Route(0) > 15 THEN RETURN 0
   Node = Route(16) + 256 * Route(17)
   User = Route(18) + 256 * Route(19)
-  IF Node <> PeerNode OR User <> PeerLocalUser OR Route(0) <> LEN(Spec$) THEN RETURN 0
+  IF Node <> PeerNode OR User <> PeerLocalUser OR Route(0) <> LEN(SpecText) THEN RETURN 0
   FOR I = 1 TO Route(0)
     C = Route(I) : IF C >= 97 AND C <= 122 THEN C = C - 32
-    Q1 = PEEK(ADR(Spec$) + I) : IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
+    Q1 = PEEK(ADR(SpecText) + I) : IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
     IF C <> Q1 THEN RETURN 0
   NEXT I
   RETURN 1
@@ -128,7 +127,7 @@ FUNC FmailUploadPeer()
   Lost = 0 : LocalMode = 0
   Q1 = RemmsMode(1) : Q1 = RemmsRoute(1) : Q1 = RemmsOpen()
   IF Q1 THEN RETURN 0
-  RemmsCommand(PeerUpload$)
+  RemmsCommand(PeerUpload)
   Start = TIME
   DO
     Q1 = FmailStatus()
@@ -167,18 +166,18 @@ FUNC FmailUploadPeer()
   LOOP UNTIL TIME - Start > 75 * Fps
   IF NOT Node THEN Q1 = FmailDisconnect() : RETURN 0
   FOR I = 1 TO 4 : Q1 = RemmsPut(6) : NEXT I
-  FileName$ = DataDrive$ : FileName$ =+ "X_" : FileName$ =+ STR$(PeerNode) : FileName$ =+ ".DAT"
+  FileName = DataDrive$ : FileName =+ "X_" : FileName =+ STR$(PeerNode) : FileName =+ ".DAT"
   Good = FmailRunNativeXfer(1)
   Q1 = FmailDisconnect()
-  IF Good THEN XIO 33, #1, 0, 0, FileName$
+  IF Good THEN XIO 33, #1, 0, 0, FileName
   RETURN Good
 ENDFUNC
 
 FUNC SendFmailCredential()
   MSET ADR(Route), 21, 0
-  N = LEN(Spec$) : IF N > 15 THEN N = 15
+  N = LEN(SpecText) : IF N > 15 THEN N = 15
   Route(0) = N
-  IF N THEN MOVE ADR(Spec$) + 1, ADR(Route) + 1, N
+  IF N THEN MOVE ADR(SpecText) + 1, ADR(Route) + 1, N
   Route(16) = JobSetting(5) & 255 : Route(17) = JobSetting(5) / 256
   Route(18) = PeerRemoteUser & 255 : Route(19) = PeerRemoteUser / 256
   Sum = 0
@@ -202,7 +201,7 @@ FUNC FmailCallPeer()
     PAUSE Fps
   NEXT Try
   IF Q1 THEN RETURN 0
-  RemmsCommand(Prompt$)
+  RemmsCommand(PromptText)
   Start = TIME
   DO
     Q1 = FmailStatus()
@@ -226,14 +225,14 @@ FUNC FmailCallPeer()
   IF C = 4 THEN Q1 = FmailDisconnect() : RETURN 1
   IF C <> 6 THEN Q1 = FmailDisconnect() : RETURN 0
   DrainInput(0)
-  FileName$ = DataDrive$ : FileName$ =+ "INCOMING.DAT"
+  FileName = DataDrive$ : FileName =+ "INCOMING.DAT"
   ' ExpressNet traditionally sends two CRC requests. The native receiver
   ' supplies the second after it opens the destination file.
   Q1 = RemmsPut(67)
   Accepted = FmailRunNativeXfer(2)
   Q1 = FmailDisconnect()
   IF Accepted
-    CLOSE #1 : OPEN #1, 9, 0, FileName$
+    CLOSE #1 : OPEN #1, 9, 0, FileName
     ' Two zero envelopes keep the first terminator away from physical EOF;
     ' SDFS can suppress a read whose requested bytes end exactly at EOF.
     IF ERR() = 1 THEN FOR I = 1 TO 8 : PUT #1, 0 : NEXT I

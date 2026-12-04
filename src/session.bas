@@ -48,6 +48,7 @@ FUNC Init()
   IF UsePrinter
     OPEN #LogCh, 8, 0, "P:"
     LogOk = 1
+    PrinterOwn()
     PRINT #LogCh; "BUFF = "; BufSize
     LogCheck()
   ENDIF
@@ -165,7 +166,6 @@ FUNC WaitRing()
   IF LocalMode
     CLOSE #ModemCh
   ELSE
-    CloseModem()
   ENDIF
   LocalMode = 0
   Lost = 0
@@ -174,6 +174,7 @@ FUNC WaitRing()
   PAUSE 30
   GRAPHICS 0
   GetTime()
+  PrinterOwn()
   PRINT #LogCh; "===== "; NowDate$; " ===== "; NowTime$; " ====="
   LogCheck()
   Ready = SerialReady
@@ -217,7 +218,6 @@ FUNC WaitRing()
     ENDIF
     IF Con = 5
       PRINT #ModemCh; "AT H1 M0"
-      CloseModem()
       LocalMode = 1
       OPEN #ModemCh, 13, 0, "E:"
       RETURN 2
@@ -333,8 +333,8 @@ FUNC Session()
     LOOP
   ENDIF
   IF Lost
-    CloseModem()
     GetTime()
+    PrinterOwn()
     PRINT #LogCh; "LINE LOST AT "; NowTime$
     LogCheck()
   ENDIF
@@ -548,14 +548,14 @@ FUNC Goodbye()
       PRINT #ModemCh; ">";
       GLine()
       IF L$ = "" THEN EXIT
-      CloseModem()
+      PrinterOwn()
       PRINT #LogCh; L$
       LogCheck()
       OpenModem()
     LOOP
   ENDIF
-  CloseModem()
   GetTime()
+  PrinterOwn()
   PRINT #LogCh; "LOGGED-OFF AT "; NowTime$
   LogCheck()
   OpenModem()
@@ -592,7 +592,6 @@ ENDFUNC
 ' Chat between the sysop and the caller, until either types CTRL-X
 FUNC Chat()
   LOCAL C, D
-  CloseModem()
   PRINT "IN CHAT MODE"
   OpenModem()
   PRINT #ModemCh; "CHAT MODE: PRESS CTRL<X> TO END"
@@ -626,5 +625,4 @@ FUNC Chat()
     IF C = 24 THEN EXIT
     UpdateClock()
   LOOP
-  CloseModem()
 ENDFUNC

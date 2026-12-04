@@ -5,7 +5,6 @@ INCLUDE "module_env.bas"
 INCLUDE "areas_runtime.bas"
 INCLUDE "jobs_settings.bas"
 INCLUDE "job_state.bas"
-Q1 = USR(@BIND_AREA_STRINGS)
 
 DIM JobRec(39) BYTE
 DIM JobOk, JobCount
@@ -22,7 +21,7 @@ IF JobSetting(3) & 1 THEN IF NOT MaintainMessageBases() THEN JobOk = 0
 IF JobSetting(3) & 2 THEN IF NOT RebuildFileIndex() THEN JobOk = 0
 IF JobSetting(3) & 4
   Q1 = SaveJobState(JobOk = 0)
-  FileName$ = TextDrive$ : FileName$ =+ "fmail.com"
+  FileName = TextDrive$ : FileName =+ "fmail.com"
   Q1 = ResolveCachePath()
   RunModule(12)
 ENDIF
@@ -31,7 +30,7 @@ PRINT
 IF JobOk THEN PRINT "ALL SCHEDULED JOBS COMPLETE" ELSE PRINT "ONE OR MORE JOBS FAILED"
 PAUSE 60
 LocalMode = 0
-FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
+FileName = TextDrive$ : FileName =+ "wfcload.com"
 Q1 = ResolveCachePath()
 RunModule(1)
 

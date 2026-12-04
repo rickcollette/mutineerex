@@ -7,11 +7,11 @@ AttachModule(6)
 IF NOT LoadSystemMeta() THEN END
 DoorLoop()
 IF Lost
-  FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
+  FileName = TextDrive$ : FileName =+ "wfcload.com"
   Q1 = ResolveCachePath()
   RunModule(1)
 ENDIF
-FileName$ = TextDrive$ : FileName$ =+ "mainbbs.com"
+FileName = TextDrive$ : FileName =+ "mainbbs.com"
 Q1 = ResolveCachePath()
 RunModule(3)
 

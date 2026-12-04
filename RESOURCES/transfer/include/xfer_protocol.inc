@@ -9,6 +9,8 @@ REMMS_XFR_BASE = 163
 REMMS_API_XFER_TABLE_PTR = 93
 ; remms_r_caps: the R: backend's XIO 42 capability byte, at session+111.
 REMMS_SESSION_R_CAPS = 111
+REMMS_SESSION_PHYSICAL = 139
+REMMS_PHYS_RESUME_PENDING = 4
 REMMS_R_CAP_NETWORK = $40
 DOSVEC = $000A
 RUNAD = $02E0
@@ -745,8 +747,24 @@ xfer_mode_caps
         lda $FFFF
         asl
         sta xfer_network
-        lda #0
-        sta xfer_suspended
+; REMMS's D: wrapper may already have released the stream for the caller's
+; own disk I/O before this transfer started. Treat that as our suspension so
+; the first service call resumes it.
+        clc
+        lda REMMS_LOCATOR+12
+        adc #REMMS_SESSION_PHYSICAL
+        sta xfer_mode_phys+1
+        lda REMMS_LOCATOR+13
+        adc #0
+        sta xfer_mode_phys+2
+        ldx #0
+xfer_mode_phys
+        lda $FFFF
+        cmp #REMMS_PHYS_RESUME_PENDING
+        bne xfer_mode_live
+        ldx #$80
+xfer_mode_live
+        stx xfer_suspended
         rts
 
 ; CIO's complete result (A, X, Y, flags) is returned unchanged.

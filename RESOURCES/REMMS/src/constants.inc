@@ -320,6 +320,18 @@ REMMS_XFR_RESERVED  = 336
 REMMS_XFR_MARK_TOKEN = 338
 REMMS_XFR_STRUCT_VERSION = 1
 
+; Bytes 339-351 are the Mutineer-eX application extension.  REMMS owns and
+; preserves the containing session block but does not interpret these fields.
+; The BASIC overlays use them for handoff diagnostics and cached SYSTEM.MET
+; state, so failed RUN/resume transitions remain observable after a chain.
+REMMS_APP_STAGE       = 339
+REMMS_APP_SYSTEM_META = 340
+REMMS_APP_RUN_STATUS  = 347
+REMMS_APP_RUN_SOURCE  = 348
+REMMS_APP_RUN_TARGET  = 349
+REMMS_APP_DIAG_VERSION = 350
+REMMS_APP_STAGE_DETAIL = 351
+
 REMMS_XFR_STATE_IDLE = 0
 REMMS_XFR_STATE_READY = 1
 REMMS_XFR_STATE_LOADING = 2

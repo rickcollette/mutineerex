@@ -7,6 +7,8 @@ DIM In$, S$, T$, F$, Name$, Addr$, Pass$, Dial$, Upload$, Import$
 DIM OldPass$, OldDial$, OldUpload$, OldExport$, OldImport$
 DIM St, Status, I, P, N, Mode, Target, OldCount, FmailPeers
 DIM PeerNode, PeerRemoteUser, PeerLocalUser
+' jobs_settings.bas reads its header line into ScratchText.
+DIM ScratchText AS STRING(40)
 DIM Work(254) BYTE, BasePresent(25) BYTE, BaseFmail(25) BYTE
 
 INCLUDE "settings.bas"

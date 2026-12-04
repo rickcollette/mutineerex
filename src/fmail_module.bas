@@ -6,7 +6,6 @@ DIM Blk(131) BYTE
 INCLUDE "areas_runtime.bas"
 INCLUDE "jobs_settings.bas"
 INCLUDE "job_state.bas"
-Q1 = USR(@BIND_AREA_STRINGS)
 
 DIM Pkt(409) BYTE, Route(312) BYTE
 DIM FPtr(207) WORD, FNode(7) WORD
@@ -35,18 +34,18 @@ ELSE
   ELSE
     CLOSE #1 : OPEN #1, 4, 0, "D1:FMAIL.RUN"
     IF ERR() = 1
-      INPUT #1, S$ : INPUT #1, Q6 : INPUT #1, Q5 : INPUT #1, Q4
+      INPUT #1, ScratchText : INPUT #1, Q6 : INPUT #1, Q5 : INPUT #1, Q4
     ELSE
-      S$ = ""
+      ScratchText = ""
     ENDIF
     CLOSE #1
-    IF S$ <> "MUTINREX FMAILRUN 1"
+    IF ScratchText <> "MUTINREX FMAILRUN 1"
       IF NOT FmailPrepareAll() THEN FmailGood = 0 : Q4 = 1
       SaveFmailPointers()
       Q6 = 1 : Q5 = -1
     ELSE
       IF Q5 = 2 AND LoadFmailPeer(Q6)
-        FileName$ = DataDrive$ : FileName$ =+ "INCOMING.DAT"
+        FileName = DataDrive$ : FileName =+ "INCOMING.DAT"
         IF NOT FmailImport() THEN FmailGood = 0 : Q4 = 1
       ELIF Q5 = 0
         FmailGood = 0 : Q4 = 1
@@ -57,7 +56,7 @@ ELSE
       CLOSE #1 : OPEN #1, 8, 0, "D1:FMAIL.RUN"
       PRINT #1; "MUTINREX FMAILRUN 1" : PRINT #1; Q6 : PRINT #1; Q5 : PRINT #1; Q4
       CLOSE #1
-      FileName$ = TextDrive$ : FileName$ =+ "fmnet.com"
+      FileName = TextDrive$ : FileName =+ "fmnet.com"
       Q1 = ResolveCachePath()
       RunModule(13)
     ENDIF
@@ -66,7 +65,7 @@ ELSE
 ENDIF
 Q1 = SaveJobState(Q4 OR FmailGood = 0)
 LocalMode = 0
-FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
+FileName = TextDrive$ : FileName =+ "wfcload.com"
 Q1 = ResolveCachePath()
 RunModule(1)
 

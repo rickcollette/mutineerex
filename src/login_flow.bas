@@ -49,7 +49,7 @@ FUNC LoginCaller()
       EXIT
     ENDIF
   LOOP
-  FileName$ = TextDrive$ : FileName$ =+ "WELC"
+  FileName = TextDrive$ : FileName =+ "WELC"
   IF ReadTextFile() = 1 THEN SendBuf(0)
   User = UserLogin()
   IF User = 0 THEN RETURN 0
@@ -57,13 +57,13 @@ FUNC LoginCaller()
   ' that unrelated registry/parser code out of LOGIN leaves the complete
   ' login image below EOS's mapped-cartridge ceiling.
   LogCaller()
-  FileName$ = TextDrive$ : FileName$ =+ "BULL"
+  FileName = TextDrive$ : FileName =+ "BULL"
   C = 0
   IF ReadTextFile() = 1 THEN C = SendBuf(1)
   IF C = 24
     XMode = NOT XMode
   ELIF User = 2
-    FileName$ = TextDrive$ : FileName$ =+ "NEWU"
+    FileName = TextDrive$ : FileName =+ "NEWU"
     ShowTextFile()
   ENDIF
   RETURN 1

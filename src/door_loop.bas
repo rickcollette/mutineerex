@@ -2,29 +2,29 @@
 ' DOORS.DAT records are KEY|LEVEL|NAME|PATH, one record per ATASCII line.
 
 FUNC ParseDoor()
-  Q1 = INSTR(S$, "|")
+  Q1 = INSTR(ScratchText, "|")
   IF Q1 <> 2 THEN RETURN 0
-  Q2 = PEEK(ADR(S$) + 1)
+  Q2 = PEEK(ADR(ScratchText) + 1)
   IF Q2 >= 97 AND Q2 <= 122 THEN Q2 = Q2 - 32
-  Marker$ = CHR$(Q2)
-  T$ = S$[Q1 + 1, 255]
-  Q1 = INSTR(T$, "|")
+  MessageMarker = CHR$(Q2)
+  TempText = ScratchText[Q1 + 1, 255]
+  Q1 = INSTR(TempText, "|")
   IF Q1 < 2 THEN RETURN 0
-  FileCategory = VAL(T$[1, Q1 - 1])
+  FileCategory = VAL(TempText[1, Q1 - 1])
   IF FileCategory < 1 OR FileCategory > 9 THEN RETURN 0
-  T$ = T$[Q1 + 1, 255]
-  Q1 = INSTR(T$, "|")
+  TempText = TempText[Q1 + 1, 255]
+  Q1 = INSTR(TempText, "|")
   IF Q1 < 2 THEN RETURN 0
-  BaseName$ = T$[1, Q1 - 1]
-  Spec$ = T$[Q1 + 1, 255]
-  IF BaseName$ = "" OR Spec$ = "" THEN RETURN 0
+  BaseName = TempText[1, Q1 - 1]
+  SpecText = TempText[Q1 + 1, 255]
+  IF BaseName = "" OR SpecText = "" THEN RETURN 0
   RETURN 1
 ENDFUNC
 
 FUNC OpenDoorCatalog()
-  FileName$ = DataDrive$ : FileName$ =+ "DOORS.DAT"
+  FileName = DataDrive$ : FileName =+ "DOORS.DAT"
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, FileName$
+  OPEN #FileCh, 4, 0, FileName
   RETURN ERR()
 ENDFUNC
 
@@ -41,11 +41,11 @@ FUNC ShowDoors()
     RETURN
   ENDIF
   DO
-    INPUT #FileCh, S$
+    INPUT #FileCh, ScratchText
     Code = ERR()
     IF Code <> 1 THEN EXIT
     IF ParseDoor() AND FileCategory <= UserLevel
-      PRINT #ModemCh; " ["; Marker$; "] "; BaseName$[1, 29]
+      PRINT #ModemCh; " ["; MessageMarker; "] "; BaseName[1, 29]
       INC Count
     ENDIF
   LOOP
@@ -59,10 +59,10 @@ FUNC FindDoor(CONST Key AS STRING)
   Code = OpenDoorCatalog()
   IF Code <> 1 THEN CLOSE #FileCh : RETURN 0
   DO
-    INPUT #FileCh, S$
+    INPUT #FileCh, ScratchText
     Code = ERR()
     IF Code <> 1 THEN EXIT
-    IF ParseDoor() AND Marker$ = Key
+    IF ParseDoor() AND MessageMarker = Key
       CLOSE #FileCh
       IF FileCategory > UserLevel THEN RETURN -1
       RETURN 1
@@ -73,8 +73,8 @@ FUNC FindDoor(CONST Key AS STRING)
 ENDFUNC
 
 FUNC ResolveDoorPath()
-  FileName$ = Spec$
-  IF INSTR(FileName$, ":") = 0 THEN FileName$ = "D1:" : FileName$ =+ Spec$
+  FileName = SpecText
+  IF INSTR(FileName, ":") = 0 THEN FileName = "D1:" : FileName =+ SpecText
   Q1 = ResolveCachePath()
   RETURN 1
 ENDFUNC
@@ -83,11 +83,11 @@ FUNC LaunchDoor()
   LOCAL Code
   ResolveDoorPath()
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, FileName$
+  OPEN #FileCh, 4, 0, FileName
   Code = ERR()
   CLOSE #FileCh
   IF Code <> 1
-    PRINT #ModemCh; "DOOR FILE NOT FOUND: "; FileName$
+    PRINT #ModemCh; "DOOR FILE NOT FOUND: "; FileName
     RETURN
   ENDIF
   RunModule(7)
@@ -102,15 +102,15 @@ FUNC DoorLoop()
     PRINT #ModemCh; "DOOR >";
     Il = 8
     GLine()
-    IF L$ <> ""
-      Q1 = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      Q1 = PEEK(ADR(LineText) + 1)
       IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
-      Marker$ = CHR$(Q1)
-      IF Marker$ = "X" THEN RETURN
-      IF Marker$ = "?"
+      MessageMarker = CHR$(Q1)
+      IF MessageMarker = "X" THEN RETURN
+      IF MessageMarker = "?"
         ShowDoors()
       ELSE
-        Found = FindDoor(Marker$)
+        Found = FindDoor(MessageMarker)
         IF Found = 1
           LaunchDoor()
         ELIF Found = -1

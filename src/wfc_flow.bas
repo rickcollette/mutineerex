@@ -19,7 +19,7 @@ FUNC WfcText(Column, Row, Width)
   FOR K = 0 TO Width - 1
     Inv = PEEK(P + K) & 128
     C = 32
-    IF K < LEN(T$) THEN C = PEEK(ADR(T$) + K + 1) & 127
+    IF K < LEN(TempText) THEN C = PEEK(ADR(TempText) + K + 1) & 127
     IF C >= 32 AND C < 96 THEN C = C - 32
     POKE P + K, C + Inv
   NEXT K
@@ -30,8 +30,8 @@ FUNC WfcLoadScreen()
   GRAPHICS 0
   POKE 82, 0 : POKE 83, 39 : POKE 752, 1
   POKE 705, $B8 : POKE 706, 0
-  FileName$ = DataDrive$ : FileName$ =+ "WFCVIEW.DAT"
-  CLOSE #FileCh : OPEN #FileCh, 4, 0, FileName$
+  FileName = DataDrive$ : FileName =+ "WFCVIEW.DAT"
+  CLOSE #FileCh : OPEN #FileCh, 4, 0, FileName
   Code = ERR()
   IF Code = 1
     FOR K = 0 TO 7
@@ -56,9 +56,9 @@ FUNC WfcLoadScreen()
   C = PEEK(RemmsSession + 154)
   IF C & 1 THEN DEC C
   POKE RemmsSession + 154, C
-  FileName$ = TextDrive$ : FileName$ =+ "WFC.SCR"
+  FileName = TextDrive$ : FileName =+ "WFC.SCR"
   St = ResolveCachePath()
-  OPEN #FileCh, 4, 0, FileName$
+  OPEN #FileCh, 4, 0, FileName
   Code = ERR()
   IF Code = 1
     BGET #FileCh, DPEEK(88), 960
@@ -76,39 +76,39 @@ ENDFUNC
 
 FUNC WfcClock()
   GetTime()
-  T$ = NowDate$ : WfcText(7, 5, 10)
-  T$ = NowTime$ : WfcText(24, 5, 8)
+  TempText = NowDate : WfcText(7, 5, 10)
+  TempText = NowTime : WfcText(24, 5, 8)
 ENDFUNC
 
 FUNC WfcRings()
-  T$ = STR$(PEEK(RemmsSession + 160))
-  T$ =+ "/" : T$ =+ STR$(PEEK(RemmsSession + 159))
+  TempText = STR$(PEEK(RemmsSession + 160))
+  TempText =+ "/" : TempText =+ STR$(PEEK(RemmsSession + 159))
   WfcText(25, 17, 3)
 ENDFUNC
 
 FUNC WfcState(State)
   Q2 = $48
-  T$ = "ERROR" : S$ = "ERROR - LOCAL LOGON AVAILABLE"
+  TempText = "ERROR" : ScratchText = "ERROR - LOCAL LOGON AVAILABLE"
   IF State = 0
-    T$ = "OFFLINE" : S$ = "OFFLINE - LOCAL LOGON ONLY"
+    TempText = "OFFLINE" : ScratchText = "OFFLINE - LOCAL LOGON ONLY"
   ELIF State = 1
-    T$ = "WAITING" : S$ = "WAITING FOR CALL" : Q2 = $1C
+    TempText = "WAITING" : ScratchText = "WAITING FOR CALL" : Q2 = $1C
   ELIF State = 2
-    T$ = "RINGING" : S$ = "RINGING" : Q2 = $28
+    TempText = "RINGING" : ScratchText = "RINGING" : Q2 = $28
   ELIF State = 3
-    T$ = "ANSWERING" : S$ = "ANSWERING CALL" : Q2 = $28
+    TempText = "ANSWERING" : ScratchText = "ANSWERING CALL" : Q2 = $28
   ELIF State = 4
-    T$ = "CONNECTED" : S$ = "CONNECTED - STARTING LOGIN" : Q2 = $C8
+    TempText = "CONNECTED" : ScratchText = "CONNECTED - STARTING LOGIN" : Q2 = $C8
   ELIF State = 5
-    T$ = "LOST" : S$ = "CARRIER LOST" : Q2 = $48
+    TempText = "LOST" : ScratchText = "CARRIER LOST" : Q2 = $48
   ENDIF
   WfcText(8, 16, 10)
-  T$ = S$ : WfcText(9, 22, 30)
+  TempText = ScratchText : WfcText(9, 22, 30)
   Q1 = USR(@WFC_STATUS_COLOR, Q2)
 ENDFUNC
 
 FUNC WfcAction(CONST Message AS STRING, Color)
-  T$ = Message : WfcText(9, 22, 30)
+  TempText = Message : WfcText(9, 22, 30)
   Q1 = USR(@WFC_STATUS_COLOR, Color)
 ENDFUNC
 
@@ -120,7 +120,7 @@ ENDFUNC
 
 FUNC WaitForCall()
   LOCAL Command, Ready, LastSecond, State
-  Lost = 0 : LocalMode = 0 : Name$ = "" : Addr$ = ""
+  Lost = 0 : LocalMode = 0 : NameText = "" : AddressText = ""
   UserLevel = 0 : UserNumber = 0 : ActiveBase = -2
   AMode = 32 : LMode = 0 : XMode = 0
   RemmsSetControls()

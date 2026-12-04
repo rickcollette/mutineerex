@@ -269,7 +269,7 @@ remms_put_impl
         sta remms_io_byte
         lda remms_mode
         beq remms_put_not_open
-        lda remms_r_open
+        jsr remms_r_ready
         beq remms_put_not_open
         lda remms_io_byte
         jmp remms_r_put_guarded
@@ -283,7 +283,7 @@ remms_put_not_open
 remms_remote_ready_no_carrier
         lda remms_mode
         beq remms_remote_not_ready
-        lda remms_r_open
+        jsr remms_r_ready
         beq remms_remote_not_ready
         lda remms_session_block+REMMS_S_ONLINE
         cmp #1
@@ -312,7 +312,7 @@ remms_remote_not_ready_zero
 ; modem-result tail. It uses the tracked non-hangup suspend/reopen path because
 ; the 850 cannot accept an SIO command while its concurrent stream is active.
 remms_connected_carrier_check
-        lda remms_r_open
+        jsr remms_r_ready
         beq remms_connected_stream_fail
         lda remms_public_physical_state
         cmp #REMMS_PHYS_OPEN

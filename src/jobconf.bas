@@ -1,5 +1,6 @@
 ' Standalone scheduled-job editor, kept out of CONFIG's tight EOS heap.
-DIM S$, In$
+DIM ScratchText AS STRING(40)
+DIM In$
 DIM St, Status, K
 INCLUDE "jobs_settings.bas"
 

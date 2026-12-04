@@ -43,18 +43,18 @@ FUNC NextDay()
   ENDIF
 ENDFUNC
 
-' Updates the clock and sets NowDate$ (MM/DD/20YY) and NowTime$ (HH:MM:SS)
+' Updates the clock and sets NowDate (MM/DD/20YY) and NowTime (HH:MM:SS)
 FUNC GetTime()
   UpdateClock()
-  NowDate$ = STR$(100 + Month)[2]
-  NowDate$ =+ "/"
-  NowDate$ =+ STR$(100 + Day)[2]
-  NowDate$ =+ "/"
-  NowDate$ =+ "20"
-  NowDate$ =+ STR$(100 + Year)[2]
-  NowTime$ = STR$(100 + Hour)[2]
-  NowTime$ =+ ":"
-  NowTime$ =+ STR$(100 + Minute)[2]
-  NowTime$ =+ ":"
-  NowTime$ =+ STR$(100 + Second)[2]
+  NowDate = STR$(100 + Month)[2]
+  NowDate =+ "/"
+  NowDate =+ STR$(100 + Day)[2]
+  NowDate =+ "/"
+  NowDate =+ "20"
+  NowDate =+ STR$(100 + Year)[2]
+  NowTime = STR$(100 + Hour)[2]
+  NowTime =+ ":"
+  NowTime =+ STR$(100 + Minute)[2]
+  NowTime =+ ":"
+  NowTime =+ STR$(100 + Second)[2]
 ENDFUNC

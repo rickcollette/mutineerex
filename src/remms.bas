@@ -113,15 +113,15 @@ FUNC RemmsLoadSession()
   LOCAL K, N
   N = PEEK(RemmsSession + 2)
   IF N > 40 THEN N = 40
-  Name$ = ""
+  NameText = ""
   FOR K = 0 TO N - 1
-    Name$ =+ CHR$(PEEK(RemmsSession + 3 + K))
+    NameText =+ CHR$(PEEK(RemmsSession + 3 + K))
   NEXT K
   N = PEEK(RemmsSession + 43)
   IF N > 40 THEN N = 40
-  Addr$ = ""
+  AddressText = ""
   FOR K = 0 TO N - 1
-    Addr$ =+ CHR$(PEEK(RemmsSession + 44 + K))
+    AddressText =+ CHR$(PEEK(RemmsSession + 44 + K))
   NEXT K
   AMode = PEEK(RemmsSession + 84)
   LMode = PEEK(RemmsSession + 85)
@@ -149,20 +149,20 @@ ENDFUNC
 
 FUNC RemmsSaveSession()
   LOCAL K, N
-  N = LEN(Name$)
+  N = LEN(NameText)
   IF N > 40 THEN N = 40
   POKE RemmsSession + 2, N
   FOR K = 0 TO 39
     Q1 = 0
-    IF K < N THEN Q1 = PEEK(ADR(Name$) + K + 1)
+    IF K < N THEN Q1 = PEEK(ADR(NameText) + K + 1)
     POKE RemmsSession + 3 + K, Q1
   NEXT K
-  N = LEN(Addr$)
+  N = LEN(AddressText)
   IF N > 40 THEN N = 40
   POKE RemmsSession + 43, N
   FOR K = 0 TO 39
     Q1 = 0
-    IF K < N THEN Q1 = PEEK(ADR(Addr$) + K + 1)
+    IF K < N THEN Q1 = PEEK(ADR(AddressText) + K + 1)
     POKE RemmsSession + 44 + K, Q1
   NEXT K
   POKE RemmsSession + 84, AMode
@@ -199,29 +199,41 @@ FUNC RemmsApplyRoute()
 ENDFUNC
 
 FUNC RunModule(App)
-  LOCAL K
-  T$ = "MODULE"
-  IF App = 1 THEN T$ = "WFC"
-  IF App = 3 THEN T$ = "MAINBBS"
-  IF App = 4 THEN T$ = "MESSAGE"
-  IF App = 5 THEN T$ = "FILES"
-  IF App = 6 THEN T$ = "DOORS"
-  IF App = 7 THEN T$ = BaseName$
-  IF App = 8 THEN T$ = "ATASCII EDITOR"
-  IF App = 9 THEN T$ = "E-MAIL"
-  IF App = 10 THEN T$ = "MESSAGE SAVE"
-  IF App = 11 THEN T$ = "SCHEDULED JOBS"
-  IF App = 12 THEN T$ = "EXPRESSNET FMAIL"
-  IF App = 13 THEN T$ = "EXPRESSNET LINK"
-  IF App = 14 THEN T$ = "MESSAGE ACTION"
-  IF App = 15 THEN T$ = "MESSAGE BASES"
+  LOCAL K, Code
+  TempText = "MODULE"
+  IF App = 1 THEN TempText = "WFC"
+  IF App = 3 THEN TempText = "MAINBBS"
+  IF App = 4 THEN TempText = "MESSAGE"
+  IF App = 5 THEN TempText = "FILES"
+  IF App = 6 THEN TempText = "DOORS"
+  IF App = 7 THEN TempText = BaseName
+  IF App = 8 THEN TempText = "ATASCII EDITOR"
+  IF App = 9 THEN TempText = "E-MAIL"
+  IF App = 10 THEN TempText = "MESSAGE SAVE"
+  IF App = 11 THEN TempText = "SCHEDULED JOBS"
+  IF App = 12 THEN TempText = "EXPRESSNET FMAIL"
+  IF App = 13 THEN TempText = "EXPRESSNET LINK"
+  IF App = 14 THEN TempText = "MESSAGE ACTION"
+  IF App = 15 THEN TempText = "MESSAGE BASES"
+  IF App = 16 THEN TempText = "FILE TRANSFER"
   NextApp = App
+  ' Application-owned handoff diagnostics occupy the final bytes of the
+  ' REMMS session extension.  They survive RUN and make a failed overlay
+  ' transition observable without depending on the outgoing image's heap.
+  POKE RemmsSession + 339, 10
+  POKE RemmsSession + 347, 0
+  POKE RemmsSession + 348, CurrentApp
+  POKE RemmsSession + 349, App
+  POKE RemmsSession + 350, 1
+  POKE RemmsSession + 351, 0
   RemmsSaveSession()
-  ' LOGIN must arrive directly at its terminal-negotiation prompt. Other
-  ' overlays retain visible feedback while RUN blocks in filesystem I/O.
-  IF App <> 2
+  POKE RemmsSession + 339, 11
+  ' LOGIN must arrive directly at its terminal-negotiation prompt, and the
+  ' caller's XMODEM/YMODEM program must see nothing before XFER's first
+  ' block. Other overlays retain visible feedback while RUN blocks in I/O.
+  IF App <> 2 AND App <> 16
     PRINT #ModemCh,
-    PRINT #ModemCh; "Preparing "; T$; "... ";
+    PRINT #ModemCh; "Preparing "; TempText; "... ";
     FOR K = 1 TO 12
       IF K MOD 4 = 1 THEN PUT #ModemCh, 124
       IF K MOD 4 = 2 THEN PUT #ModemCh, 47
@@ -232,14 +244,19 @@ FUNC RunModule(App)
     NEXT K
     PUT #ModemCh, 124
     PRINT #ModemCh,
-    PRINT #ModemCh; "Loading "; T$; " from "; FileName$; "..."
+    PRINT #ModemCh; "Loading "; TempText; " from "; FileName; "..."
     PAUSE 5
   ENDIF
-  IF SerialReady AND NOT LocalMode AND PEEK(RemmsSession + 87) = 1 THEN Q1 = RemmsSuspend()
+  ' RUN closes R:'s IOCB; REMMS records that as a released connected call
+  ' and the next module's first caller I/O reopens it.
+  POKE RemmsSession + 339, 13
   CLOSE #ModemCh
   CLOSE #KbdCh
   DPOKE 743, 16384
-  RUN FileName$
-  PRINT "CAN'T RUN "; FileName$; ", ERROR "; ERR()
+  POKE RemmsSession + 339, 14
+  RUN FileName RESULT Code
+  POKE RemmsSession + 339, 15
+  POKE RemmsSession + 347, Code
+  PRINT "CAN'T RUN "; FileName; ", ERROR "; Code
   END
 ENDFUNC

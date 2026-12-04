@@ -17,33 +17,32 @@ FUNC StoreMailLine(K, CONST Line AS STRING)
 ENDFUNC
 
 FUNC SetMailPath()
-  FileName$ = DataDrive$
-  FileName$ =+ "MAIL.DAT"
+  FileName = DataDrive$
+  FileName =+ "MAIL.DAT"
 ENDFUNC
 
 ' Opens a validated mailbox for reading and leaves the modem suspended.
 ' Creates the signature-only file on first use.
 FUNC OpenMailRead()
   SetMailPath()
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, FileName$
+  OPEN #FileCh, 4, 0, FileName
   St = ERR()
   IF St = 170
     CLOSE #FileCh
-    OPEN #FileCh, 8, 0, FileName$
+    OPEN #FileCh, 8, 0, FileName
     PRINT #FileCh; "MUTINREX MAIL 1"
     St = ERR()
     CLOSE #FileCh
     IF St = 1
-      OPEN #FileCh, 4, 0, FileName$
+      OPEN #FileCh, 4, 0, FileName
       St = ERR()
     ENDIF
   ENDIF
   IF St = 1
-    INPUT #FileCh, S$
+    INPUT #FileCh, ScratchText
     St = ERR()
-    IF S$ <> "MUTINREX MAIL 1" THEN St = 18
+    IF ScratchText <> "MUTINREX MAIL 1" THEN St = 18
   ENDIF
   IF St <> 1
     CLOSE #FileCh
@@ -57,32 +56,32 @@ ENDFUNC
 ' Reads one record. From is the numeric ID. With Body nonzero, its text is
 ' copied into MsgText; otherwise the body is consumed without retaining it.
 FUNC ReadMailRecord(Body)
-  INPUT #FileCh, Marker$
+  INPUT #FileCh, MessageMarker
   St = ERR()
   IF St <> 1 THEN RETURN 0
   INPUT #FileCh, From
-  INPUT #FileCh, From$
-  INPUT #FileCh, ToWho$
-  INPUT #FileCh, MDate$
-  INPUT #FileCh, MTime$
-  INPUT #FileCh, Subj$
+  INPUT #FileCh, FromName
+  INPUT #FileCh, ToName
+  INPUT #FileCh, MessageDate
+  INPUT #FileCh, MessageTime
+  INPUT #FileCh, SubjectText
   INPUT #FileCh, MsgLines
   St = ERR()
   IF St <> 1 OR From < 1 OR From > 9999 OR MsgLines < 1 OR MsgLines > 16 THEN St = 18 : RETURN 0
   FOR Q1 = 1 TO MsgLines
-    INPUT #FileCh, S$
-    IF Body THEN StoreMailLine(Q1, S$)
+    INPUT #FileCh, ScratchText
+    IF Body THEN StoreMailLine(Q1, ScratchText)
   NEXT Q1
   St = ERR()
   RETURN St = 1
 ENDFUNC
 
-' True when S$ equals Spec$, without regard to case.
+' True when ScratchText equals SpecText, without regard to case.
 FUNC MailTargetMatches()
-  IF LEN(S$) <> LEN(Spec$) THEN RETURN 0
-  FOR Q1 = 1 TO LEN(S$)
-    Q2 = PEEK(ADR(S$) + Q1)
-    Q3 = PEEK(ADR(Spec$) + Q1)
+  IF LEN(ScratchText) <> LEN(SpecText) THEN RETURN 0
+  FOR Q1 = 1 TO LEN(ScratchText)
+    Q2 = PEEK(ADR(ScratchText) + Q1)
+    Q3 = PEEK(ADR(SpecText) + Q1)
     IF Q2 >= 97 AND Q2 <= 122 THEN Q2 = Q2 - 32
     IF Q3 >= 97 AND Q3 <= 122 THEN Q3 = Q3 - 32
     IF Q2 <> Q3 THEN RETURN 0
@@ -90,27 +89,26 @@ FUNC MailTargetMatches()
   RETURN 1
 ENDFUNC
 
-' Resolves Spec$ to an active registered account and returns its canonical
-' registered spelling in ToWho$.
+' Resolves SpecText to an active registered account and returns its canonical
+' registered spelling in ToName.
 FUNC ValidateMailRecipient()
   BFlag = 0
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, UserFile$
+  OPEN #FileCh, 4, 0, UserFile
   IF ERR() = 1
-    INPUT #FileCh, S$
-    IF S$ = "MUTINREX USERS 2"
+    INPUT #FileCh, ScratchText
+    IF ScratchText = "MUTINREX USERS 2"
       DO
-        INPUT #FileCh, S$                 ' full name
-        IF ERR() <> 1 OR S$ = "*" THEN EXIT
-        INPUT #FileCh, S$                 ' handle
+        INPUT #FileCh, ScratchText                 ' full name
+        IF ERR() <> 1 OR ScratchText = "*" THEN EXIT
+        INPUT #FileCh, ScratchText                 ' handle
         Dir = MailTargetMatches()
-        IF Dir THEN ToWho$ = S$[1, 20]
-        INPUT #FileCh, T$                 ' city
-        INPUT #FileCh, T$                 ' password
+        IF Dir THEN ToName = ScratchText[1, 20]
+        INPUT #FileCh, TempText                 ' city
+        INPUT #FileCh, TempText                 ' password
         INPUT #FileCh, Q4                 ' access
         IF Dir AND Q4 >= 1 AND Q4 <= 9 THEN BFlag = 1
-        FOR Q1 = 1 TO 6 : INPUT #FileCh, T$ : NEXT Q1
+        FOR Q1 = 1 TO 6 : INPUT #FileCh, TempText : NEXT Q1
         IF BFlag THEN EXIT
       LOOP
     ENDIF
@@ -121,7 +119,7 @@ FUNC ValidateMailRecipient()
 ENDFUNC
 
 FUNC MailForMe()
-  S$ = ToWho$
+  ScratchText = ToName
   RETURN SameName()
 ENDFUNC
 
@@ -131,21 +129,21 @@ FUNC ListMailbox()
   BufLen = 0
   Upto = 0
   BFlag = 0
-  T$ = "PRIVATE E-MAIL FOR "
-  T$ =+ Name$
+  TempText = "PRIVATE E-MAIL FOR "
+  TempText =+ NameText
   BufAdd(1)
   DO
     IF NOT ReadMailRecord(0) THEN EXIT
-    IF Marker$ <> "*" AND MailForMe()
+    IF MessageMarker <> "*" AND MailForMe()
       INC Upto
-      IF Marker$ = "+" THEN INC BFlag
+      IF MessageMarker = "+" THEN INC BFlag
       IF Upto <= 100
-        IF Marker$ = "+" THEN T$ = "+" ELSE T$ = " "
-        T$ =+ STR$(10000 + From)[2]
-        T$ =+ " FROM:"
-        T$ =+ From$
-        T$ =+ "  "
-        T$ =+ Subj$
+        IF MessageMarker = "+" THEN TempText = "+" ELSE TempText = " "
+        TempText =+ STR$(10000 + From)[2]
+        TempText =+ " FROM:"
+        TempText =+ FromName
+        TempText =+ "  "
+        TempText =+ SubjectText
         BufAdd(1)
       ENDIF
     ENDIF
@@ -166,30 +164,30 @@ FUNC ReadMail()
   PRINT #ModemCh; "READ E-MAIL # >";
   Il = 4
   GLine()
-  IF L$ = "" THEN RETURN
-  Upto = VAL(L$)
+  IF LineText = "" THEN RETURN
+  Upto = VAL(LineText)
   BFlag = 0
   IF NOT OpenMailRead() THEN RETURN
   DO
     NOTE #FileCh, NoteSect, NoteByte
     IF NOT ReadMailRecord(1) THEN EXIT
-    IF From = Upto AND Marker$ <> "*" AND MailForMe() THEN BFlag = 1 : EXIT
+    IF From = Upto AND MessageMarker <> "*" AND MailForMe() THEN BFlag = 1 : EXIT
   LOOP
   CLOSE #FileCh
-  IF BFlag AND Marker$ = "+"
-    OPEN #FileCh, 12, 0, FileName$
+  IF BFlag AND MessageMarker = "+"
+    OPEN #FileCh, 12, 0, FileName
     POINT #FileCh, NoteSect, NoteByte
     PRINT #FileCh; "-"
     CLOSE #FileCh
   ENDIF
   OpenModem()
   IF NOT BFlag THEN PRINT #ModemCh; "E-MAIL NOT FOUND" : RETURN
-  T$ = "E-MAIL #" : T$ =+ STR$(Upto) : T$ =+ "  " : T$ =+ MDate$ : T$ =+ " " : T$ =+ MTime$
-  IF SendLine(T$) = 24 THEN RETURN
-  T$ = "FROM: " : T$ =+ From$
-  IF SendLine(T$) = 24 THEN RETURN
-  T$ = "SUBJ: " : T$ =+ Subj$
-  IF SendLine(T$) = 24 THEN RETURN
+  TempText = "E-MAIL #" : TempText =+ STR$(Upto) : TempText =+ "  " : TempText =+ MessageDate : TempText =+ " " : TempText =+ MessageTime
+  IF SendLine(TempText) = 24 THEN RETURN
+  TempText = "FROM: " : TempText =+ FromName
+  IF SendLine(TempText) = 24 THEN RETURN
+  TempText = "SUBJ: " : TempText =+ SubjectText
+  IF SendLine(TempText) = 24 THEN RETURN
   FOR K = 1 TO MsgLines
     IF SendLine($(ADR(MsgText) + (K - 1) * 121)) = 24 THEN RETURN
   NEXT K
@@ -199,8 +197,8 @@ FUNC DeleteMail()
   PRINT #ModemCh; "DELETE E-MAIL # >";
   Il = 4
   GLine()
-  IF L$ = "" THEN RETURN
-  Upto = VAL(L$)
+  IF LineText = "" THEN RETURN
+  Upto = VAL(LineText)
   PRINT #ModemCh; "DELETE E-MAIL "; Upto;
   IF NOT YesNo() THEN RETURN
   BFlag = 0
@@ -208,11 +206,11 @@ FUNC DeleteMail()
   DO
     NOTE #FileCh, NoteSect, NoteByte
     IF NOT ReadMailRecord(0) THEN EXIT
-    IF From = Upto AND Marker$ <> "*" AND MailForMe() THEN BFlag = 1 : EXIT
+    IF From = Upto AND MessageMarker <> "*" AND MailForMe() THEN BFlag = 1 : EXIT
   LOOP
   CLOSE #FileCh
   IF BFlag
-    OPEN #FileCh, 12, 0, FileName$
+    OPEN #FileCh, 12, 0, FileName
     POINT #FileCh, NoteSect, NoteByte
     PRINT #FileCh; "*"
     St = ERR()
@@ -231,8 +229,8 @@ ENDFUNC
 ' Appends the outgoing envelope and MsgText body, assigning the next global
 ' four-digit mail ID. Deleted IDs are never reused.
 FUNC AppendMail()
-  Spec$ = ToWho$
-  T$ = Subj$
+  SpecText = ToName
+  TempText = SubjectText
   Q5 = 0
   IF NOT OpenMailRead() THEN RETURN 0
   DO
@@ -247,19 +245,19 @@ FUNC AppendMail()
     RETURN 0
   ENDIF
   INC Q5
-  From$ = Name$
-  ToWho$ = Spec$
-  Subj$ = T$
+  FromName = NameText
+  ToName = SpecText
+  SubjectText = TempText
   GetTime()
-  OPEN #FileCh, 12, 0, FileName$
+  OPEN #FileCh, 12, 0, FileName
   POINT #FileCh, NoteSect, NoteByte
   PRINT #FileCh; "+"
   PRINT #FileCh; Q5
-  PRINT #FileCh; From$
-  PRINT #FileCh; ToWho$
-  PRINT #FileCh; NowDate$
-  PRINT #FileCh; NowTime$
-  PRINT #FileCh; Subj$
+  PRINT #FileCh; FromName
+  PRINT #FileCh; ToName
+  PRINT #FileCh; NowDate
+  PRINT #FileCh; NowTime
+  PRINT #FileCh; SubjectText
   PRINT #FileCh; MsgLines
   FOR Q1 = 1 TO MsgLines
     PRINT #FileCh; $(ADR(MsgText) + (Q1 - 1) * 121)
@@ -271,35 +269,35 @@ FUNC AppendMail()
     PRINT #ModemCh; "E-MAIL SAVE ERROR "; St
     RETURN 0
   ENDIF
-  PRINT #LogCh; "E-MAIL #"; Q5; " FROM "; Name$; " TO "; ToWho$
+  PrinterOwn()
+  PRINT #LogCh; "E-MAIL #"; Q5; " FROM "; NameText; " TO "; ToName
   LogCheck()
-  Q1 = UpdateUserStatistic(Name$, 2)
-  Q1 = UpdateUserStatistic(ToWho$, 3)
+  Q1 = UpdateUserStatistic(NameText, 2)
+  Q1 = UpdateUserStatistic(ToName, 3)
   PRINT #ModemCh; "E-MAIL SENT AS #"; Q5
   RETURN 1
 ENDFUNC
 
 FUNC StartMailEditor()
-  FileName$ = DataDrive$
-  FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
+  FileName = DataDrive$
+  FileName =+ "MSGEDIT.TMP"
   CLOSE #FileCh
-  XIO 33, #FileCh, 0, 0, FileName$
-  OPEN #FileCh, 8, 0, FileName$
+  XIO 33, #FileCh, 0, 0, FileName
+  OPEN #FileCh, 8, 0, FileName
   PRINT #FileCh; "MUTINREX EDIT 2"
   PRINT #FileCh; "EDIT"
   PRINT #FileCh; 9
   PRINT #FileCh; 0
   PRINT #FileCh; ""
-  PRINT #FileCh; Subj$
-  PRINT #FileCh; Name$
-  PRINT #FileCh; ToWho$
+  PRINT #FileCh; SubjectText
+  PRINT #FileCh; NameText
+  PRINT #FileCh; ToName
   PRINT #FileCh; 0
   St = ERR()
   CLOSE #FileCh
   OpenModem()
   IF St <> 1 THEN PRINT #ModemCh; "CAN'T START EDITOR, ERROR "; St : RETURN
-  FileName$ = TextDrive$ : FileName$ =+ "fse.com"
+  FileName = TextDrive$ : FileName =+ "fse.com"
   Q1 = ResolveCachePath()
   RunModule(8)
 ENDFUNC
@@ -313,8 +311,8 @@ FUNC AddMailLines()
     IF MsgLines > 16 THEN EXIT
     PRINT #ModemCh; MsgLines; " ";
     GLine()
-    IF L$ = "" THEN EXIT
-    StoreMailLine(MsgLines, L$)
+    IF LineText = "" THEN EXIT
+    StoreMailLine(MsgLines, LineText)
   LOOP
   DEC MsgLines
 ENDFUNC
@@ -323,15 +321,15 @@ FUNC SendMail()
   PRINT #ModemCh; "SEND TO USER >";
   Il = 40
   GLine()
-  IF L$ = "" THEN RETURN
-  Spec$ = L$
+  IF LineText = "" THEN RETURN
+  SpecText = LineText
   IF NOT ValidateMailRecipient() THEN PRINT #ModemCh; "ACTIVE USER NOT FOUND" : RETURN
   PRINT #ModemCh; "SUBJECT >";
   Il = 33
   GLine()
-  IF L$ = "" THEN RETURN
-  Subj$ = L$
-  From$ = Name$
+  IF LineText = "" THEN RETURN
+  SubjectText = LineText
+  FromName = NameText
   MsgLines = 0
   IF AMode OR LocalMode
     StartMailEditor()
@@ -346,61 +344,56 @@ ENDFUNC
 
 ' Completes or resumes an FSE handoff addressed back to app 9.
 FUNC ResumeMailEditor()
-  FileName$ = DataDrive$
-  FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
+  FileName = DataDrive$
+  FileName =+ "MSGEDIT.TMP"
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, FileName$
+  OPEN #FileCh, 4, 0, FileName
   St = ERR()
-  IF St = 170 THEN CLOSE #FileCh : OpenModem() : RETURN 0
-  INPUT #FileCh, S$
-  INPUT #FileCh, Spec$
+  IF St = 170 THEN CLOSE #FileCh : RETURN 0
+  INPUT #FileCh, ScratchText
+  INPUT #FileCh, SpecText
   INPUT #FileCh, Q4
   St = ERR()
-  IF St <> 1 OR S$ <> "MUTINREX EDIT 2" OR Q4 <> 9
+  IF St <> 1 OR ScratchText <> "MUTINREX EDIT 2" OR Q4 <> 9
     CLOSE #FileCh
-    XIO 33, #FileCh, 0, 0, FileName$
-    OpenModem()
+    XIO 33, #FileCh, 0, 0, FileName
     PRINT #ModemCh; "EDITOR DRAFT ERROR"
     RETURN 1
   ENDIF
-  IF Spec$ = "EDIT"
+  IF SpecText = "EDIT"
     CLOSE #FileCh
-    OpenModem()
-    FileName$ = TextDrive$ : FileName$ =+ "fse.com"
+    FileName = TextDrive$ : FileName =+ "fse.com"
     Q1 = ResolveCachePath()
     RunModule(8)
   ENDIF
-  IF Spec$ = "ABORT"
+  IF SpecText = "ABORT"
     CLOSE #FileCh
-    XIO 33, #FileCh, 0, 0, FileName$
-    OpenModem()
+    XIO 33, #FileCh, 0, 0, FileName
     PRINT #ModemCh; "E-MAIL ABORTED"
     RETURN 1
   ENDIF
   INPUT #FileCh, NoteSect
-  INPUT #FileCh, MsgNo$
-  INPUT #FileCh, Subj$
-  INPUT #FileCh, From$
-  INPUT #FileCh, ToWho$
+  INPUT #FileCh, MessageNumberText
+  INPUT #FileCh, SubjectText
+  INPUT #FileCh, FromName
+  INPUT #FileCh, ToName
   INPUT #FileCh, MsgLines
-  IF Spec$ <> "SAVE" OR MsgLines < 1 OR MsgLines > 16
+  IF SpecText <> "SAVE" OR MsgLines < 1 OR MsgLines > 16
     St = 18
   ELSE
     FOR Q1 = 1 TO MsgLines
-      INPUT #FileCh, S$
-      StoreMailLine(Q1, S$)
+      INPUT #FileCh, ScratchText
+      StoreMailLine(Q1, ScratchText)
     NEXT Q1
     St = ERR()
   ENDIF
   CLOSE #FileCh
-  FileName$ = DataDrive$
-  FileName$ =+ "MSGEDIT.TMP"
-  XIO 33, #FileCh, 0, 0, FileName$
-  OpenModem()
-  S$ = From$
+  FileName = DataDrive$
+  FileName =+ "MSGEDIT.TMP"
+  XIO 33, #FileCh, 0, 0, FileName
+  ScratchText = FromName
   IF St <> 1 OR NOT SameName() THEN PRINT #ModemCh; "EDITOR DRAFT ERROR" : RETURN 1
-  Spec$ = ToWho$
+  SpecText = ToName
   IF NOT ValidateMailRecipient() THEN PRINT #ModemCh; "RECIPIENT IS NO LONGER ACTIVE" : RETURN 1
   Q1 = AppendMail()
   RETURN 1
@@ -415,8 +408,8 @@ FUNC MailLoop()
     ' Read through RETURN so the next prompt cannot consume this command's EOL.
     Il = 120
     GLine()
-    IF L$ <> ""
-      Q1 = PEEK(ADR(L$) + 1)
+    IF LineText <> ""
+      Q1 = PEEK(ADR(LineText) + 1)
       IF Q1 >= 97 AND Q1 <= 122 THEN Q1 = Q1 - 32
       IF Q1 = 76
         ListMailbox()

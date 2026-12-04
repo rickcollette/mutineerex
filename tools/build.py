@@ -13,6 +13,7 @@ Usage:  python tools/build.py [--no-disk]
   build/FMAIL.XEX          ExpressNet packet preparation/import
   build/FMNET.XEX          ExpressNet link transport
   build/FILES.XEX          file bases
+  build/XFER.XEX           native XMODEM/YMODEM transfer runner for FILES
   build/DOORS.XEX          door catalog and launcher
   build/BJACK.XEX          blackjack game door
   build/SLOTS.XEX          three-reel slot-machine door
@@ -31,6 +32,9 @@ Usage:  python tools/build.py [--no-disk]
   build/INIT.XEX           one-time board initialization
   disk/mutinrex-eos-v<VERSION>.atr  exOS work disk (native EOSFS v2 format)
   disk/mutinrex-sdx-v<VERSION>.atr  SpartaDOS X work disk (SDFS 2.1 format)
+
+Only the SDX image is built by default while EOS work is paused; set
+MUTINEER_PLATFORMS=eos,sdx to build both (see tools/platforms.py).
 
 The programs use lowercase .com names on the case-sensitive EOSFS disk. EOS
 loads exactly one R: backend from eossys.sys with DEVICE, then eosauto.bat
@@ -324,33 +328,35 @@ FILES_ARRAY_BYTES = 7
 FILES_MIN_BUFFER_BYTES = 0
 FILES_HEAP_SAFETY = 64
 # Modules that load the native XMODEM/YMODEM overlay at $8900 over their own
-# memory (see LoadTransferOverlay and FMNET).
-OVERLAY_LOADERS = ("src/files_module.bas", "src/fmnet_module.bas")
+# memory (see src/xfer_run.bas and FMNET).
+OVERLAY_LOADERS = ("src/xfer_module.bas", "src/fmnet_module.bas")
+OVERLAY_HEAP_SAFETY = 256
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import atascii  # noqa: E402
+import platforms  # noqa: E402
 import sdfs  # noqa: E402
 import wfc_screen  # noqa: E402
 
 PROGRAMS = [
-    ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/fixed_strings.asm", "src/wfc_display.asm"]),
-    ("src/wfc_old.bas", "build/WFCOLD.XEX", "wfcold.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/fixed_strings.asm"]),
-    ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/fixed_strings.asm"]),
-    ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/msgops_module.bas", "build/MSGOPS.XEX", "msgops.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/mbase_module.bas", "build/MBASE.XEX", "mbase.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/msgsave_module.bas", "build/MSGSAVE.XEX", "msgsave.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/mail_module.bas", "build/MAIL.XEX", "mail.com", ["src/fixed_strings.asm"]),
-    ("src/fse_module.bas", "build/FSE.XEX", "fse.com", ["src/fixed_strings.asm"]),
-    ("src/jobs_module.bas", "build/JOBS.XEX", "jobs.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/fmail_module.bas", "build/FMAIL.XEX", "fmail.com", ["src/fixed_strings.asm", "src/fixed_area_strings.asm"]),
-    ("src/fmnet_module.bas", "build/FMNET.XEX", "fmnet.com", ["src/fixed_strings.asm"]),
+    ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/runtime_support.asm", "src/wfc_display.asm"]),
+    ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/runtime_support.asm"]),
+    ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/runtime_support.asm"]),
+    ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/runtime_support.asm"]),
+    ("src/msgops_module.bas", "build/MSGOPS.XEX", "msgops.com", ["src/runtime_support.asm"]),
+    ("src/mbase_module.bas", "build/MBASE.XEX", "mbase.com", ["src/runtime_support.asm"]),
+    ("src/msgsave_module.bas", "build/MSGSAVE.XEX", "msgsave.com", ["src/runtime_support.asm"]),
+    ("src/mail_module.bas", "build/MAIL.XEX", "mail.com", ["src/runtime_support.asm"]),
+    ("src/fse_module.bas", "build/FSE.XEX", "fse.com", ["src/runtime_support.asm"]),
+    ("src/jobs_module.bas", "build/JOBS.XEX", "jobs.com", ["src/runtime_support.asm"]),
+    ("src/fmail_module.bas", "build/FMAIL.XEX", "fmail.com", ["src/runtime_support.asm"]),
+    ("src/fmnet_module.bas", "build/FMNET.XEX", "fmnet.com", ["src/runtime_support.asm"]),
     ("src/wfcload.bas", "build/WFCLOAD.XEX", "wfcload.com", []),
-    ("src/files_module.bas", "build/FILES.XEX", "files.com", ["src/files_fixed_strings.asm"]),
-    ("src/doors_module.bas", "build/DOORS.XEX", "doors.com", ["src/fixed_strings.asm"]),
-    ("src/door_blackjack.bas", "build/BJACK.XEX", "bjack.com", ["src/fixed_strings.asm"]),
-    ("src/door_slots.bas", "build/SLOTS.XEX", "slots.com", ["src/fixed_strings.asm"]),
+    ("src/files_module.bas", "build/FILES.XEX", "files.com", ["src/runtime_support.asm"]),
+    ("src/xfer_module.bas", "build/XFER.XEX", "xfer.com", ["src/runtime_support.asm"]),
+    ("src/doors_module.bas", "build/DOORS.XEX", "doors.com", ["src/runtime_support.asm"]),
+    ("src/door_blackjack.bas", "build/BJACK.XEX", "bjack.com", ["src/runtime_support.asm"]),
+    ("src/door_slots.bas", "build/SLOTS.XEX", "slots.com", ["src/runtime_support.asm"]),
     ("src/rdconf.bas", "build/RDCONF.XEX", "rdconf.com", ["src/rdconf_strings.asm"]),
     ("src/config.bas", "build/CONFIG.XEX", "config.com", ["src/config_strings.asm"]),
     ("src/userconf.bas", "build/USERCONF.XEX", "userconf.com", ["src/userconf_strings.asm"]),
@@ -393,8 +399,8 @@ EOS_SYSTEM_FILES = [
 EOS_PLATFORM_MARKER = ("EOS.ENV", b"MUTINREX EOS 1\x9b")
 SDX_PLATFORM_MARKER = ("SDX.ENV", b"MUTINREX SDX 1\x9b")
 RAMCACHE_SESSION_PROGRAMS = (
-    "wfcload.com", "login.com", "mainbbs.com", "message.com", "msgsave.com",
-    "mail.com", "fse.com", "files.com",
+    "wfcload.com", "login.com", "mainbbs.com", "message.com", "mbase.com",
+    "msgops.com", "msgsave.com", "mail.com", "fse.com", "files.com",
 )
 RAMCACHE_SESSION_SCREENS = tuple(name for name in SCREENS if name != "WFC")
 
@@ -448,6 +454,16 @@ def path(rel):
     return os.path.join(ROOT, *rel.split("/"))
 
 
+def audit_atascii_screen(name, data):
+    """Reject lossy screen conversion and stray terminal ESC bytes."""
+    if b"\x1b" in data:
+        sys.exit("ATASCII screen %s contains unintended ESC ($1B) bytes" % name)
+    editable = atascii.to_text(data)
+    if atascii.to_atari(editable) != data:
+        sys.exit("ATASCII screen %s does not survive an editable round trip" %
+                 name)
+
+
 def toolkit_file(name):
     """Read one file from the exOS release's native EOSFS toolkit disk."""
     volume = sdfs.Volume(path(EOS_TOOLKIT))
@@ -496,8 +512,13 @@ def compile_program(src, out, modules):
                 "-no-ext"]
     if src == "src/files_module.bas":
         # FILES runs with EOS.car mapped; keep its linked data and heap below
-        # the mapped-memory ceiling.
-        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP, "-no-native"]
+        # the mapped-memory ceiling. Its bounded BLOB/string storage fits only
+        # without extended bytecode, so select that layout directly instead of
+        # accepting the compiler's failed-link fallback.
+        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP, "-no-native", "-no-ext"]
+    if src == "src/xfer_module.bas":
+        # XFER runs from FILES with EOS.car mapped.
+        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP]
     if src in ("src/jobs_module.bas", "src/fmail_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
@@ -534,7 +555,7 @@ def compile_program(src, out, modules):
                "build/LOGIN.XEX", "build/MAINBBS.XEX",
                "build/RDCONF.XEX", "build/MSGOPS.XEX", "build/MBASE.XEX",
                "build/FMNET.XEX", "build/MESSAGE.XEX", "build/FMAIL.XEX",
-               "build/FILES.XEX"):
+               "build/FILES.XEX", "build/XFER.XEX"):
         cmd.append("-g")
     # exBASIC 1.2 reports linked regions, bounded buffers, and true call
     # frames.  Keep one beside every executable so size regressions and
@@ -580,30 +601,30 @@ def verify_files_heap(out):
 
 
 def audit_overlay_clearance(src, out):
-    """Keep live module data out of the transfer overlay's load area.
+    """Keep the whole loading module out of the transfer overlay's area.
 
-    The overlay is read into $8900-$9C1F while the module is resident. Its
-    variables and persistent fixed strings must end below $8900; only the
-    per-command scratch buffers from FIXED_STRING_SCRATCH upward (and the
-    heap above them) may be overwritten. Otherwise a download or upload
-    silently replaces FileName$, SystemFile$ and friends with overlay code.
+    The overlay is read into $8900-$9C1F while the module is still running,
+    so its code, data and the heap it needs (from EXB_FREE: the largest call
+    frame plus OVERLAY_HEAP_SAFETY) must all end below $8900. exBASIC 1.2.5
+    links code above data, so checking data alone is not enough: FILES once
+    overwrote its own loader this way, which is why transfers run in XFER.
     """
     label_file = os.path.splitext(path(out))[0] + ".lbl"
     with open(label_file, encoding="ascii") as f:
         labels = f.read()
-    found = {}
-    for name in ("FIXED_STRING_SCRATCH", "EXB_FREE"):
-        match = re.search(r"^al\s+([0-9A-Fa-f]+)\s+\.%s$" % name,
-                          labels, re.MULTILINE)
-        if match is None:
-            sys.exit("cannot audit overlay clearance (%s): %s" % (name, src))
-        found[name] = int(match.group(1), 16)
-    scratch = found["FIXED_STRING_SCRATCH"]
-    print("  overlay clearance: live data ends $%04X (%d bytes below $%04X)"
-          % (scratch, XFER_OVERLAY_BASE - scratch, XFER_OVERLAY_BASE))
-    if scratch > XFER_OVERLAY_BASE:
-        sys.exit("%s: live data reaches $%04X, inside the transfer overlay "
-                 "at $%04X" % (src, scratch, XFER_OVERLAY_BASE))
+    match = re.search(r"^al\s+([0-9A-Fa-f]+)\s+\.EXB_FREE$",
+                      labels, re.MULTILINE)
+    if match is None:
+        sys.exit("cannot audit overlay clearance (EXB_FREE): %s" % src)
+    image_end = int(match.group(1), 16)
+    max_frame = report_max_frame(os.path.splitext(out)[0] + ".mem")
+    needed = image_end + max_frame + OVERLAY_HEAP_SAFETY
+    print("  overlay clearance: image ends $%04X, heap needs to $%04X "
+          "(%d bytes below $%04X)"
+          % (image_end, needed, XFER_OVERLAY_BASE - needed, XFER_OVERLAY_BASE))
+    if needed > XFER_OVERLAY_BASE:
+        sys.exit("%s: code, data and heap reach $%04X, inside the transfer "
+                 "overlay at $%04X" % (src, needed, XFER_OVERLAY_BASE))
 
 
 def assemble(source, output, defines=()):
@@ -715,13 +736,15 @@ def verify_remms_locator():
     resident_end = labels["REMMS_END"]
     if locator != 0x3EB0 or text_file != locator + 17:
         sys.exit("REMMS resident locator/text-file entry moved")
-    if text_file_end != resident_end:
-        sys.exit("REMMS text-file service is not the final resident service")
+    # The D: ownership wrapper (remms_disk.asm) follows the text service.
+    if text_file_end > resident_end:
+        sys.exit("REMMS text-file service extends past the resident end")
     if resident_end > 0x4000:
         sys.exit("REMMS resident locator overlaps the $4000 module region")
     print("  resident locator: $%04X; text service: $%04X-$%04X; "
-          "module gap: %d bytes" %
-          (locator, text_file, text_file_end - 1, 0x4000 - resident_end))
+          "D: wrapper to $%04X; module gap: %d bytes" %
+          (locator, text_file, text_file_end - 1, resident_end - 1,
+           0x4000 - resident_end))
 
 
 def report_max_frame(report_path):
@@ -975,12 +998,17 @@ def main():
         dest = os.path.join(stage, name + ".ATA")
         template = path("text/" + name + ".ata.txt")
         if os.path.exists(template):
-            with open(template, encoding="ascii") as f, open(dest, "wb") as g:
-                g.write(atascii.to_atari(f.read()))
+            with open(template, encoding="ascii") as f:
+                ata_data = atascii.to_atari(f.read())
         else:
-            with open(path("text/" + name + ".ata"), "rb") as f, open(dest, "wb") as g:
-                g.write(f.read())
+            with open(path("text/" + name + ".ata"), "rb") as f:
+                ata_data = f.read()
+        audit_atascii_screen(name + ".ATA", ata_data)
+        with open(dest, "wb") as g:
+            g.write(ata_data)
         files.append(dest)
+    if any(name.upper().endswith(".ATS") for name in os.listdir(stage)):
+        sys.exit("obsolete .ATS screen emitted; release screens must use .ATA")
     dest = os.path.join(stage, "WFC.SCR")
     build_wfc_template(dest)
     files.append(dest)
@@ -1022,13 +1050,17 @@ def main():
     contents["RAMCACHE.CFG"] = ramcache_default("O:")
     contents[EOS_PLATFORM_MARKER[0]] = EOS_PLATFORM_MARKER[1]
 
-    eos_atr = path(EOS_ATR_RELATIVE_PATH)
-    print("> " + EOS_ATR_RELATIVE_PATH)
-    sdfs.build(eos_atr, DISK_SECTORS, DISK_SECTOR_SIZE, contents,
-               volname=VOLUME_NAME, eosfs=True)
-    if os.path.getsize(eos_atr) != ATR_SIZE:
-        sys.exit("wrong EOS ATR size after template build")
-    audit_packaged_branding(eos_atr, True)
+    enabled = platforms.enabled()
+    keep = set()
+    if "eos" in enabled:
+        eos_atr = path(EOS_ATR_RELATIVE_PATH)
+        print("> " + EOS_ATR_RELATIVE_PATH)
+        sdfs.build(eos_atr, DISK_SECTORS, DISK_SECTOR_SIZE, contents,
+                   volname=VOLUME_NAME, eosfs=True)
+        if os.path.getsize(eos_atr) != ATR_SIZE:
+            sys.exit("wrong EOS ATR size after template build")
+        audit_packaged_branding(eos_atr, True)
+        keep.add(os.path.abspath(eos_atr))
 
     sdx_contents = {}
     eos_only = {name for name, _ in EOS_SYSTEM_FILES}
@@ -1043,18 +1075,19 @@ def main():
         with open(path(source_name), "rb") as source:
             sdx_contents[disk_name] = source.read()
     audit_sdx_ramcache_default(sdx_contents)
-    sdx_atr = path(SDX_ATR_RELATIVE_PATH)
-    print("> " + SDX_ATR_RELATIVE_PATH)
-    sdfs.build(sdx_atr, DISK_SECTORS, DISK_SECTOR_SIZE, sdx_contents,
-               volname=VOLUME_NAME, eosfs=False)
-    if os.path.getsize(sdx_atr) != ATR_SIZE:
-        sys.exit("wrong SDX ATR size after template build")
-    audit_packaged_branding(sdx_atr, False)
+    if "sdx" in enabled:
+        sdx_atr = path(SDX_ATR_RELATIVE_PATH)
+        print("> " + SDX_ATR_RELATIVE_PATH)
+        sdfs.build(sdx_atr, DISK_SECTORS, DISK_SECTOR_SIZE, sdx_contents,
+                   volname=VOLUME_NAME, eosfs=False)
+        if os.path.getsize(sdx_atr) != ATR_SIZE:
+            sys.exit("wrong SDX ATR size after template build")
+        audit_packaged_branding(sdx_atr, False)
+        keep.add(os.path.abspath(sdx_atr))
 
-    # A versioned build is a complete two-image release.  Remove older ATRs
-    # only after both current images have been built and audited successfully,
-    # so disk/ cannot misleadingly contain stale release candidates.
-    keep = {os.path.abspath(eos_atr), os.path.abspath(sdx_atr)}
+    # A versioned build is complete for its enabled platforms. Remove older
+    # ATRs (and a disabled platform's image) only after every enabled image
+    # has been built and audited, so disk/ holds no stale release candidates.
     for name in os.listdir(path("disk")):
         if not re.fullmatch(r"mutinrex-(?:(?:eos|sdx)-)?v[0-9]+\.[0-9]+\.[0-9]+\.atr",
                             name, re.IGNORECASE):

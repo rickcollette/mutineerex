@@ -6,23 +6,23 @@ FUNC AppendImportedMessage(Base)
   NRec = BufLen / 40
   IF BufLen + 40 > BufSize THEN St = 18 : RETURN 0
   INC HMsg : IF HMsg > 9999 THEN HMsg = 1
-  MsgNo$ = STR$(10000 + HMsg)[2]
-  CLOSE #1 : OPEN #1, 12, 0, MDF$
+  MessageNumberText = STR$(10000 + HMsg)[2]
+  CLOSE #1 : OPEN #1, 12, 0, MessageDataFile
   St = ERR() : IF St <> 1 THEN CLOSE #1 : RETURN 0
   POINT #1, MSect, MByte : NOTE #1, Sect, Bt
-  PRINT #1; MsgNo$ : PRINT #1; Subj$ : PRINT #1; MDate$
-  PRINT #1; MTime$ : PRINT #1; From$ : PRINT #1; ToWho$
+  PRINT #1; MessageNumberText : PRINT #1; SubjectText : PRINT #1; MessageDate
+  PRINT #1; MessageTime : PRINT #1; FromName : PRINT #1; ToName
   PRINT #1; MsgLines
   FOR I = 1 TO MsgLines : PRINT #1; $(ADR(MsgText) + (I - 1) * 121) : NEXT I
   Code = ERR() : NOTE #1, MSect, MByte : CLOSE #1
   IF Code <> 1 THEN St = Code : RETURN 0
   P = ADR(Buf) + NRec * 40
-  MOVE ADR(MsgNo$) + 1, P, 4 : MSET P + 4, 33, 32
-  MOVE ADR(Subj$) + 1, P + 4, LEN(Subj$)
+  MOVE ADR(MessageNumberText) + 1, P, 4 : MSET P + 4, 33, 32
+  MOVE ADR(SubjectText) + 1, P + 4, LEN(SubjectText)
   I = (Sect & $7FFF) / 256 : IF Sect < 0 THEN I = I + 128
   POKE P + 37, I : POKE P + 38, Sect & 255 : POKE P + 39, Bt
   BufLen = BufLen + 40
-  CLOSE #1 : OPEN #1, 8, 0, MIF$
+  CLOSE #1 : OPEN #1, 8, 0, MessageIndexFile
   IF ERR() = 1 THEN BPUT #1, ADR(Buf), BufLen
   St = ERR() : CLOSE #1
   IF St <> 1 THEN RETURN 0
@@ -39,10 +39,10 @@ FUNC SkipPacketBytes(N)
 ENDFUNC
 
 FUNC FmailImport()
-  Prompt$ = L$[1, 26]
+  PromptText = LineText[1, 26]
   ' Keep the inbound packet on its own IOCB. AppendImportedMessage uses #1
   ' for the destination base's index/data files and closes it as it works.
-  CLOSE #3 : OPEN #3, 4, 0, FileName$
+  CLOSE #3 : OPEN #3, 4, 0, FileName
   Code = ERR()
   IF Code = 170 THEN CLOSE #3 : RETURN 1
   IF Code <> 1 THEN CLOSE #3 : RETURN 0
@@ -81,15 +81,15 @@ FUNC FmailImport()
     Dir = Dir + RecLen + 4
     RemoteBase = Pkt(3) : Dest = -1
     IF RemoteBase >= 1 AND RemoteBase <= 26
-      N = PEEK(ADR(Prompt$) + RemoteBase)
+      N = PEEK(ADR(PromptText) + RemoteBase)
       IF N >= 97 AND N <= 122 THEN N = N - 32
       IF N >= 65 AND N <= 90 THEN Dest = N - 65
     ENDIF
     IF Dest >= 0 AND JobSetting(6) AND NOT (BasePresent(Dest) & 2) THEN Dest = -1
     IF Dest >= 0 AND NOT NodeInPacket(JobSetting(5))
-      ReadPacketString(4, 25) : Subj$ = S$
-      ReadPacketString(30, 20) : From$ = S$
-      ReadPacketString(51, 20) : ToWho$ = S$
+      ReadPacketString(4, 25) : SubjectText = ScratchText
+      ReadPacketString(30, 20) : FromName = ScratchText
+      ReadPacketString(51, 20) : ToName = ScratchText
       ReadPacketString(72, 10) : NativeTime()
       ReadPacketString(83, 13) : NativeDate()
       NewNo = AppendImportedMessage(Dest)
@@ -108,8 +108,8 @@ FUNC FmailImport()
   CLOSE #3
   IF Code = 136 THEN Code = 1
   IF Code = 1
-    FileName$ = DataDrive$ : FileName$ =+ "INCOMING.DAT"
-    XIO 33, #1, 0, 0, FileName$
+    FileName = DataDrive$ : FileName =+ "INCOMING.DAT"
+    XIO 33, #1, 0, 0, FileName
     PRINT "  IMPORTED "; Added; " MESSAGE(S)"
     RETURN 1
   ENDIF

@@ -3,12 +3,12 @@
 ' draft contract and MSGSAVE commit path remain identical.
 
 FUNC LineStore(K)
-  Q2 = LEN(L$)
+  Q2 = LEN(LineText)
   IF Q2 > 120 THEN Q2 = 120
   Q3 = ADR(MsgText) + (K - 1) * 121
   POKE Q3, Q2
   FOR Q4 = 1 TO Q2
-    POKE Q3 + Q4, PEEK(ADR(L$) + Q4)
+    POKE Q3 + Q4, PEEK(ADR(LineText) + Q4)
   NEXT Q4
 ENDFUNC
 
@@ -20,7 +20,7 @@ FUNC LineAdd()
     IF MsgLines > 13 THEN PRINT #ModemCh; "Only "; 17 - MsgLines; " Lines left"
     PRINT #ModemCh; MsgLines; " ";
     GLine()
-    IF L$ = "" THEN EXIT
+    IF LineText = "" THEN EXIT
     LineStore(MsgLines)
   LOOP
   DEC MsgLines
@@ -33,15 +33,15 @@ FUNC LineEdit()
     IF Lost THEN RETURN
     PRINT #ModemCh; "EDIT WHICH LINE 1-"; MsgLines; " ?";
     GLine()
-    IF L$ = "" THEN RETURN
-    Z = VAL(L$)
+    IF LineText = "" THEN RETURN
+    Z = VAL(LineText)
     IF Z >= 1 AND Z <= MsgLines
       PRINT #ModemCh; "OLD LINE "; Z; " READS:"
       PRINT #ModemCh; Z; " "; $(ADR(MsgText) + (Z - 1) * 121)
       PRINT #ModemCh; "CHANGE TO:  <RETURN>=NO CHANGE"
       PRINT #ModemCh; Z; " ";
       GLine()
-      IF L$ <> "" THEN LineStore(Z)
+      IF LineText <> "" THEN LineStore(Z)
     ENDIF
   LOOP
 ENDFUNC

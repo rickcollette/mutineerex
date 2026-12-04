@@ -43,6 +43,9 @@ CART = SDX_CART
 # fixed 19200 baud) or 850 (RHND850, fixed 9600 baud). The serial transports
 # answer through Altirra's emulated modem on PORT.
 TRANSPORT = os.environ.get("MUTINEER_TRANSPORT", "fujinet").lower()
+# Altirra drive emulation for D1 (its /diskemu: mode). None keeps Altirra's
+# default high-speed-capable drive. MUTINEER_DISKEMU overrides either way.
+DISK_EMULATION = None
 _BACKENDS = {
     "fujinet": ("NHAND", 4, 6507, "SDXN"),
     "rverter": ("RVRFULL", 2, 6793, "SDXR"),
@@ -505,11 +508,20 @@ def main() -> int:
         "/debugcmd", "g",
         "/bootrw", str(atr.resolve()),
     ]
+    disk_emulation = os.environ.get("MUTINEER_DISKEMU", DISK_EMULATION)
+    if disk_emulation:
+        command[-2:-2] = ["/diskemu:" + disk_emulation]
     if os.environ.get("MUTINEER_SERIAL_DIAG") == "1":
         # Log Altirra's emulated modem and its TCP side into altirra.log.
         at = command.index("/debugcmd") + 2
         command[at:at] = ["/debugcmd", "lfe modem", "/debugcmd", "lfe modemtcp",
                           "/debugcmd", ".tracecio on"]
+        # REMMS loads at a fixed address; its MADS listing gives Altirra the
+        # symbols and activates the ;##TRACE lifecycle lines in altirra.log.
+        remms_lst = ROOT / "build" / "REMMS.lst"
+        if remms_lst.is_file():
+            command[at:at] = ["/debugcmd", ".loadsym " + str(remms_lst.resolve()),
+                                "/debugcmd", ".loadsym " + str(remms_lst.with_suffix(".lab").resolve())]
     proc = None
     fujinet_proc = None
     hub_proc = None
@@ -517,6 +529,7 @@ def main() -> int:
     hub_log = None
     wire = None
     failures: list[str] = []
+    low_snapshot = None
     try:
         if TRANSPORT == "fujinet":
             hub_log = hub_log_path.open("wb")
@@ -649,6 +662,10 @@ def main() -> int:
             locator = read_memory(proc, 0x3EB0, 16)
             session = locator[12] | locator[13] << 8
             pager_state = read_memory(proc, session + 134, 1)[0]
+            # Known-good images of the low resident area (R: drivers below
+            # REMMS) and the page-3/4 buffer REMMS lends R:, diffed on failure.
+            low_snapshot = (read_memory(proc, 0x0300, 0x0200),
+                            read_memory(proc, 0x1000, 0x0E00))
             send_debugger_command(proc, "g")
             if pager_state != 3:
                 raise RuntimeError(
@@ -787,6 +804,22 @@ def main() -> int:
                         address = hatabs[offset + 1] | hatabs[offset + 2] << 8
                         devices.append(f"{chr(hatabs[offset])}:${address:04X}")
                 failures.append("HATABS at failure: " + ", ".join(devices))
+                if low_snapshot is not None:
+                    changed = []
+                    for base, before in ((0x0300, low_snapshot[0]),
+                                         (0x1000, low_snapshot[1])):
+                        after = read_memory(proc, base, len(before))
+                        run = None
+                        for i, (x, y) in enumerate(zip(before, after)):
+                            if x != y and run is None:
+                                run = i
+                            elif x == y and run is not None:
+                                changed.append(f"${base + run:04X}-${base + i - 1:04X}")
+                                run = None
+                        if run is not None:
+                            changed.append(f"${base + run:04X}-${base + len(before) - 1:04X}")
+                    failures.append("low memory changed since main menu: "
+                                    + (", ".join(changed[:60]) or "none"))
                 # Where the CPU is, plus a short trail of stack bytes (return
                 # addresses) to place it in REMMS, a handler, or BASIC.
                 mark = len(proc.debugger_text())
@@ -802,7 +835,7 @@ def main() -> int:
                 public = locator[10] | locator[11] << 8
                 session = locator[12] | locator[13] << 8
                 public_state = read_memory(proc, public, 12)
-                session_state = read_memory(proc, session, 161)
+                session_state = read_memory(proc, session, 352)
                 basic_top = int.from_bytes(read_memory(proc, 0x009C, 2), "little")
                 memlo = int.from_bytes(read_memory(proc, 0x02E7, 2), "little")
                 memtop = int.from_bytes(read_memory(proc, 0x02E5, 2), "little")
@@ -818,6 +851,10 @@ def main() -> int:
                     f"wfc={session_state[154]} "
                     f"profile={session_state[157]} "
                     f"rings={session_state[160]}/{session_state[159]} "
+                    f"stage={session_state[339]} "
+                    f"run={session_state[348]}->{session_state[349]} "
+                    f"run_status={session_state[347]} "
+                    f"stage_detail={session_state[351]} "
                     f"BASIC_TOP=${basic_top:04X} MEMLO=${memlo:04X} "
                     f"MEMTOP=${memtop:04X}"
                 )

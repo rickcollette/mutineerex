@@ -6,12 +6,10 @@ ModuleImage = 14
 BufReserve = 2400
 INCLUDE "module_env.bas"
 INCLUDE "areas_runtime.bas"
-Q1 = USR(@BIND_AREA_STRINGS)
 
 AttachModule(14)
 IF NOT LoadSystemMeta() THEN END
 IF ActiveBase >= 0
-  CloseModem()
   ReadBaseMeta(ActiveBase)
   OpenModem()
 ENDIF
@@ -24,7 +22,7 @@ ELIF Q1 = 75
 ELIF Q1 = 77
   ModifyMessage()
 ENDIF
-FileName$ = TextDrive$ : FileName$ =+ "message.com"
+FileName = TextDrive$ : FileName =+ "message.com"
 Q1 = ResolveCachePath()
 RunModule(4)
 

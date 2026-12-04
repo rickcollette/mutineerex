@@ -17,36 +17,66 @@ DIM ActiveBase, RemmsApi, RemmsPublic, RemmsSession, SerialReady
 DIM CurrentApp, NextApp, UserNumber
 DIM Q1, Q2, Q3, Q4, Q5, Q6
 
+' Compiler-visible fixed storage. Capacities are the on-disk/session field
+' limits formerly hidden in fixed_strings.asm.
+DIM LineText AS STRING(120)
+DIM ScratchText AS STRING(255)
+DIM TempText AS STRING(120)
+DIM SpecText AS STRING(120)
+DIM NameText AS STRING(40)
+DIM AddressText AS STRING(40)
+DIM PromptText AS STRING(45)
+DIM PeerUpload AS STRING(40)
+DIM NowDate AS STRING(10)
+DIM NowTime AS STRING(8)
+DIM MessageNumberText AS STRING(4)
+DIM SubjectText AS STRING(33)
+DIM MessageMarker AS STRING(1)
+DIM MessageDate AS STRING(10)
+DIM MessageTime AS STRING(8)
+DIM FromName AS STRING(40)
+DIM ToName AS STRING(40)
+DIM FileName AS STRING(64)
+DIM BaseName AS STRING(32)
+DIM BaseDescription AS STRING(70)
+DIM ControlMessage AS STRING(46)
+DIM MessageIndexFile AS STRING(48)
+DIM MessageDataFile AS STRING(48)
+DIM CallerDataFile AS STRING(48)
+DIM UserFile AS STRING(48)
+DIM SystemFile AS STRING(48)
+DIM UserPassword AS STRING(12)
+
 Q1 = USR(@BIND_FIXED_STRINGS)
 InitSettings()
 
-L$ = ""
-S$ = ""
-T$ = ""
-Spec$ = ""
-Name$ = ""
-Addr$ = ""
-Prompt$ = ""
-PeerUpload$ = ""
-NowDate$ = ""
-NowTime$ = ""
-MsgNo$ = ""
-Subj$ = ""
-Marker$ = ""
-MDate$ = ""
-MTime$ = ""
-From$ = ""
-ToWho$ = ""
-FileName$ = ""
-BaseName$ = ""
-BaseDesc$ = ""
-CtrlMsg$ = "CTRL<S>=PAUSE, ANY KEY=RESUME"
-MIF$ = ""
-MDF$ = ""
-CDF$ = ""
-UserFile$ = ""
-SystemFile$ = ""
-UserPass$ = ""
+LineText = ""
+ScratchText = ""
+TempText = ""
+SpecText = ""
+NameText = ""
+AddressText = ""
+PromptText = ""
+PeerUpload = ""
+NowDate = ""
+NowTime = ""
+MessageNumberText = ""
+SubjectText = ""
+MessageMarker = ""
+MessageDate = ""
+MessageTime = ""
+FromName = ""
+ToName = ""
+FileName = ""
+BaseName = ""
+BaseDescription = ""
+ControlMessage = "CTRL<S>=PAUSE, ANY KEY=RESUME"
+MessageIndexFile = ""
+MessageDataFile = ""
+CallerDataFile = ""
+UserFile = ""
+SystemFile = ""
+UserPassword = ""
 
 ' D1:BBS.CFG is authoritative and tells us whether RAM caching is enabled.
 ' Never probe O: while the option is off: a persistent/stale SDX RAM disk must
@@ -64,24 +94,23 @@ IF CfgStatus = 1 AND StartOption(2)
     CfgStatus = LoadSettings()
   ENDIF
 ENDIF
-CDF$ = DataDrive$ : CDF$ =+ "CALLERS.DAT"
-UserFile$ = DataDrive$ : UserFile$ =+ "USERS.DAT"
-SystemFile$ = DataDrive$ : SystemFile$ =+ "SYSTEM.MET"
+CallerDataFile = DataDrive$ : CallerDataFile =+ "CALLERS.DAT"
+UserFile = DataDrive$ : UserFile =+ "USERS.DAT"
+SystemFile = DataDrive$ : SystemFile =+ "SYSTEM.MET"
 ActiveBase = -2
 
 ' RDCONF copies only the sources selected in D1:RAMCACHE.CFG. The manifest
 ' records an explicit O: (EOS) or DO: (SDX CIO) runtime target for each file;
 ' selection is authoritative and never a probe/fallback.
-FileName$ = ""
+FileName = ""
 
 ' Allocate only the large work areas used by this independently loaded
 ' module.  EOS leaves MEMTOP at $9C1F while its cartridge is mapped; making
 ' every module reserve both buffers caused exBASIC ERROR- 2 at startup.
 ' In FILES the heap starts inside the transfer overlay's $8900-$9C1F load
 ' area, so every heap array there is overwritten by a download or upload.
-' Keep only per-command scratch on the heap of an overlay-loading module;
-' state that must survive (StartOption, ControlChar) is bound to fixed
-' storage by BIND_FIXED_STRINGS.
+' Keep only per-command scratch on the heap of an overlay-loading module.
+' StartOption and ControlChar remain in the small resident support block.
 Q1 = 0
 ' MESSAGE streams existing bodies and copies edits directly between CIO
 ' channels. Only the editor/commit/mail images need the full 16-line buffer.

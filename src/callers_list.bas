@@ -6,15 +6,15 @@
 FUNC NextCaller()
   LOCAL Tries
   DO
-    INPUT #FileCh, S$
-    Marker$ = S$[1, 1]
+    INPUT #FileCh, ScratchText
+    MessageMarker = ScratchText[1, 1]
     St = ERR()
-    IF St = 1 AND Marker$ = "*" THEN RETURN 0
+    IF St = 1 AND MessageMarker = "*" THEN RETURN 0
     IF St = 1 OR St = 137
-      INPUT #FileCh, S$ : From$ = S$[1, 40]
-      INPUT #FileCh, S$ : ToWho$ = S$[1, 40]
-      INPUT #FileCh, S$ : MDate$ = S$[1, 10]
-      INPUT #FileCh, S$ : MTime$ = S$[1, 8]
+      INPUT #FileCh, ScratchText : FromName = ScratchText[1, 40]
+      INPUT #FileCh, ScratchText : ToName = ScratchText[1, 40]
+      INPUT #FileCh, ScratchText : MessageDate = ScratchText[1, 10]
+      INPUT #FileCh, ScratchText : MessageTime = ScratchText[1, 8]
       St = ERR()
       IF St = 1 OR St = 137 THEN RETURN 1
     ENDIF
@@ -29,19 +29,18 @@ FUNC ListCallers()
   LOCAL Tries, C, Ok
   GetTime()
   PRINT #ModemCh; CallNo; " Callers"
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, CDF$
+  OPEN #FileCh, 4, 0, CallerDataFile
   NOTE #FileCh, NoteSect, NoteByte
   POINT #FileCh, CSect, CByte
-  INPUT #FileCh, S$
-  Marker$ = S$[1, 1]
+  INPUT #FileCh, ScratchText
+  MessageMarker = ScratchText[1, 1]
   ' The oldest caller is the first "+" after the end marker
   DO
-    INPUT #FileCh, S$
-    Marker$ = S$[1, 1]
+    INPUT #FileCh, ScratchText
+    MessageMarker = ScratchText[1, 1]
     St = ERR()
-    IF St = 1 AND Marker$ = "+" THEN EXIT
+    IF St = 1 AND MessageMarker = "+" THEN EXIT
     IF St <> 1 AND St <> 137
       INC Tries
       IF Tries > 1
@@ -53,29 +52,27 @@ FUNC ListCallers()
       POINT #FileCh, NoteSect, NoteByte
     ENDIF
   LOOP
-  INPUT #FileCh, S$ : From$ = S$[1, 40]
-  INPUT #FileCh, S$ : ToWho$ = S$[1, 40]
-  INPUT #FileCh, S$ : MDate$ = S$[1, 10]
-  INPUT #FileCh, S$ : MTime$ = S$[1, 8]
-  OpenModem()
+  INPUT #FileCh, ScratchText : FromName = ScratchText[1, 40]
+  INPUT #FileCh, ScratchText : ToName = ScratchText[1, 40]
+  INPUT #FileCh, ScratchText : MessageDate = ScratchText[1, 10]
+  INPUT #FileCh, ScratchText : MessageTime = ScratchText[1, 8]
   DO
-    PRINT #ModemCh; "First Date:"; MDate$; "-Last Date:"; NowDate$
+    PRINT #ModemCh; "First Date:"; MessageDate; "-Last Date:"; NowDate
     PRINT #ModemCh; "ENTER Starting Date <MM/DD/YYYY>";
     GLine()
-    IF L$ = ""
+    IF LineText = ""
       CLOSE #FileCh
       RETURN
     ENDIF
-    IF LEN(L$) <> 10
+    IF LEN(LineText) <> 10
       PRINT #ModemCh; "Date not in correct format."
-    ELIF PEEK(ADR(L$) + 3) = 47 AND PEEK(ADR(L$) + 6) = 47
-      IF L$[7, 2] = "20" THEN EXIT
+    ELIF PEEK(ADR(LineText) + 3) = 47 AND PEEK(ADR(LineText) + 6) = 47
+      IF LineText[7, 2] = "20" THEN EXIT
     ENDIF
   LOOP
   PRINT #ModemCh; "SEARCHING CALLERS..."
-  CloseModem()
   Ok = 1
-  WHILE Ok AND L$ <> MDate$
+  WHILE Ok AND LineText <> MessageDate
     Ok = NextCaller()
   WEND
   IF Ok
@@ -84,10 +81,10 @@ FUNC ListCallers()
       BufLen = 0
       ' A complete formatted record needs no more than 126 bytes.
       WHILE Ok AND BufLen + 126 <= BufSize
-        T$ = "CALLER: " : T$ =+ From$ : BufAdd(1)
-        T$ = "FROM: " : T$ =+ ToWho$ : BufAdd(1)
-        T$ = "AT: " : T$ =+ MTime$ : T$ =+ "  ON: " : T$ =+ MDate$ : BufAdd(1)
-        T$ = "" : BufAdd(1)
+        TempText = "CALLER: " : TempText =+ FromName : BufAdd(1)
+        TempText = "FROM: " : TempText =+ ToName : BufAdd(1)
+        TempText = "AT: " : TempText =+ MessageTime : TempText =+ "  ON: " : TempText =+ MessageDate : BufAdd(1)
+        TempText = "" : BufAdd(1)
         Ok = NextCaller()
       WEND
       OpenModem()
@@ -99,7 +96,6 @@ FUNC ListCallers()
         RETURN
       ENDIF
       IF NOT Ok THEN EXIT
-      CloseModem()
     LOOP
   ENDIF
   CLOSE #FileCh

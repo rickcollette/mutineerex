@@ -6,8 +6,9 @@ Typical use from a clean branch containing the changes to publish:
     python tools/release.py
 
 The default increments VERSION's patch component, synchronizes source banners,
-runs both platform suites, creates a release commit and v<VERSION> tag, pushes
-the branch and tag atomically, and uploads both ATRs plus SHA256SUMS.txt. Use
+runs the enabled platform suites (tools/platforms.py), creates a release
+commit and v<VERSION> tag, pushes the branch and tag atomically, and uploads
+the enabled ATRs plus SHA256SUMS.txt. Use
 --dry-run to validate the next version and print mutations while restoring the
 source files afterward.
 """
@@ -28,6 +29,8 @@ from urllib.parse import urlparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import platforms  # noqa: E402
 VERSION_FILE = ROOT / "VERSION"
 PRODUCT = "Mutineer-eX"
 PRODUCT_ID = "mutinrex"
@@ -241,7 +244,7 @@ def preflight(remote: str, version: str) -> tuple[str, str, str, bool]:
 
 
 def build_and_test(version: str, bump: str,
-                   skip_runtime_tests: bool) -> tuple[Path, Path]:
+                   skip_runtime_tests: bool) -> tuple[Path, ...]:
     command = [sys.executable, "tools/build_all.py", "--bump", bump]
     if skip_runtime_tests:
         command.append("--skip-runtime-tests")
@@ -253,7 +256,7 @@ def build_and_test(version: str, bump: str,
         )
     atrs = tuple(
         ROOT / "disk" / ("%s-%s-v%s.atr" % (PRODUCT_ID, platform, version))
-        for platform in ("eos", "sdx")
+        for platform in platforms.enabled()
     )
     for atr in atrs:
         if not atr.is_file():
@@ -261,7 +264,7 @@ def build_and_test(version: str, bump: str,
     return atrs
 
 
-def package(version: str, atrs: tuple[Path, Path]) -> tuple[Path, ...]:
+def package(version: str, atrs: tuple[Path, ...]) -> tuple[Path, ...]:
     out = ROOT / "release" / ("v" + version)
     out.mkdir(parents=True, exist_ok=True)
     release_atrs = tuple(out / atr.name for atr in atrs)

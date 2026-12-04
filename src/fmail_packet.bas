@@ -8,83 +8,83 @@ FUNC FmailRecNum(R)
 ENDFUNC
 
 FUNC PutPacketString(Offset, MaxLen)
-  N = LEN(S$)
+  N = LEN(ScratchText)
   IF N > MaxLen THEN N = MaxLen
   Pkt(Offset) = N
-  IF N > 0 THEN MOVE ADR(S$) + 1, ADR(Pkt) + Offset + 1, N
+  IF N > 0 THEN MOVE ADR(ScratchText) + 1, ADR(Pkt) + Offset + 1, N
 ENDFUNC
 
 FUNC ReadPacketString(Offset, MaxLen)
   N = Pkt(Offset)
   IF N > MaxLen THEN N = MaxLen
-  S$ = ""
+  ScratchText = ""
   IF N > 0
-    POKE ADR(S$), N
-    MOVE ADR(Pkt) + Offset + 1, ADR(S$) + 1, N
+    POKE ADR(ScratchText), N
+    MOVE ADR(Pkt) + Offset + 1, ADR(ScratchText) + 1, N
   ENDIF
 ENDFUNC
 
 FUNC ExpressTime()
-  H = VAL(MTime$[1, 2])
+  H = VAL(MessageTime[1, 2])
   IF H = 0 THEN Q1 = 12 ELSE Q1 = H
   IF Q1 > 12 THEN Q1 = Q1 - 12
-  S$ = " " : S$ =+ STR$(100 + Q1)[2]
-  S$ =+ MTime$[3, 6]
-  IF H >= 12 THEN S$ =+ "p" ELSE S$ =+ "a"
+  ScratchText = " " : ScratchText =+ STR$(100 + Q1)[2]
+  ScratchText =+ MessageTime[3, 6]
+  IF H >= 12 THEN ScratchText =+ "p" ELSE ScratchText =+ "a"
 ENDFUNC
 
 FUNC ExpressDate()
-  M = VAL(MDate$[1, 2])
-  S$ = "??? " : S$ =+ MDate$[4, 2] : S$ =+ "-"
-  IF M = 1 THEN S$ =+ "Jan"
-  IF M = 2 THEN S$ =+ "Feb"
-  IF M = 3 THEN S$ =+ "Mar"
-  IF M = 4 THEN S$ =+ "Apr"
-  IF M = 5 THEN S$ =+ "May"
-  IF M = 6 THEN S$ =+ "Jun"
-  IF M = 7 THEN S$ =+ "Jul"
-  IF M = 8 THEN S$ =+ "Aug"
-  IF M = 9 THEN S$ =+ "Sep"
-  IF M = 10 THEN S$ =+ "Oct"
-  IF M = 11 THEN S$ =+ "Nov"
-  IF M = 12 THEN S$ =+ "Dec"
-  S$ =+ "-" : S$ =+ MDate$[9, 2]
+  M = VAL(MessageDate[1, 2])
+  ScratchText = "??? " : ScratchText =+ MessageDate[4, 2] : ScratchText =+ "-"
+  IF M = 1 THEN ScratchText =+ "Jan"
+  IF M = 2 THEN ScratchText =+ "Feb"
+  IF M = 3 THEN ScratchText =+ "Mar"
+  IF M = 4 THEN ScratchText =+ "Apr"
+  IF M = 5 THEN ScratchText =+ "May"
+  IF M = 6 THEN ScratchText =+ "Jun"
+  IF M = 7 THEN ScratchText =+ "Jul"
+  IF M = 8 THEN ScratchText =+ "Aug"
+  IF M = 9 THEN ScratchText =+ "Sep"
+  IF M = 10 THEN ScratchText =+ "Oct"
+  IF M = 11 THEN ScratchText =+ "Nov"
+  IF M = 12 THEN ScratchText =+ "Dec"
+  ScratchText =+ "-" : ScratchText =+ MessageDate[9, 2]
 ENDFUNC
 
 FUNC NativeTime()
-  H = VAL(S$[2, 2])
-  Q1 = PEEK(ADR(S$) + 10)
+  H = VAL(ScratchText[2, 2])
+  Q1 = PEEK(ADR(ScratchText) + 10)
   IF (Q1 = 80 OR Q1 = 112) AND H < 12 THEN H = H + 12
   IF (Q1 = 65 OR Q1 = 97) AND H = 12 THEN H = 0
-  MTime$ = STR$(100 + H)[2] : MTime$ =+ S$[4, 6]
+  MessageTime = STR$(100 + H)[2] : MessageTime =+ ScratchText[4, 6]
 ENDFUNC
 
 FUNC MonthNumber()
   LOCAL K, C
-  T$ = ""
+  TempText = ""
   FOR K = 8 TO 10
-    C = PEEK(ADR(S$) + K)
+    C = PEEK(ADR(ScratchText) + K)
     IF C >= 97 AND C <= 122 THEN C = C - 32
-    T$ =+ CHR$(C)
+    TempText =+ CHR$(C)
   NEXT K
-  IF T$ = "JAN" THEN RETURN 1
-  IF T$ = "FEB" THEN RETURN 2
-  IF T$ = "MAR" THEN RETURN 3
-  IF T$ = "APR" THEN RETURN 4
-  IF T$ = "MAY" THEN RETURN 5
-  IF T$ = "JUN" THEN RETURN 6
-  IF T$ = "JUL" THEN RETURN 7
-  IF T$ = "AUG" THEN RETURN 8
-  IF T$ = "SEP" THEN RETURN 9
-  IF T$ = "OCT" THEN RETURN 10
-  IF T$ = "NOV" THEN RETURN 11
+  IF TempText = "JAN" THEN RETURN 1
+  IF TempText = "FEB" THEN RETURN 2
+  IF TempText = "MAR" THEN RETURN 3
+  IF TempText = "APR" THEN RETURN 4
+  IF TempText = "MAY" THEN RETURN 5
+  IF TempText = "JUN" THEN RETURN 6
+  IF TempText = "JUL" THEN RETURN 7
+  IF TempText = "AUG" THEN RETURN 8
+  IF TempText = "SEP" THEN RETURN 9
+  IF TempText = "OCT" THEN RETURN 10
+  IF TempText = "NOV" THEN RETURN 11
   RETURN 12
 ENDFUNC
 
 FUNC NativeDate()
   M = MonthNumber()
-  MDate$ = STR$(100 + M)[2] : MDate$ =+ "/"
-  MDate$ =+ S$[5, 2] : MDate$ =+ "/20" : MDate$ =+ S$[12, 2]
+  MessageDate = STR$(100 + M)[2] : MessageDate =+ "/"
+  MessageDate =+ ScratchText[5, 2] : MessageDate =+ "/20" : MessageDate =+ ScratchText[12, 2]
 ENDFUNC
 
 FUNC FindFmailRoute(Base, Number)
@@ -122,8 +122,8 @@ FUNC SetPacketRoute(Base, Number)
   ENDIF
   Pkt(100) = JobSetting(5) & 255 : Pkt(101) = JobSetting(5) / 256
   LoadFmailHeader()
-  S$ = Name$ : PutPacketString(102, 25)
-  S$ = Addr$ : PutPacketString(128, 25)
+  ScratchText = NameText : PutPacketString(102, 25)
+  ScratchText = AddressText : PutPacketString(128, 25)
   Pkt(154) = JobSetting(5) & 255 : Pkt(155) = JobSetting(5) / 256
   Pkt(156) = $1F : Pkt(157) = 1
 ENDFUNC
@@ -151,18 +151,18 @@ FUNC LoadFmailMessage(R)
   Sect = PEEK(ADR(Buf) + (R - 1) * 40 + 37) * 256 + PEEK(ADR(Buf) + (R - 1) * 40 + 38)
   Bt = PEEK(ADR(Buf) + (R - 1) * 40 + 39)
   POINT #2, Sect, Bt
-  INPUT #2, MsgNo$ : INPUT #2, Subj$ : INPUT #2, MDate$
-  INPUT #2, MTime$ : INPUT #2, From$ : INPUT #2, ToWho$
+  INPUT #2, MessageNumberText : INPUT #2, SubjectText : INPUT #2, MessageDate
+  INPUT #2, MessageTime : INPUT #2, FromName : INPUT #2, ToName
   INPUT #2, MsgLines
   St = ERR()
   IF St <> 1 THEN RETURN 0
   IF MsgLines > 16 THEN MsgLines = 16
   FOR I = 1 TO MsgLines
-    INPUT #2, S$
-    N = LEN(S$) : IF N > 120 THEN N = 120
+    INPUT #2, ScratchText
+    N = LEN(ScratchText) : IF N > 120 THEN N = 120
     Dest = ADR(MsgText) + (I - 1) * 121
     POKE Dest, N
-    FOR K = 1 TO N : POKE Dest + K, PEEK(ADR(S$) + K) : NEXT K
+    FOR K = 1 TO N : POKE Dest + K, PEEK(ADR(ScratchText) + K) : NEXT K
   NEXT I
   RETURN ERR() = 1
 ENDFUNC
@@ -170,9 +170,9 @@ ENDFUNC
 FUNC AppendExpressRecord(Base, Number)
   MSET ADR(Pkt), 410, 0
   Pkt(0) = 77 : Pkt(3) = Base + 1
-  S$ = Subj$ : PutPacketString(4, 25)
-  S$ = From$ : PutPacketString(30, 20)
-  S$ = ToWho$ : PutPacketString(51, 20)
+  ScratchText = SubjectText : PutPacketString(4, 25)
+  ScratchText = FromName : PutPacketString(30, 20)
+  ScratchText = ToName : PutPacketString(51, 20)
   ExpressTime() : PutPacketString(72, 10)
   ExpressDate() : PutPacketString(83, 13)
   Pkt(97) = 40 : Pkt(98) = 0
@@ -212,7 +212,7 @@ FUNC AppendExpressRecord(Base, Number)
 ENDFUNC
 
 FUNC ReadIndexFile()
-  CLOSE #1 : OPEN #1, 4, 0, MIF$
+  CLOSE #1 : OPEN #1, 4, 0, MessageIndexFile
   St = ERR() : BufLen = 0
   IF St <> 1 THEN CLOSE #1 : RETURN 0
   DO
@@ -230,9 +230,9 @@ ENDFUNC
 FUNC PrepareFmailPeer(Peer)
   Slot = PointerSlot(PeerNode)
   IF Slot < 0 THEN RETURN 0
-  FileName$ = DataDrive$ : FileName$ =+ "X_" : FileName$ =+ STR$(PeerNode) : FileName$ =+ ".DAT"
-  CLOSE #7 : OPEN #7, 9, 0, FileName$
-  IF ERR() <> 1 THEN CLOSE #7 : OPEN #7, 8, 0, FileName$
+  FileName = DataDrive$ : FileName =+ "X_" : FileName =+ STR$(PeerNode) : FileName =+ ".DAT"
+  CLOSE #7 : OPEN #7, 9, 0, FileName
+  IF ERR() <> 1 THEN CLOSE #7 : OPEN #7, 8, 0, FileName
   IF ERR() <> 1 THEN CLOSE #7 : RETURN 0
   FOR Base = 0 TO 25
     Q1 = FMask(Base) = 89 OR FMask(Base) = 49
@@ -242,7 +242,7 @@ FUNC PrepareFmailPeer(Peer)
         ReadBaseMeta(Base)
         IF St = 1 AND ReadIndexFile()
           NRec = BufLen / 40
-          CLOSE #2 : OPEN #2, 4, 0, MDF$
+          CLOSE #2 : OPEN #2, 4, 0, MessageDataFile
           IF ERR() = 1
             High = FPtr(Slot * 26 + Base)
             FOR R = 1 TO NRec

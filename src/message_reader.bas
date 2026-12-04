@@ -12,9 +12,9 @@ ENDFUNC
 
 FUNC ParseRange()
   From = 0 : Upto = 0 : Dir = 0
-  Q2 = LEN(Spec$)
+  Q2 = LEN(SpecText)
   IF Q2 = 0 THEN RETURN
-  Q4 = ADR(Spec$) : Q1 = 1
+  Q4 = ADR(SpecText) : Q1 = 1
   WHILE Q1 <= Q2
     Q3 = PEEK(Q4 + Q1)
     IF Q3 < 48 OR Q3 > 57 THEN EXIT
@@ -34,7 +34,7 @@ FUNC ParseRange()
   ELSE
     Upto = From : Dir = 1
   ENDIF
-  IF Q1 < Q2 THEN Spec$ = Spec$[Q1 + 1] ELSE Spec$ = ""
+  IF Q1 < Q2 THEN SpecText = SpecText[Q1 + 1] ELSE SpecText = ""
 ENDFUNC
 
 FUNC FindRec(NRec)
@@ -54,16 +54,15 @@ FUNC ShowMessage(R, Mode)
   P = ADR(Buf) + (R - 1) * 40
   Sect = PEEK(P + 37) * 256 + PEEK(P + 38)
   Bt = PEEK(P + 39)
-  CloseModem()
   CLOSE #FileCh
-  OPEN #FileCh, 4, 0, MDF$
+  OPEN #FileCh, 4, 0, MessageDataFile
   POINT #FileCh, Sect, Bt
-  INPUT #FileCh, S$ : MsgNo$ = S$[1, 4]
-  INPUT #FileCh, S$ : Subj$ = S$[1, 33]
-  INPUT #FileCh, S$ : MDate$ = S$[1, 10]
-  INPUT #FileCh, S$ : MTime$ = S$[1, 8]
-  INPUT #FileCh, S$ : From$ = S$[1, 40]
-  INPUT #FileCh, S$ : ToWho$ = S$[1, 40]
+  INPUT #FileCh, ScratchText : MessageNumberText = ScratchText[1, 4]
+  INPUT #FileCh, ScratchText : SubjectText = ScratchText[1, 33]
+  INPUT #FileCh, ScratchText : MessageDate = ScratchText[1, 10]
+  INPUT #FileCh, ScratchText : MessageTime = ScratchText[1, 8]
+  INPUT #FileCh, ScratchText : FromName = ScratchText[1, 40]
+  INPUT #FileCh, ScratchText : ToName = ScratchText[1, 40]
   INPUT #FileCh, MsgLines
   Code = ERR()
   IF MsgLines > 16 THEN MsgLines = 16
@@ -74,26 +73,26 @@ FUNC ShowMessage(R, Mode)
     PRINT #ModemCh; "SYSTEM ERROR --- TRY AGAIN."
     RETURN 24
   ENDIF
-  T$ = "MSG# " : T$ =+ MsgNo$ : T$ =+ " DATE:" : T$ =+ MDate$ : T$ =+ " TIME:" : T$ =+ MTime$
-  C = SendLine(T$) : IF C = 24 THEN RETURN C
-  T$ = "FROM: " : T$ =+ From$
-  C = SendLine(T$) : IF C = 24 THEN RETURN C
-  T$ = "  TO: " : T$ =+ ToWho$
-  C = SendLine(T$) : IF C = 24 THEN RETURN C
-  T$ = "SUBJ: " : T$ =+ Subj$
-  C = SendLine(T$) : IF C = 24 THEN RETURN C
+  TempText = "MSG# " : TempText =+ MessageNumberText : TempText =+ " DATE:" : TempText =+ MessageDate : TempText =+ " TIME:" : TempText =+ MessageTime
+  C = SendLine(TempText) : IF C = 24 THEN RETURN C
+  TempText = "FROM: " : TempText =+ FromName
+  C = SendLine(TempText) : IF C = 24 THEN RETURN C
+  TempText = "  TO: " : TempText =+ ToName
+  C = SendLine(TempText) : IF C = 24 THEN RETURN C
+  TempText = "SUBJ: " : TempText =+ SubjectText
+  C = SendLine(TempText) : IF C = 24 THEN RETURN C
   IF Mode > 0
     C = SendLine("=========")
     IF C = 24 THEN RETURN C
   ELSE
     FOR K = 1 TO MsgLines
-      INPUT #FileCh, S$
+      INPUT #FileCh, ScratchText
       IF ERR() <> 1
         CLOSE #FileCh
         PRINT #ModemCh; "SYSTEM ERROR --- TRY AGAIN."
         RETURN 24
       ENDIF
-      C = SendLine(S$)
+      C = SendLine(ScratchText)
       IF C = 24 THEN CLOSE #FileCh : RETURN C
     NEXT K
     CLOSE #FileCh
@@ -111,8 +110,8 @@ FUNC ScanMessages(Mode)
   ELSE
     PRINT #ModemCh; "Summary of";
   ENDIF
-  PRINT #ModemCh; " Messages - "; BaseName$
-  FileName$ = MIF$
+  PRINT #ModemCh; " Messages - "; BaseName
+  FileName = MessageIndexFile
   IF ReadFile() <> 1 THEN RETURN
   PRINT #ModemCh; Msgs; " Messages"
   IF NOT XMode THEN ShowCtrlHelp()
@@ -120,15 +119,15 @@ FUNC ScanMessages(Mode)
   IF NRec = 0 THEN PRINT #ModemCh; "No Messages" : RETURN
   Msgs = NRec
   PRINT #ModemCh; "First Msg# "; RecNum(1); "  Last Msg# "; RecNum(NRec)
-  Spec$ = ""
-  IF LEN(L$) > 2 THEN Spec$ = L$[3]
+  SpecText = ""
+  IF LEN(LineText) > 2 THEN SpecText = LineText[3]
   DO
     IF Lost THEN RETURN
-    IF Spec$ = ""
+    IF SpecText = ""
       PRINT #ModemCh; "RETURN=Exit, Msg# From-To >";
       GLine() : PRINT #ModemCh,
-      IF L$ = "" THEN RETURN
-      Spec$ = L$
+      IF LineText = "" THEN RETURN
+      SpecText = LineText
     ENDIF
     ParseRange()
     IF Dir = 0
@@ -147,7 +146,7 @@ FUNC ScanMessages(Mode)
         ELSE
           C = ShowMessage(F, Mode)
         ENDIF
-        IF C = 24 THEN Spec$ = "" : EXIT
+        IF C = 24 THEN SpecText = "" : EXIT
         F = F + Dir
       WEND
     ENDIF
@@ -155,39 +154,38 @@ FUNC ScanMessages(Mode)
 ENDFUNC
 
 FUNC EnterMessage()
-  From$ = Name$
+  FromName = NameText
   PRINT #ModemCh; "Enter Message---"
   PRINT #ModemCh; "SUBJECT: ";
   GLine()
-  IF L$ = "" THEN RETURN
-  Subj$ = L$[1, 33]
+  IF LineText = "" THEN RETURN
+  SubjectText = LineText[1, 33]
   PRINT #ModemCh; "TO: <RETURN>=All ";
   GLine()
   IF Lost THEN RETURN
-  IF L$ = ""
-    L$ = "ALL"
-    PRINT #ModemCh; "TO: "; L$
+  IF LineText = ""
+    LineText = "ALL"
+    PRINT #ModemCh; "TO: "; LineText
     PRINT #ModemCh,
   ENDIF
-  ToWho$ = L$[1, 40]
+  ToName = LineText[1, 40]
   MsgLines = 0
   StartNewEditor()
 ENDFUNC
 
 FUNC StartNewEditor()
-  FileName$ = DataDrive$ : FileName$ =+ "MSGEDIT.TMP"
-  CloseModem()
+  FileName = DataDrive$ : FileName =+ "MSGEDIT.TMP"
   CLOSE #FileCh
-  XIO 33, #FileCh, 0, 0, FileName$
-  OPEN #FileCh, 8, 0, FileName$
+  XIO 33, #FileCh, 0, 0, FileName
+  OPEN #FileCh, 8, 0, FileName
   PRINT #FileCh; "MUTINREX EDIT 2"
   PRINT #FileCh; "EDIT"
   PRINT #FileCh; 10
   PRINT #FileCh; 0
-  PRINT #FileCh; MsgNo$
-  PRINT #FileCh; Subj$
-  PRINT #FileCh; From$
-  PRINT #FileCh; ToWho$
+  PRINT #FileCh; MessageNumberText
+  PRINT #FileCh; SubjectText
+  PRINT #FileCh; FromName
+  PRINT #FileCh; ToName
   PRINT #FileCh; 0
   St = ERR()
   CLOSE #FileCh
@@ -196,7 +194,7 @@ FUNC StartNewEditor()
     PRINT #ModemCh; "CAN'T START EDITOR, ERROR "; St
     RETURN
   ENDIF
-  FileName$ = TextDrive$ : FileName$ =+ "fse.com"
+  FileName = TextDrive$ : FileName =+ "fse.com"
   Q1 = ResolveCachePath()
   RunModule(8)
 ENDFUNC

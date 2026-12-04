@@ -7,7 +7,7 @@ AttachModule(3)
 IF NOT LoadSystemMeta() THEN END
 MainBbsLoop()
 SaveSystemMeta()
-FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
+FileName = TextDrive$ : FileName =+ "wfcload.com"
 Q1 = ResolveCachePath()
 RunModule(1)
 

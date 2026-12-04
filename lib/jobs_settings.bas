@@ -20,8 +20,8 @@ FUNC LoadJobSettings()
   OPEN #1, 4, 0, "D1:JOBS.CFG"
   Code = ERR()
   IF Code = 1
-    INPUT #1, S$
-    IF S$ <> "MUTINREX JOBS 1"
+    INPUT #1, ScratchText
+    IF ScratchText <> "MUTINREX JOBS 1"
       Code = 18
     ELSE
       INPUT #1, JobSetting(0)
