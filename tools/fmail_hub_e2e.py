@@ -338,7 +338,7 @@ def retrieve_messages(node: int, output: Path, sock: socket.socket | None = None
         wire.send_line("")
         wire.expect(b"Do you require Line Feeds", 30)
         wire.send_line("N")
-        wire.expect(b"Enter your Handle >", 30)
+        wire.expect(b"Or NEW to register >", 30)
         wire.send_line(f"PROOF{node}")
         wire.expect(b"Register as a new user", 45)
         wire.send_line("Y")

@@ -56,8 +56,8 @@ def make_case(target: Path) -> None:
     files["BBSDATE.TXT"] = atascii_lines("11/23/2026")
     files["BBSTIME.TXT"] = atascii_lines("12:00:00")
     startup: list[str] = [
-        "ECHO MUTINEER-EX STARTS IN 5 SECONDS",
         "ECHO PRESS ANY KEY TO DROP TO DOS",
+        "ECHO STARTING MUTINEER-EX IN",
         "SETERRNO 0",
         "D1:BOOTWAIT.COM",
         "IF NOT ERROR 170",
@@ -97,8 +97,8 @@ def run_key_gate_case(work: Path) -> list[str]:
     log = work / "boot-gate.log"
     files = release_files()
     files["AUTOEXEC.BAT"] = atascii_lines(
-        "ECHO MUTINEER-EX STARTS IN 5 SECONDS",
         "ECHO PRESS ANY KEY TO DROP TO DOS",
+        "ECHO STARTING MUTINEER-EX IN",
         "SETERRNO 0",
         "D1:BOOTWAIT.COM",
         "IF NOT ERROR 170",

@@ -50,7 +50,7 @@ FUNC LoginCaller()
     ENDIF
   LOOP
   FileName = TextDrive$ : FileName =+ "WELC"
-  IF ReadTextFile() = 1 THEN SendBuf(0)
+  C = SendTextFile(0)
   User = UserLogin()
   IF User = 0 THEN RETURN 0
   ' Message overlays discover their own default base when entered.  Keeping
@@ -58,8 +58,7 @@ FUNC LoginCaller()
   ' login image below EOS's mapped-cartridge ceiling.
   LogCaller()
   FileName = TextDrive$ : FileName =+ "BULL"
-  C = 0
-  IF ReadTextFile() = 1 THEN C = SendBuf(1)
+  C = SendTextFile(1)
   IF C = 24
     XMode = NOT XMode
   ELIF User = 2

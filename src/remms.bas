@@ -233,7 +233,7 @@ FUNC RunModule(App)
   ' block. Other overlays retain visible feedback while RUN blocks in I/O.
   IF App <> 2 AND App <> 16
     PRINT #ModemCh,
-    PRINT #ModemCh; "Preparing "; TempText; "... ";
+    PRINT #ModemCh; "Loading "; TempText; " module... ";
     FOR K = 1 TO 12
       IF K MOD 4 = 1 THEN PUT #ModemCh, 124
       IF K MOD 4 = 2 THEN PUT #ModemCh, 47
@@ -244,7 +244,6 @@ FUNC RunModule(App)
     NEXT K
     PUT #ModemCh, 124
     PRINT #ModemCh,
-    PRINT #ModemCh; "Loading "; TempText; " from "; FileName; "..."
     PAUSE 5
   ENDIF
   ' RUN closes R:'s IOCB; REMMS records that as a released connected call

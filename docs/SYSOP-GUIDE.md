@@ -325,8 +325,9 @@ the equivalent `DO:` path. `RAMCACHE.CFG` records that destination separately
 for every selected file. Caller-session modules and standard screens load from
 RAM; optional assets follow the picker. With caching off, modules and screens load
 from the configured System drive and never probe `O:`/`DO:`. The generated batch
-opens a five-second maintenance window. Press any key to consume it and leave
-the sysop at the SDX prompt; with no input, startup continues into the BBS.
+opens a visible `5 4 3 2 1` maintenance countdown. Press any key to consume it
+and leave the sysop at the SDX prompt; with no input, startup announces that
+WFC is loading and continues into the BBS.
 When caching is enabled, SDX's RAM-disk driver provides `O:`. AUTOEXEC uses it
 directly without formatting it, then copies the selected files.
 

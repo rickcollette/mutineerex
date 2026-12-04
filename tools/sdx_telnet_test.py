@@ -621,7 +621,7 @@ def main() -> int:
                     f"terminal detection printed HIT <RETURN> {prompt_count} times"
                 )
             wire.send_line("N")
-            wire.expect(b"Enter your Handle >", 30.0)
+            wire.expect(b"Or NEW to register >", 30.0)
             wire.send_line(CALLER_NAME)
             wire.expect(b"Register as a new user", 45.0)
             wire.send_line("Y")
@@ -636,10 +636,14 @@ def main() -> int:
             wire.expect(b"Type it again >", 45.0)
             wire.send_line("T123")
             # Registration writes USERS.DAT, saves the caller, prints the
-            # welcome text and loads MAINBBS.  Over emulated FujiNet every
+            # bulletin and new-user text, and loads MAINBBS. Over emulated FujiNet every
             # output byte is its own SIO command (1-2 frames each), so this
             # step measures 55-60 s on EOS; 60 s failed intermittently.
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0)
+            if b"Welcome to this Mutineer-eX board." not in wire.data:
+                failures.append("WELC text was not shown during login")
+            if b"SYSTEM BULLETIN" not in wire.data:
+                failures.append("BULL text was not shown after authentication")
             if b"The SysOp approves higher access." not in wire.data:
                 failures.append("NEWU text was truncated before its final line")
             toggle_start = len(wire.data)
@@ -680,10 +684,7 @@ def main() -> int:
             if menu_body.upper().count(b"MAIN MENU") != 1:
                 failures.append("main-menu text was emitted more than once")
             wire.send_line("M")
-            wire.expect(b"Preparing MESSAGE", 45.0)
-            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
-                      + b"message.com" if USE_RAMDISK else b"D1:message.com")
-            wire.expect(b"Loading MESSAGE from " + source, 45.0)
+            wire.expect(b"Loading MESSAGE module...", 45.0)
             wire.expect(b"MESSAGE >", 120.0)
             jump_start = len(wire.data)
             wire.send_line("J")
@@ -692,17 +693,11 @@ def main() -> int:
             wire.expect(b"MESSAGE >", 45.0, jump_start)
             exit_start = len(wire.data)
             wire.send_line("X")
-            wire.expect(b"Preparing MAINBBS", 45.0, exit_start)
-            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
-                      + b"mainbbs.com" if USE_RAMDISK else b"D1:mainbbs.com")
-            wire.expect(b"Loading MAINBBS from " + source, 45.0, exit_start)
+            wire.expect(b"Loading MAINBBS module...", 45.0, exit_start)
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, exit_start)
             mail_start = len(wire.data)
             wire.send_line("E")
-            wire.expect(b"Preparing E-MAIL", 45.0, mail_start)
-            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
-                      + b"mail.com" if USE_RAMDISK else b"D1:mail.com")
-            wire.expect(b"Loading E-MAIL from " + source, 45.0, mail_start)
+            wire.expect(b"Loading E-MAIL module...", 45.0, mail_start)
             wire.expect(b"NO E-MAIL", 120.0, mail_start)
             wire.expect(b"E-MAIL: (L)IST (R)EAD (S)END (D)ELETE (X)EXIT >", 30.0, mail_start)
             wire.send_line("S")
@@ -744,10 +739,7 @@ def main() -> int:
                         45.0, empty_start)
             mail_exit_start = len(wire.data)
             wire.send_line("X")
-            wire.expect(b"Preparing MAINBBS", 45.0, mail_exit_start)
-            source = ((b"O:" if IMAGE_PLATFORM == "eos" else b"DO:")
-                      + b"mainbbs.com" if USE_RAMDISK else b"D1:mainbbs.com")
-            wire.expect(b"Loading MAINBBS from " + source, 45.0,
+            wire.expect(b"Loading MAINBBS module...", 45.0,
                         mail_exit_start)
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0,
                         mail_exit_start)

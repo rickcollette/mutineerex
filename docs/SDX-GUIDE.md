@@ -54,9 +54,10 @@ default, while WFCLOAD is cached as the startup entry;
 other files are selected in RDCONF.
 AUTOEXEC copies it to shell drive `O:`, displays the copy, and starts the
 selected `.COM` backend, REMMS, and WFCLOAD from the System disk or RAM
-locations. Before loading anything, the generated batch displays a five-second
-maintenance window. Press any key during that window to consume the key and
-drop to the SDX prompt; otherwise startup continues into the BBS. When RAM
+locations. Before loading anything, the generated batch displays a `5 4 3 2 1`
+maintenance countdown. Press any key during that window to consume the key and
+drop to the SDX prompt; otherwise it announces that WFC is loading and startup
+continues into the BBS. When RAM
 cache is enabled, SDX's RAM-disk driver provides `O:`. AUTOEXEC uses that
 volume directly and does not format it before copying the selected files.
 

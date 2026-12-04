@@ -122,8 +122,8 @@ def main() -> int:
     by_name = {name.lower(): entry["data"] for name, entry in entries}
     startup = by_name.get("/autoexec.bat", b"").decode("latin-1", errors="replace").upper()
     expected = (
-        "ECHO MUTINEER-EX STARTS IN 5 SECONDS",
         "ECHO PRESS ANY KEY TO DROP TO DOS",
+        "ECHO STARTING MUTINEER-EX IN",
         "SETERRNO 0",
         "D1:BOOTWAIT.COM",
         "IF NOT ERROR 170",
@@ -133,6 +133,7 @@ def main() -> int:
         "COPY D1:WFCLOAD.COM O:WFCLOAD.COM",
         "D1:RHND850.COM",
         "D1:REMMS.COM",
+        "ECHO LOADING WFC...",
         "O:WFCLOAD.COM",
     )
     for line in expected:

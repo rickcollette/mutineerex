@@ -153,7 +153,9 @@ dead-function elimination makes the split unnecessary. When a command returns,
 the caller is back at the same menu. The 1983 program left
 commands with `GOTO MAIN`; here they just `RETURN`.
 
-`RunModule()` suspends a connected R: stream before the filesystem load.
+`RunModule()` identifies transitions to the caller as `Loading NAME module...`
+without exposing the configured disk or RAM-cache path, then suspends the
+connected R: stream before the filesystem load.
 `AttachModule()` restores the session and opens E:/K: but deliberately leaves
 R: suspended while the new module performs startup disk work. The first
 `OpenModem()` resumes the connected stream. EOS also caches the immutable

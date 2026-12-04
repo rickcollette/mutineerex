@@ -27,6 +27,7 @@ import sdx_telnet_test as base  # noqa: E402
 
 run_altirra_850 = base.run_altirra_850
 PROMPT = b"HIT <RETURN>"
+LOGIN_PROMPT = b"Or NEW to register >"
 MENU = b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >"
 USER = "MATRIX"
 PASSWORD = "M123"
@@ -134,7 +135,7 @@ def answer_terminal(call: Call, ascii_mode: bool = True,
     if ascii_mode:
         call.expect(b"Do you require Line Feeds", 30.0)
         call.line("N") if call.eol == b"\x9b" else call.raw(b"N")
-    call.expect(b"Enter your Handle >", 60.0)
+    call.expect(LOGIN_PROMPT, 60.0)
 
 
 def login(call: Call, name: str = USER, password: str = PASSWORD) -> None:
@@ -195,7 +196,7 @@ def s_syncterm_register(_: dict) -> str:
     # it must not become the sysop.
     call.expect(b"Registered at access level 1", 60.0)
     call.expect(MENU, 120.0)
-    if PROMPT in call.data[call.data.find(b"Enter your Handle"):]:
+    if PROMPT in call.data[call.data.find(LOGIN_PROMPT):]:
         raise AssertionError("HIT <RETURN> repainted after login")
     logoff(call)
     return ("IAC opening, escape city refused, first remote user level 1, "
@@ -235,9 +236,9 @@ def s_atascii(_: dict) -> str:
     # clear-screen (125), delete (126) and inverse letters must be refused.
     start = call.mark()
     call.raw(b"AB}CD\x9b")
-    call.expect(b"Enter your Handle >", 60.0, start)
+    call.expect(LOGIN_PROMPT, 60.0, start)
     call.raw(b"\xcd\xc1\xcc\xcc\x9b")
-    call.expect(b"Enter your Handle >", 60.0, call.mark())
+    call.expect(LOGIN_PROMPT, 60.0, call.mark())
     time.sleep(2.0)
     if b"is not a user" in call.data[start:]:
         raise AssertionError("ATASCII name with screen controls was accepted")
@@ -263,7 +264,7 @@ def s_long_name(_: dict) -> str:
     call.expect(b"is not a user of this BBS", 60.0, start)
     call.expect(b"Register as a new user", 30.0, start)
     call.raw(b"N")
-    call.expect(b"Enter your Handle >", 60.0, start)
+    call.expect(LOGIN_PROMPT, 60.0, start)
     call.close()
     return "300-byte name truncated, declined, dropped"
 
@@ -284,7 +285,7 @@ def s_control_name(_: dict) -> str:
     for bad in BAD_NAMES:
         start = call.mark()
         call.raw(bad)
-        call.expect(b"Enter your Handle >", 60.0, start)
+        call.expect(LOGIN_PROMPT, 60.0, start)
         time.sleep(3.0)   # let any extra prompts from split lines arrive
     if b"is not a user" in call.data[first:] or b"Password >" in call.data[first:]:
         raise AssertionError("a name with control bytes or edge spaces was accepted")
@@ -292,7 +293,7 @@ def s_control_name(_: dict) -> str:
     call.line("PLAIN NAME")
     call.expect(b"Register as a new user", 60.0, start)
     call.raw(b"N")
-    call.expect(b"Enter your Handle >", 60.0, start)
+    call.expect(LOGIN_PROMPT, 60.0, start)
     call.close()
     return f"{len(BAD_NAMES)} unsafe names refused, plain name still accepted, dropped"
 

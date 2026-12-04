@@ -56,12 +56,12 @@ FUNC ReadTextFile()
   RETURN St
 ENDFUNC
 
-FUNC ShowTextFile()
+FUNC SendTextFile(Help)
   SelectTextFile()
   Q2 = RawText
   RawText = 0
   OpenModem()
-  IF NOT XMode THEN ShowCtrlHelp()
+  IF Help AND NOT XMode THEN ShowCtrlHelp()
   PRINT #ModemCh,
   IF Q2
     AMode = 33
@@ -89,9 +89,15 @@ FUNC ShowTextFile()
   ELIF Q3 = 1
     PRINT #ModemCh,
     PRINT #ModemCh; "Interrupted"
+    RETURN 24
   ELSE
     PRINT #ModemCh,
   ENDIF
+  RETURN 0
+ENDFUNC
+
+FUNC ShowTextFile()
+  Q1 = SendTextFile(1)
 ENDFUNC
 
 FUNC SaveSystemMeta()
