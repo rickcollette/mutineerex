@@ -281,7 +281,8 @@ FUNC UserLogin()
     Il = 20
     DO
       PRINT #ModemCh,
-      PRINT #ModemCh; "Enter your Handle >";
+      PRINT #ModemCh; "Enter your handle"
+      PRINT #ModemCh; "Or NEW to register >";
       GLine()
       IF Lost THEN RETURN 0
       IF LEN(LineText) >= 3 AND PlainLine() THEN EXIT
