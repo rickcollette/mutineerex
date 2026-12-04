@@ -3,7 +3,7 @@
 
 FUNC InitializeClock()
   IF Year <> 0 THEN RETURN
-  PRINT CHR$(125); "Mutineer-eX 1.0.24 WFC"
+  PRINT CHR$(125); "Mutineer-eX 1.1.0 WFC"
   IF CfgStatus = 170 THEN PRINT "NO "; CfgFile$; " - RUN INIT"
   IF CfgStatus <> 1 AND CfgStatus <> 170 THEN PRINT "INVALID "; CfgFile$; " - RUN INIT"
   St = 0
