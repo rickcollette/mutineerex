@@ -1,5 +1,5 @@
 ======================================
-           Mutineer-eX 1.1.1 
+           Mutineer-eX 1.1.2 
                MAIN MENU 
 ====================================== 
 [A] ASCII/ATASCII    [B] Bulletin

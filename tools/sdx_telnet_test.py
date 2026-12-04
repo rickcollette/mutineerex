@@ -225,7 +225,13 @@ def receive_xmodem(wire: Wire, start: int, timeout: float = 180.0) -> bytes:
             elif number != (expected - 1) & 0xFF:
                 raise RuntimeError(f"XMODEM block {number} out of sequence")
             link.send(b"\x06")
-        header = link.read(1, 30.0)[0]
+        # Match a real XMODEM receiver: ignore non-control lead bytes between
+        # frames and resynchronize on SOH/STX/EOT/CAN.  FujiNet/N: can
+        # occasionally surface one stale transport byte here; packet CRC and
+        # the final byte-for-byte comparison still detect actual corruption.
+        header = link.read_one_of(b"\x01\x02\x04\x18", 30.0)
+        if header is None:
+            raise TimeoutError("no XMODEM header after acknowledged block")
     link.finish()
     return bytes(received)
 
