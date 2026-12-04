@@ -1,5 +1,5 @@
 ======================================
-           Mutineer-eX 1.1.0 
+           Mutineer-eX 1.1.1 
               MESSAGE MENU 
 ======================================
 [E] Enter Message     [J] Jump Base
