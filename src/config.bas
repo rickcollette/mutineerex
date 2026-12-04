@@ -37,7 +37,7 @@ ENDIF
 
 DO
   CLS
-  PRINT "     Mutineer-eX 1.1.2 CONFIG"
+  PRINT "     Mutineer-eX 1.1.3 CONFIG"
   PRINT "     ------------------------"
   PRINT
   PRINT " 1 GENERAL CONFIG"
