@@ -22,7 +22,7 @@ FUNC GeneralConfig()
           ' of consuming the save as an apply-only startup rewrite.
           RUN "D1:rdconf.com"
         ELSE
-          ' RDCONF owns both EOS and SDX startup generation.  With caching
+          ' RDCONF owns SDX startup generation.  With caching
           ' off, ask it to rewrite startup immediately and return to CONFIG.
           CLOSE #1
           OPEN #1, 8, 0, "D1:RAMCACHE.APPLY"
@@ -109,7 +109,7 @@ ENDFUNC
 
 FUNC SetClockName(Source)
   T$ = "MANUAL"
-  IF Source = 1 THEN T$ = "EOS/JIFFY"
+  IF Source = 1 THEN T$ = "DOS CLOCK"
   IF Source = 2 THEN T$ = "APETIME"
   IF Source = 3 THEN T$ = "R-TIME 8"
 ENDFUNC
@@ -163,7 +163,7 @@ FUNC EditSetting(N)
     StartOption(0) = NOT StartOption(0) : Changed = 1
   ELIF N = 16
     PRINT "0 = MANUAL AT EACH START"
-    PRINT "1 = CURRENT EOS/JIFFY CLOCK"
+    PRINT "1 = CURRENT DOS CLOCK"
     PRINT "2 = APETIME FROM SIO HOST"
     PRINT "3 = R-TIME 8 CLOCK"
     StartOption(1) = AskNumber(StartOption(1), 0, 3) : Changed = 1

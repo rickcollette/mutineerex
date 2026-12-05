@@ -79,13 +79,12 @@ SystemFile = ""
 UserPassword = ""
 
 ' D1:BBS.CFG is authoritative and tells us whether RAM caching is enabled.
-' Never probe O: while the option is off: a persistent/stale SDX RAM disk must
-' not override the configured disk IDs. EOS may use its copied configuration
-' only after the D1 setting explicitly enables the RAM cache.
+' Never probe the RAM disk (SDX drive O, DO:) while the option is off: a
+' persistent/stale RAM disk must not override the configured disk IDs.
 CfgFile$ = "D1:BBS.CFG"
 CfgStatus = LoadSettings()
 IF CfgStatus = 1 AND StartOption(2)
-  CfgFile$ = "O:BBS.CFG"
+  CfgFile$ = "DO:BBS.CFG"
   Q1 = LoadSettings()
   IF Q1 = 1
     CfgStatus = 1
@@ -100,12 +99,12 @@ SystemFile = DataDrive$ : SystemFile =+ "SYSTEM.MET"
 ActiveBase = -2
 
 ' RDCONF copies only the sources selected in D1:RAMCACHE.CFG. The manifest
-' records an explicit O: (EOS) or DO: (SDX CIO) runtime target for each file;
+' records an explicit DO: (SDX RAM drive O: via CIO) runtime target per file;
 ' selection is authoritative and never a probe/fallback.
 FileName = ""
 
 ' Allocate only the large work areas used by this independently loaded
-' module.  EOS leaves MEMTOP at $9C1F while its cartridge is mapped; making
+' module.  SDX leaves MEMTOP at $9C1F while its cartridge is mapped; making
 ' every module reserve both buffers caused exBASIC ERROR- 2 at startup.
 ' In FILES the heap starts inside the transfer overlay's $8900-$9C1F load
 ' area, so every heap array there is overwritten by a download or upload.
@@ -124,12 +123,12 @@ DATA MonthDays() BYTE = 0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
 IF FRE() > 30000 + BufReserve
   BufSize = 30000
 ELIF FRE() > BufReserve + 256
-  ' Manifest lookup, module progress text, and the resident EOS O: bridge all
+  ' Manifest lookup, module progress text, and RAM-cache path resolution all
   ' need transient string/compiler headroom during every module transition.
   BufSize = FRE() - BufReserve
 ELSE
   ' A 256-byte buffer is enough for the WFC screens and caller records and
-  ' avoids unsigned wraparound when the EOS cartridge leaves little memory.
+  ' avoids unsigned wraparound when the SDX cartridge leaves little memory.
   BufSize = 256
 ENDIF
 DIM Buf(BufSize) BYTE

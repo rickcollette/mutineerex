@@ -11,8 +11,8 @@
 RVR_FULL = 1
 .endif
 
-; exOS DEVICE and SpartaDOS X both load this relocatable block at MEMLO.
-; Mutineer-eX packages it with a lowercase .sys extension for native EOSFS.
+; SpartaDOS X loads this relocatable block at MEMLO.
+; Mutineer-eX packages it as a .sys file.
 INSTALL smb 'INSTALL'
 S_ADDIZ smb 'S_ADDIZ'
 

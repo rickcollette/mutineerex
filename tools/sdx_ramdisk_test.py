@@ -23,7 +23,7 @@ from altirra_debug import (  # noqa: E402
     send_debugger_command,
 )
 
-from exos_bbs_test import atascii_lines, labels, screen_to_text  # noqa: E402
+from sdx_test_support import atascii_lines, labels, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
@@ -86,7 +86,7 @@ def make_case(target: Path) -> None:
     startup.append("FI")
     files["AUTOEXEC.BAT"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,
-               volname="MUTINREX", eosfs=False)
+               volname="MUTINREX")
 
 
 def run_key_gate_case(work: Path) -> list[str]:
@@ -106,7 +106,7 @@ def run_key_gate_case(work: Path) -> list[str]:
         "FI",
     )
     sdfs.build(str(atr), 65535, 256, files,
-               volname="MUTINREX", eosfs=False)
+               volname="MUTINREX")
     run_altirra_850.write_profile(profile, 7081, inbound=False)
     command = [
         str(run_altirra_850.ALTIRRA.resolve()),

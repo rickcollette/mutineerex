@@ -1,6 +1,6 @@
 ' ====================================================================
 ' Standalone ExpressNet / FMail configuration editor.
-' Kept outside CONFIG.COM because CONFIG runs under the mapped EOS cart.
+' Kept outside CONFIG.COM because CONFIG runs under the mapped SDX cart.
 ' ====================================================================
 
 DIM In$, S$, T$, F$, Name$, Addr$, Pass$, Dial$, Upload$, Import$

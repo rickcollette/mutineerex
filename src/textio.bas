@@ -13,8 +13,8 @@ FUNC ReadFile()
       IF N > 255 THEN N = 255
       BGET #FileCh, ADR(Buf) + BufLen, N
       Code = ERR()
-      ' EOS 0.7 can leave the previous transfer count in the IOCB on the
-      ' zero-byte EOF call.  Only a successful BGET owns a new byte count.
+      ' Only a successful BGET owns a new byte count; a failed or EOF call
+      ' may leave a stale transfer count in the IOCB.
       Got = 0
       IF Code = 1
         Got = DPEEK($348 + 16 * FileCh)

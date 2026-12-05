@@ -17,29 +17,6 @@ from pathlib import Path
 ST_PROT, ST_HIDDEN, ST_ARCH, ST_USED, ST_DEL, ST_DIR, ST_LINK, ST_OPEN = (
     1, 2, 4, 8, 16, 32, 64, 128)
 SDFS_ENTRY = 23
-EOSFS_ENTRY = 44
-EOSFS_NAME_MAX = 31
-EOSFS_CLEAN = 0x47
-EOSFS_DIRTY = 0x48
-
-# Three boot sectors emitted by exOS 0.7's EOS FORMAT command.  Header fields
-# in the first sector are replaced by build(); the remaining bytes are the
-# real EOSFS boot loader.  Keeping this here also makes every EOSFS image made
-# by the test helpers boot-identical to one formatted by EOS itself.
-EOSFS_BOOTCODE = bytes.fromhex(
-    '00030030e0074c60300000000000000000000000000000000000000000000000'
-    '000000000000000000000000000000003101524000000700000048a009b93030'
-    '9900038810f7688d0503a5498d0803d003ee09032059e4300160ae2d309a3860'
-    'ba8e2d30a9608de007ad28308d2a30ad29308d2b30ad1f30854985488d2c30ee'
-    '2c30a95f8de002a9308de102a20020ea30b04c9543e8e002d00c2543c9fff0ec'
-    'a5430544f039e004d0e4a545c543a546e544902ba95f8de202a9308de30220ea'
-    '30b01ca0009143a543c545a544e546b008e643d0e9e644d0e520e4304c8c3020'
-    'e73018606ce2026ce002ad2c30f07cad2e300d2f30f021ee0a03d003ee0b03a9'
-    '2e203a30ad2e30d003ce2f30ce2e30a90085478d2c30f053a448c449d024ad2a'
-    '308d0a03ad2b308d0b030d0a03f04da92f203a30ad002f8d2a30ad012f8d2b30'
-    'a004b9002f8d0a03c8b9002f8d0b03c8b9002f8d2e30c8b9002f8d2f30c88448'
-    'ad2e300d2f30f0144cff30a447b9002ec88447c449d003ee2c30186038600000'
-)
 
 
 class SdfsError(Exception):
@@ -83,21 +60,19 @@ class Volume:
         self.boot = h
         w = lambda o: h[o] | h[o + 1] << 8
         self.version = h[32]
-        # EOSFS v2 has extents, long case-sensitive names and 44-byte entries.
-        self.eosfs = self.version in (EOSFS_CLEAN, EOSFS_DIRTY)
-        if self.version not in (0x20, 0x21, EOSFS_CLEAN, EOSFS_DIRTY):
+        if self.version not in (0x20, 0x21):
             raise SdfsError('not SDFS 2.x (revision byte $%02X)' % self.version)
-        self.entry_size = EOSFS_ENTRY if self.eosfs else SDFS_ENTRY
+        self.entry_size = SDFS_ENTRY
         self.main = w(9)
         self.total = w(11)
         self.free = w(13)
         self.nbmp = h[15]
         self.bmap = w(16)
         self.name = h[22:30].decode('latin-1').rstrip()
-        if self.version in (0x21, EOSFS_CLEAN, EOSFS_DIRTY):
+        if self.version == 0x21:
             self.seclen = w(33)
             self.header_mapents = w(35)
-            self.mapents = (self.seclen - 4) // 4 if self.eosfs else self.header_mapents
+            self.mapents = self.header_mapents
         else:
             self.seclen = 128 if h[31] == 0x80 else 256
             self.mapents = (self.seclen - 4) // 2
@@ -124,14 +99,7 @@ class Volume:
             if back != prev:
                 self.errors.append('%s: map %d back link %d, expected %d' % (what, cur, back, prev))
             maps.append(cur)
-            if self.eosfs:             # extents: start, count (0 ends; start 0: a gap)
-                for k in range(self.mapents):
-                    st, cnt = struct.unpack('<HH', m[4 + 4 * k:8 + 4 * k])
-                    if not cnt:
-                        break
-                    data += [st + i if st else 0 for i in range(cnt)]
-            else:
-                data += list(struct.unpack('<%dH' % self.mapents, m[4:4 + 2 * self.mapents]))
+            data += list(struct.unpack('<%dH' % self.mapents, m[4:4 + 2 * self.mapents]))
             prev, cur = cur, nxt
         while data and data[-1] == 0:
             data.pop()
@@ -174,7 +142,7 @@ class Volume:
             self.errors.append('%s: directory length %d invalid' % (what, dlen))
         # the parent's entry length of a subdirectory is not maintained (SDX: 23, BW-DOS: 0)
         d['dirlen'] = dlen
-        if not self.eosfs and dlen > 1424 * entry_size:
+        if dlen > 1424 * entry_size:
             self.warnings.append('%s: %d entries exceed SDX limit' %
                                  (what, dlen // entry_size - 1))
         hname = self._entry_name(hdr)
@@ -192,8 +160,8 @@ class Volume:
             path = d['path'] + '/' + name
             ent = {'name': name, 'status': st, 'map': e[1] | e[2] << 8,
                    'length': e[3] | e[4] << 8 | e[5] << 16, 'path': path,
-                   'date': tuple(e[38:41] if self.eosfs else e[17:20]),
-                   'time': tuple(e[41:44] if self.eosfs else e[20:23])}
+                   'date': tuple(e[17:20]),
+                   'time': tuple(e[20:23])}
             if st & ST_DIR and st & ST_LINK:
                 self.errors.append('%s: both subdir and symlink bits' % path)
             if st & ST_OPEN:
@@ -221,11 +189,6 @@ class Volume:
                 yield path, ent
 
     def _entry_name_bytes(self, e):
-        if self.eosfs:
-            n = e[6]
-            if n > EOSFS_NAME_MAX:
-                return bytes(e[7:7 + EOSFS_NAME_MAX])
-            return bytes(e[7:7 + n])
         fn = bytes(e[6:14]).rstrip(b' ')
         ext = bytes(e[14:17]).rstrip(b' ')
         return fn + (b'.' + ext if ext else b'')
@@ -289,16 +252,7 @@ class Volume:
         return entries
 
 
-def ixhash(name11):
-    """EOSFS directory index: a name's (8 + 3 bytes, blank padded) hash, 1-255
-    (rotate left, exclusive or; 0 means a free slot, so 0 becomes 1)."""
-    h = 0
-    for b in name11:
-        h = (((h << 1) | (h >> 7)) & 0xFF) ^ b
-    return h or 1
-
-
-def build(path, total, seclen, files, volname='EOS', eosfs=False,
+def build(path, total, seclen, files, volname='MUTINREX',
           boot=None, bootcode=None):
     """Write an SDFS 2.1 image. files maps 'DIR/NAME.EXT' to bytes (a value
     of None makes an empty directory), or to (bytes, stamp, status bits):
@@ -307,8 +261,6 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
     then files, in the order given. Layout as SDX FORMAT: boot sectors, bitmap, main
     directory, then the rest. boot names the boot file; bootcode contains the
     three 128 byte boot sectors."""
-    if eosfs and bootcode is None:
-        bootcode = EOSFS_BOOTCODE
     if bootcode is not None:
         if seclen >= 512:
             raise SdfsError('stock Atari OS cannot boot 512-byte sectors')
@@ -319,7 +271,6 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
         if bootcode is None:
             raise SdfsError('a boot file requires bootcode')
     mapents = (seclen - 4) // 2
-    xents = (seclen - 4) // 4
     nboot = 3 if seclen < 512 else 1
     nbmp = -(-(total + 1) // (seclen * 8))
     img = {}
@@ -343,8 +294,6 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
             secs.append(s)
         if not secs:
             return 0
-        if eosfs:
-            return xlist(secs)
         maps = [alloc() for _ in range(-(-len(secs) // mapents))]
         for i, m in enumerate(maps):
             chunk = secs[i * mapents:(i + 1) * mapents]
@@ -352,60 +301,18 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
                                  maps[i - 1] if i else 0) + struct.pack('<%dH' % len(chunk), *chunk)
         return maps[0]
 
-    def xlist(secs):
-        """EOSFS: the extent list sectors for data sectors secs."""
-        runs = []
-        for x in secs:
-            if runs and runs[-1][0] + runs[-1][1] == x:
-                runs[-1][1] += 1
-            else:
-                runs.append([x, 1])
-        lists = [alloc() for _ in range(max(1, -(-len(runs) // xents)))]
-        for i, m in enumerate(lists):
-            chunk = runs[i * xents:(i + 1) * xents]
-            img[m] = struct.pack('<HH', lists[i + 1] if i + 1 < len(lists) else 0,
-                                 lists[i - 1] if i else 0) + b''.join(struct.pack('<HH', a, c) for a, c in chunk)
-        return lists[0]
-
     def name83(n):
         b, _, e = n.partition('.')
         return b.ljust(8).encode()[:8] + e.ljust(3).encode()[:3]
 
-    def eos_name(n):
-        try:
-            raw = n.encode('ascii')
-        except UnicodeEncodeError:
-            raise SdfsError('EOSFS name is not ASCII: %r' % n)
-        if not raw or len(raw) > EOSFS_NAME_MAX:
-            raise SdfsError('EOSFS name must be 1..%d bytes: %r' %
-                            (EOSFS_NAME_MAX, n))
-        if any(c in b'/*?' for c in raw) or any(c < 0x20 or c >= 0x7F for c in raw):
-            raise SdfsError('invalid EOSFS name: %r' % n)
-        return bytes([len(raw)]) + raw.ljust(EOSFS_NAME_MAX, b'\0')
-
     def entry(status, fmap, length, n, st):
-        if eosfs:
-            return (bytes([status]) + struct.pack('<H', fmap) +
-                    struct.pack('<I', length)[:3] + eos_name(n) + bytes(st))
         return (bytes([status]) + struct.pack('<H', fmap) +
                 struct.pack('<I', length)[:3] + name83(n) + bytes(st))
 
     stamp = bytes([1, 1, 25, 12, 0, 0])
     tree = {'': []}
     for p, d in files.items():
-        if eosfs:
-            try:
-                plen = len(('/' + p).encode('ascii'))
-            except UnicodeEncodeError:
-                raise SdfsError('EOSFS path is not ASCII: %r' % p)
-            if plen > 127:
-                raise SdfsError('EOSFS path exceeds 127 bytes: %r' % p)
         parts = p.split('/')
-        if eosfs and (not all(parts) or any(x in ('.', '..') for x in parts)):
-            raise SdfsError('invalid EOSFS path: %r' % p)
-        if eosfs:
-            for part in parts:
-                eos_name(part)
         for i in range(1, len(parts)):
             d_ = '/'.join(parts[:i])
             if d_ not in tree:
@@ -434,7 +341,7 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
             maps[name] = fmap
             filemaps[name] = fmap
             entries.append(entry(ST_USED | extra, fmap, len(data), n, st))
-        entry_size = EOSFS_ENTRY if eosfs else SDFS_ENTRY
+        entry_size = SDFS_ENTRY
         hdr_len = entry_size * (1 + len(tree[d]))
         own = (d.split('/')[-1] if d else 'main')
         subs = []
@@ -452,16 +359,7 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
         body = entry(ST_USED | ST_DIR, parent, hdr_len, own, stamp) + b''.join(entries)
         for i, sec in enumerate(body_secs):
             img[sec] = body[i * seclen:(i + 1) * seclen]
-        if eosfs:
-            runs = []
-            for x in body_secs:
-                if runs and runs[-1][0] + runs[-1][1] == x:
-                    runs[-1][1] += 1
-                else:
-                    runs.append([x, 1])
-            img[dmap] = struct.pack('<HH', 0, 0) + b''.join(struct.pack('<HH', a, c) for a, c in runs)
-        else:
-            img[dmap] = struct.pack('<HH', 0, 0) + struct.pack('<%dH' % len(body_secs), *body_secs)
+        img[dmap] = struct.pack('<HH', 0, 0) + struct.pack('<%dH' % len(body_secs), *body_secs)
 
     mkdir('', 0)
     free = total - len(used)
@@ -491,13 +389,9 @@ def build(path, total, seclen, files, volname='EOS', eosfs=False,
     hdr[30] = 0x28 if total == 720 else 0xD0 if (total, seclen) == (1440, 512) else 1
     hdr[37] = 1
     hdr[31] = {128: 0x80, 256: 0x00, 512: 0x01}[seclen]
-    hdr[32] = EOSFS_CLEAN if eosfs else 0x21
-    struct.pack_into('<HH', hdr, 33, seclen, xents if eosfs else mapents)
-    if eosfs:
-        # EOS FORMAT defaults: no allocation optimizer and skew $42.
-        hdr[38], hdr[39] = 0, 0x42
-    else:
-        hdr[38], hdr[39] = 1, 0x5A
+    hdr[32] = 0x21
+    struct.pack_into('<HH', hdr, 33, seclen, mapents)
+    hdr[38], hdr[39] = 1, 0x5A
     if boot is not None:
         if boot not in filemaps:
             raise SdfsError('boot file not found: ' + boot)
@@ -537,19 +431,16 @@ def overwrite(path, name, data, newname=None):
     _, dsecs = v.chain(v.main, '/')
     pos = [off(sec) + k for sec in dsecs for k in range(v.seclen)]   # directory byte -> image
     entry_size = v.entry_size
-    want = name.strip('/') if v.eosfs else name.upper()
+    want = name.upper()
     for o in range(entry_size, len(pos) - entry_size + 1, entry_size):
         e = bytes(raw[pos[o + k]] for k in range(entry_size))
         if e[0] == 0:
             break
         if e[0] & ST_DEL or not e[0] & ST_USED:
             continue
-        if v.eosfs:
-            found = e[7:7 + e[6]].decode('ascii')
-        else:
-            fn = e[6:14].decode('latin-1').rstrip()
-            ext = e[14:17].decode('latin-1').rstrip()
-            found = fn + ('.' + ext if ext else '')
+        fn = e[6:14].decode('latin-1').rstrip()
+        ext = e[14:17].decode('latin-1').rstrip()
+        found = fn + ('.' + ext if ext else '')
         if found != want:
             continue
         _, fdata = v.chain(e[1] | e[2] << 8, name)
@@ -561,22 +452,10 @@ def overwrite(path, name, data, newname=None):
         for k, b in enumerate((len(data) & 0xFF, len(data) >> 8 & 0xFF, len(data) >> 16)):
             raw[pos[o + 3 + k]] = b
         if newname:
-            if v.eosfs:
-                try:
-                    nb = newname.encode('ascii')
-                except UnicodeEncodeError:
-                    raise SdfsError('EOSFS name is not ASCII: %r' % newname)
-                if (not nb or len(nb) > EOSFS_NAME_MAX or any(c in b'/*?' for c in nb) or
-                        any(c < 0x20 or c >= 0x7F for c in nb)):
-                    raise SdfsError('invalid EOSFS name: %r' % newname)
-                raw[pos[o + 6]] = len(nb)
-                for k in range(EOSFS_NAME_MAX):
-                    raw[pos[o + 7 + k]] = nb[k] if k < len(nb) else 0
-            else:
-                b, _, ext = newname.upper().partition('.')
-                nb = b.ljust(8).encode()[:8] + ext.ljust(3).encode()[:3]
-                for k in range(11):
-                    raw[pos[o + 6 + k]] = nb[k]
+            b, _, ext = newname.upper().partition('.')
+            nb = b.ljust(8).encode()[:8] + ext.ljust(3).encode()[:3]
+            for k in range(11):
+                raw[pos[o + 6 + k]] = nb[k]
         Path(path).write_bytes(raw)
         return
     raise SdfsError('%s: not in the main directory' % name)

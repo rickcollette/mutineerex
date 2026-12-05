@@ -90,7 +90,7 @@ FUNC CatalogFind()
 ENDFUNC
 
 ' Rewrites FILES.DAT through FILES.TMP.  Streaming the records keeps
-' CONFIG usable with EOS's cartridge mapped; a whole-file RAM buffer does
+' CONFIG usable with the SDX cartridge mapped; a whole-file RAM buffer does
 ' not fit below MEMTOP.  Target$ is removed; NewName$ is also removed to
 ' prevent duplicates.  DeleteFlag=0 appends NewName$|Desc$.
 FUNC CatalogRewrite(DeleteFlag)

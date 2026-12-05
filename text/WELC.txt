@@ -4,8 +4,8 @@
 ======================================
 Welcome to this Mutineer-eX board.
 
-Mutineer-eX is an exBASIC BBS for
-Atari 8-bit computers running exOS.
+Mutineer-eX is an exBASIC BBS for Atari
+8-bit computers running SpartaDOS X.
 
 Enter ? at the main menu for help.
 Use G when you are ready to log off.

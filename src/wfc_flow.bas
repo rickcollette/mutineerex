@@ -8,11 +8,12 @@ FUNC InitializeClock()
   IF CfgStatus <> 1 AND CfgStatus <> 170 THEN PRINT "INVALID "; CfgFile$; " - RUN INIT"
   St = 0
   IF AutoStart AND StartOption(1) = 2 THEN St = ClockFromAPE()
-  IF AutoStart AND (StartOption(1) = 1 OR StartOption(1) = 3) THEN St = ClockFromEOS()
+  IF AutoStart AND (StartOption(1) = 1 OR StartOption(1) = 3) THEN St = ClockFromDos()
   IF St = 0 THEN AskClock()
 ENDFUNC
 
-' Convert printable ATASCII to a GRAPHICS 0 screen code, preserving inverse.
+' Convert printable ATASCII to a GRAPHICS 0 screen code, keeping the cell's
+' inverse bit so a field takes the look of the band it sits in.
 FUNC WfcText(Column, Row, Width)
   LOCAL K, C, P, Inv
   P = DPEEK(88) + Row * 40 + Column
@@ -29,7 +30,8 @@ FUNC WfcLoadScreen()
   LOCAL Code, K, C
   GRAPHICS 0
   POKE 82, 0 : POKE 83, 39 : POKE 752, 1
-  POKE 705, $B8 : POKE 706, 0
+  ' White text on black (COLOR1 luminance, COLOR2, COLOR4 border).
+  POKE 709, 14 : POKE 710, 0 : POKE 712, 0
   FileName = DataDrive$ : FileName =+ "WFCVIEW.DAT"
   CLOSE #FileCh : OPEN #FileCh, 4, 0, FileName
   Code = ERR()
@@ -67,7 +69,7 @@ FUNC WfcLoadScreen()
   ENDIF
   CLOSE #FileCh
   IF Code = 1 THEN RETURN 1
-  PRINT CHR$(125); "MUTINEER-EX 1.0.23 / WAIT FOR CALL"
+  PRINT CHR$(125); "MUTINEER-EX 1.1.4 / WAIT FOR CALL"
   PRINT : PRINT "DASHBOARD FILES UNAVAILABLE"
   PRINT "MODEM AND LOCAL LOGON REMAIN ACTIVE"
   PRINT : PRINT "SELECT/START LOCAL LOGON  OPTION QUIT"
@@ -87,45 +89,62 @@ FUNC WfcRings()
 ENDFUNC
 
 FUNC WfcState(State)
-  Q2 = $48
   TempText = "ERROR" : ScratchText = "ERROR - LOCAL LOGON AVAILABLE"
   IF State = 0
     TempText = "OFFLINE" : ScratchText = "OFFLINE - LOCAL LOGON ONLY"
   ELIF State = 1
-    TempText = "WAITING" : ScratchText = "WAITING FOR CALL" : Q2 = $1C
+    TempText = "WAITING" : ScratchText = "WAITING FOR CALL"
   ELIF State = 2
-    TempText = "RINGING" : ScratchText = "RINGING" : Q2 = $28
+    TempText = "RINGING" : ScratchText = "RINGING"
   ELIF State = 3
-    TempText = "ANSWERING" : ScratchText = "ANSWERING CALL" : Q2 = $28
+    TempText = "ANSWERING" : ScratchText = "ANSWERING CALL"
   ELIF State = 6
-    TempText = "NO MODEM" : ScratchText = "MODEM NOT ANSWERING - RETRYING"
+    ' REMMS records why the last open failed: its operation code (session
+    ' +152) and CIO status (+143).
+    TempText = "NO MODEM" : Q1 = PEEK(RemmsSession + 152)
+    IF Q1 = 11
+      ScratchText = "MODEM SILENT - RETRYING"
+    ELIF Q1 = 12
+      ScratchText = "NO OK FROM MODEM - RETRYING"
+    ELIF PEEK(RemmsSession + 143) = 136
+      ScratchText = "SERIAL OVERRUN - RETRYING"
+    ELSE
+      ScratchText = "R: ERROR " : ScratchText =+ STR$(PEEK(RemmsSession + 143))
+      ScratchText =+ " - RETRYING"
+    ENDIF
   ELIF State = 4
-    TempText = "CONNECTED" : ScratchText = "CONNECTED - STARTING LOGIN" : Q2 = $C8
+    TempText = "CONNECTED" : ScratchText = "CONNECTED - STARTING LOGIN"
   ELIF State = 5
-    TempText = "LOST" : ScratchText = "CARRIER LOST" : Q2 = $48
+    TempText = "LOST" : ScratchText = "CARRIER LOST"
   ENDIF
   WfcText(8, 16, 10)
   TempText = ScratchText : WfcText(9, 22, 30)
-  Q1 = USR(@WFC_STATUS_COLOR, Q2)
 ENDFUNC
 
-FUNC WfcAction(CONST Message AS STRING, Color)
+FUNC WfcAction(CONST Message AS STRING)
   TempText = Message : WfcText(9, 22, 30)
-  Q1 = USR(@WFC_STATUS_COLOR, Color)
 ENDFUNC
 
+' Back to the OS GRAPHICS 0 colors and margins for the next module.
 FUNC WfcLeave(Code)
-  Q1 = USR(@WFC_DISPLAY_RESTORE)
+  POKE 709, $CA : POKE 710, $94 : POKE 712, 0
   POKE 82, 2 : POKE 752, 0
   RETURN Code
 ENDFUNC
 
 ' Open R: and send the init strings. Returns 1 when the modem answered AT.
+' S0=0: REMMS answers on RING itself; a self-answering modem would put its
+' ATA on the line to the caller.  &D2: REMMS hangs up by dropping DTR, which
+' a modem left at &D0 (the eX/MODEM default) ignores.  Both follow ModemInit$
+' so a sysop init string with S0=1 or &D0 cannot undo them.
 FUNC WfcModemOpen()
   Q1 = RemmsClose()
+  ' Hold DTR low long enough to count as a hangup (eX/MODEM needs 50 ms).
+  PAUSE 6
   IF RemmsOpen() <> 0 THEN RETURN 0
   RemmsCommand("ATZ") : PAUSE 30
   RemmsCommand("ATQ0 V1") : RemmsCommand(ModemInit$)
+  RemmsCommand("ATS0=0") : RemmsCommand("AT&D2")
   RETURN 1
 ENDFUNC
 
@@ -141,8 +160,7 @@ FUNC WaitForCall()
   POKE RemmsSession + 159, 1
   Q1 = WfcLoadScreen()
   WfcClock() : WfcRings()
-  Q1 = USR(@WFC_DISPLAY_INSTALL)
-  WfcAction("INITIALIZING / PLEASE WAIT", $B8)
+  WfcAction("INITIALIZING / PLEASE WAIT")
   Ready = 0 : Retry = 0
   IF SerialReady THEN Ready = WfcModemOpen()
   LastSecond = -1 : Dir = -1 : From = -1
@@ -155,13 +173,13 @@ FUNC WaitForCall()
       IF SerialReady AND Ready = 0
         Retry = Retry + 1
         IF Retry >= 15
-          Retry = 0 : WfcAction("RETRYING MODEM / PLEASE WAIT", $B8)
+          Retry = 0 : WfcAction("RETRYING MODEM / PLEASE WAIT")
           Ready = WfcModemOpen() : Dir = -1
         ENDIF
       ENDIF
     ENDIF
     IF WfcJob(0) AND WfcJob(3) AND WfcJob(4) <> WfcJobDate() AND Hour * 60 + Minute >= WfcJob(1) * 60 + WfcJob(2)
-      WfcAction("STARTING SCHEDULED JOBS", $B8)
+      WfcAction("STARTING SCHEDULED JOBS")
       IF SerialReady THEN Q1 = RemmsClose()
       MarkWfcJob() : LocalMode = 1
       IF SerialReady THEN Q1 = RemmsMode(0) : Q1 = RemmsRoute(0)
@@ -169,12 +187,12 @@ FUNC WaitForCall()
     ENDIF
     Command = RemmsConsole()
     IF Command = 3
-      WfcAction("SHUTTING DOWN", $28) : PAUSE 20
+      WfcAction("SHUTTING DOWN") : PAUSE 20
       IF SerialReady THEN Q1 = RemmsClose()
       RETURN WfcLeave(0)
     ENDIF
     IF Command = 1 OR Command = 2
-      WfcAction("LOCAL LOGON - STARTING", $B8) : PAUSE 30
+      WfcAction("LOCAL LOGON - STARTING") : PAUSE 30
       LocalMode = 1
       IF SerialReady THEN Q1 = RemmsClose() : Q1 = RemmsMode(0) : Q1 = RemmsRoute(0)
       RETURN WfcLeave(2)

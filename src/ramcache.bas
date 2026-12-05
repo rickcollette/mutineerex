@@ -53,16 +53,9 @@ FUNC ResolveCachePath()
       NEXT K
       IF P > 0 AND P < LEN(FileName)
         ScratchText = FileName[P + 1, LEN(FileName) - P]
-        ' SDX exposes its lettered RAM drive through the D: CIO handler.
-        ' EOS instead needs REMMS's native O: CIO bridge.
-        OPEN #FileCh, 4, 0, "D1:SDX.ENV"
-        Code = ERR()
         CLOSE #FileCh
-        IF Code = 1
-          FileName = "DO:"
-        ELSE
-          FileName = "O:"
-        ENDIF
+        ' The RAM cache is SDX's lettered RAM drive O, reached through D:.
+        FileName = "DO:"
         FileName =+ ScratchText
         RETURN 1
       ENDIF

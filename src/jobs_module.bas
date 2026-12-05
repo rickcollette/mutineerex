@@ -10,7 +10,7 @@ DIM JobRec(39) BYTE
 DIM JobOk, JobCount
 
 AttachModule(11)
-IF Year = 0 THEN St = ClockFromEOS()
+IF Year = 0 THEN St = ClockFromDos()
 GRAPHICS 0
 POKE 82, 1
 PRINT CHR$(125); "Mutineer-eX Scheduled Jobs"

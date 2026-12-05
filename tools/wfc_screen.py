@@ -44,12 +44,18 @@ FIELDS = {
 
 
 def atascii_to_screen(value):
-    """Convert one printable ATASCII cell to ANTIC 2 screen code."""
+    """Convert one ATASCII cell to its ANTIC 2 screen code.
+
+    $00-$1F are the ATASCII graphics (box drawing) characters, screen codes
+    $40-$5F. $1B (ESC) is a terminal control and not allowed.
+    """
     inverse = value & 0x80
     value &= 0x7f
-    if not 0x20 <= value <= 0x7e:
-        raise ValueError("WFC template has non-printable ATASCII $%02X" % value)
-    if value < 0x60:
+    if value == 0x1b or value == 0x7f:
+        raise ValueError("WFC template has control ATASCII $%02X" % value)
+    if value < 0x20:
+        value += 0x40
+    elif value < 0x60:
         value -= 0x20
     return value | inverse
 

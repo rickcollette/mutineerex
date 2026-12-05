@@ -1,4 +1,4 @@
-; Compact global strings for USERCONF. It runs with the EOS cartridge
+; Compact global strings for USERCONF. It runs with the SDX cartridge
 ; mapped, so known-size fields must not consume 256 heap bytes apiece.
 
         .export BIND_USERCONF_STRINGS

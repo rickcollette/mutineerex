@@ -65,7 +65,8 @@ ENDFUNC
 ' date, time, from, to, number of lines, then the lines.
 ' MSect/MByte is the end of the used part of MESSAGE.DIL.
 ' Editor and commit modules keep message bodies in MsgText. MESSAGE itself
-' streams bodies from disk so its cached image can run below EOS.car.
+' streams bodies from disk so its cached image fits below the SDX
+' cartridge ($9C1F).
 
 ' Message number of index record R (1 = first)
 FUNC RecNum(R)

@@ -93,7 +93,7 @@ FUNC SaveDoorScore(Score)
   CLOSE #5
   IF Code <> 1 THEN RETURN
 
-  ' EOS XIO 32 renames OLD,NEW. Keep a backup until the new file is live.
+  ' XIO 32 renames OLD,NEW. Keep a backup until the new file is live.
   TempText = SpecText
   XIO 33, #FileCh, 0, 0, TempText
   ScratchText = FileName : ScratchText =+ "," : ScratchText =+ DoorBackupName

@@ -1,5 +1,5 @@
 ' ====================================================================
-' RDCONF - EOS/SDX RAM-disk cache planner and multi-select editor
+' RDCONF - SDX RAM-disk cache planner and multi-select editor
 ' ====================================================================
 
 INCLUDE "settings.bas"
@@ -14,14 +14,13 @@ DIM Selected(87) BYTE
 DIM IoBuf(124) BYTE
 DIM Count, Status, K, J, G, Page, Choice, Capacity, Needed, Saved, Code
 DIM ExistingCount, ExistingUsed, FreeSectors, Got, Remain, P, C
-DIM WfcRam, RemmsRam, Handler850Ram, ApeRam, DriverRam, IsSdx
+DIM WfcRam, RemmsRam, Handler850Ram, ApeRam, DriverRam
 DIM AreaRootCount
 DIM In$, S$, T$, F$, Name$, Spec$, Ext$, Drive$
 
 Status = USR(@BIND_RDCONF_STRINGS)
 InitSettings()
 Status = LoadSettings()
-IsSdx = DetectSdx()
 GRAPHICS 0
 POKE 82, 1
 CLOSE #1
@@ -67,15 +66,6 @@ LOOP
 RUN "D1:config.com"
 END
 
-FUNC DetectSdx()
-  LOCAL Result
-  CLOSE #3
-  OPEN #3, 4, 0, "D1:SDX.ENV"
-  Result = ERR() = 1
-  CLOSE #3
-  RETURN Result
-ENDFUNC
-
 FUNC ParseCacheLine()
   LOCAL Q, Ch
   F$ = S$ : Drive$ = ""
@@ -91,11 +81,7 @@ FUNC ParseCacheLine()
     IF PEEK(ADR(F$) + Ch) = 58 OR PEEK(ADR(F$) + Ch) = 47 OR PEEK(ADR(F$) + Ch) = 92 OR PEEK(ADR(F$) + Ch) = 62 THEN Q = Ch
   NEXT Ch
   IF Q = 0 OR Q >= LEN(F$) THEN RETURN 0
-  IF IsSdx
-    Drive$ = "DO:"
-  ELSE
-    Drive$ = "O:"
-  ENDIF
+  Drive$ = "DO:"
   Drive$ =+ F$[Q + 1, LEN(F$) - Q]
   RETURN 1
 ENDFUNC
@@ -188,8 +174,7 @@ ENDFUNC
 
 FUNC DirectoryExtra(N)
   ' Empty filesystems already own one main-directory data sector and map.
-  IF IsSdx THEN RETURN ((N + 1) * 23 + 255) / 256 - 1
-  RETURN ((N + 1) * 44 + 255) / 256 - 1
+  RETURN ((N + 1) * 23 + 255) / 256 - 1
 ENDFUNC
 
 FUNC CountFileSectors(CONST Path AS STRING)
@@ -513,110 +498,6 @@ FUNC PickFiles()
   LOOP
 ENDFUNC
 
-FUNC WriteSystem()
-  CLOSE #1
-  OPEN #1, 8, 0, "D1:eossys.sys"
-  PRINT #1; "SET PATH=CAR:;D1:"
-  IF StartOption(1) = 3
-    PRINT #1; "DEVICE RTIME8"
-  ELSE
-    PRINT #1; "DEVICE JIFFY"
-  ENDIF
-  IF StartOption(2) THEN PRINT #1; "DEVICE RAMDISK"
-  IF RDriver = 2 THEN PRINT #1; "DEVICE D1:RVRFULL"
-  IF RDriver = 3 THEN PRINT #1; "DEVICE D1:RVRTWOW"
-  IF RDriver = 4 THEN PRINT #1; "DEVICE D1:NHAND"
-  Code = ERR()
-  CLOSE #1
-  IF Code = 1 THEN Code = ERR()
-  RETURN Code
-ENDFUNC
-
-FUNC WriteStartup()
-  WfcRam = 0 : RemmsRam = 0 : Handler850Ram = 0 : ApeRam = 0
-  CLOSE #1
-  IF RDriver = 0 AND AutoStart = 0
-    XIO 33, #1, 0, 0, "D1:eosauto.bat"
-    RETURN 1
-  ENDIF
-  OPEN #1, 8, 0, "D1:eosauto.bat"
-  PRINT #1; "SET PATH=CAR:;D1:"
-  IF AutoStart AND StartOption(2)
-    PRINT #1; "FORMAT /QQ O:"
-    CLOSE #2
-    OPEN #2, 4, 0, "D1:RAMCACHE.CFG"
-    Code = ERR()
-    IF Code = 1
-      INPUT #2, S$
-      Code = ERR()
-      Status = 0
-      IF S$ = "MUTINREX RAMCACHE 1" THEN Status = 1
-      IF S$ = "MUTINREX RAMCACHE 2" THEN Status = 1
-      IF Code = 1 AND Status
-        DO
-          INPUT #2, S$
-          Code = ERR()
-          IF Code <> 1 THEN EXIT
-          IF ParseCacheLine()
-            SetCacheName()
-            PRINT #1; "ECHO COPYING "; F$; " -> RAMDISK:"; T$
-            PRINT #1; "cp "; F$; " O:"; T$
-            IF SameText(T$, "WFCLOAD.COM") THEN WfcRam = 1
-            IF SameText(T$, "REMMS.COM") THEN RemmsRam = 1
-            IF SameText(F$, "D1:RS232.COM") THEN Handler850Ram = 1
-            IF SameText(F$, "D1:APETIME.COM") THEN ApeRam = 1
-          ENDIF
-        LOOP
-      ENDIF
-    ENDIF
-    CLOSE #2
-    PRINT #1; "SET PATH=CAR:;O:;D1:"
-  ENDIF
-  IF RDriver = 1
-    IF Handler850Ram
-      PRINT #1; "O:rs232.com"
-    ELSE
-      PRINT #1; "D1:rs232.com"
-    ENDIF
-  ENDIF
-  IF RemmsRam
-    PRINT #1; "O:remms.com"
-  ELSE
-    PRINT #1; TextDrive$; "remms.com"
-  ENDIF
-  IF AutoStart
-    IF StartOption(1) = 2
-      IF ApeRam
-        PRINT #1; "DO:apetime.com >>D1:APETIME.TXT"
-      ELSE
-        PRINT #1; "D1:apetime.com >>D1:APETIME.TXT"
-      ENDIF
-    ENDIF
-    PRINT #1; "SET DAYTIME=1"
-    IF StartOption(1) > 0
-      PRINT #1; "DATE /T >>D1:BBSDATE.TXT"
-      PRINT #1; "TIME /T >>D1:BBSTIME.TXT"
-    ENDIF
-    IF StartOption(0)
-      IF WfcRam
-        PRINT #1; "X DO:wfcload.com"
-      ELSE
-        PRINT #1; "X "; TextDrive$; "wfcload.com"
-      ENDIF
-    ELSE
-      IF WfcRam
-        PRINT #1; "DO:wfcload.com"
-      ELSE
-        PRINT #1; TextDrive$; "wfcload.com"
-      ENDIF
-    ENDIF
-  ENDIF
-  Code = ERR()
-  CLOSE #1
-  IF Code = 1 THEN Code = ERR()
-  RETURN Code
-ENDFUNC
-
 FUNC WriteSdxStartup()
   WfcRam = 0 : RemmsRam = 0 : Handler850Ram = 0 : ApeRam = 0 : DriverRam = 0
   CLOSE #1
@@ -713,10 +594,7 @@ FUNC WriteSdxStartup()
 ENDFUNC
 
 FUNC WriteBootFiles()
-  IF IsSdx THEN RETURN WriteSdxStartup()
-  Status = WriteSystem()
-  IF Status = 1 THEN Status = WriteStartup()
-  RETURN Status
+  RETURN WriteSdxStartup()
 ENDFUNC
 
 FUNC SaveManifest()

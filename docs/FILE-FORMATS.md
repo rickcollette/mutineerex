@@ -14,8 +14,9 @@ catalog/default file root = setting 12. Per-base and per-area paths are in
 Written by CONFIG and read by the BBS and CONFIG
 (`lib/settings.bas`). One value per line, in this order:
 
-When EOS RAM caching is enabled, startup copies this authoritative file to
-`O:BBS.CFG`. Live modules prefer that immutable per-boot copy to avoid a full
+When RAM caching is enabled and `RAMCACHE.CFG` lists it, `AUTOEXEC.BAT`
+copies this authoritative file to the SDX RAM drive, where exBASIC reaches it
+as `DO:BBS.CFG`. Live modules prefer that immutable per-boot copy to avoid a full
 D1 directory scan on every executable load, and fall back to `D1:BBS.CFG` if
 the cache copy is absent or invalid. CONFIG always writes D1; changes take
 effect after the next cold start/cache rebuild.
@@ -35,11 +36,11 @@ effect after the next cold start/cache rebuild.
 | 11 | Messages drive | `D1:` |
 | 12 | System drive: core modules and terminal screens | `D1:` |
 | 13 | Downloads drive | `D1:` |
-| 14 | R: backend: 0 = existing/none, 1 = Atari 850 setup (`RHND850.COM` on SDX; legacy `RS232.COM` on exOS), 2 = RVRFULL, 3 = RVRTWOW, 4 = NHAND/FujiNet | `0` |
-| 15 | Start the BBS from `eosauto.bat`, 1 or 0 | `1` |
+| 14 | R: backend: 0 = existing/none, 1 = Atari 850 (`RHND850.COM`), 2 = RVRFULL, 3 = RVRTWOW, 4 = NHAND/FujiNet | `0` |
+| 15 | Start the BBS from `AUTOEXEC.BAT`, 1 or 0 | `1` |
 | 16 | Start it with X (cartridge off), 1 or 0 | `0` |
-| 17 | Clock: 0 = manual, 1 = current EOS/JIFFY, 2 = APETime, 3 = R-Time 8 | `0` |
-| 18 | RAM cache: 1 = load the caller-session working set and selected optional files from their explicit EOS/SDX RAM-disk targets, 0 = use configured disk drives only | `0` |
+| 17 | Clock: 0 = manual, 1 = DOS clock, 2 = APETime, 3 = R-Time 8 | `0` |
+| 18 | RAM cache: 1 = load the caller-session working set and selected optional files from their explicit `DO:` RAM-drive targets, 0 = use configured disk drives only | `0` |
 
 ## AREAS.CFG (always D1:)
 
@@ -123,16 +124,18 @@ flag 98, chunk count 99, source node 100, board 102, location 128, and the
 bytes. The transport wraps the stream in 128-byte XMODEM blocks with CRC-16/
 CCITT (polynomial `$1021`, initial value 0).
 
-## eosauto.bat (D1:)
+## AUTOEXEC.BAT (D1:)
 
-The EOS start-up batch, written by CONFIG from its settings 13 to 17 (see the
-Sysop Guide, *Start-up with EOS*).
+The SpartaDOS X start-up batch. INIT writes a minimal one
+(`SET PATH=CAR:;D1:`, `D1:REMMS.COM`, `D1:WFCLOAD.COM`); RDCONF rewrites it
+from CONFIG settings 13 to 17 (see the Sysop Guide, *Start-up on SpartaDOS X*).
 
 ## WFC.SCR (System drive or RAM cache)
 
 Build-generated raw 40-column GRAPHICS 0 screen codes: exactly 960 bytes
-(40 columns by 24 rows). It uses the standard ROM character set and is a
-optional cache asset. `WFC.COM` and `WFC.SCR` stay on the System drive in the
+(40 columns by 24 rows), built from `text/WFC.ata.txt`. It uses the standard
+ROM character set: the frame is drawn with ATASCII box characters and every
+other section is inverse video. It is an optional cache asset. `WFC.COM` and `WFC.SCR` stay on the System drive in the
 default bounded cache policy; `WFCLOAD.COM` is cached as the startup entry.
 
 ## WFCVIEW.DAT (Data drive)
@@ -157,19 +160,19 @@ Written by RDCONF. The current first line is `MUTINREX RAMCACHE 2`; every
 following line maps one exact disk source to its runtime RAM path:
 
 ```text
-D1:BBS.CFG|O:BBS.CFG
-D1:mainbbs.com|O:mainbbs.com
+D1:BBS.CFG|DO:BBS.CFG
 D1:mainbbs.com|DO:mainbbs.com
 ```
 
-RDCONF writes the first form on EOS and the second on SpartaDOS X, where
-exBASIC reaches drive O through the D: CIO handler. Version-1 source-only
+The target is SpartaDOS X's RAM drive O, which exBASIC reaches through the D:
+CIO handler as `DO:`; `AUTOEXEC.BAT` copies each source to the same name on
+shell drive `O:`. Version-1 source-only
 manifests remain readable and are upgraded on save. The active caller-session
 modules (`WFCLOAD`, `LOGIN`, `MAINBBS`, `MESSAGE`, `MSGSAVE`, `MAIL`, `FSE`, and `FILES`)
 and their standard screens are selected from the System drive whenever caching
 is on; they never probe or fall back to their disk source. WFC itself, configuration,
 scheduled-maintenance, and door programs stay on the System drive by default
-but remain individually selectable. `BBS.CFG` is the deliberate EOS exception
+but remain individually selectable. `BBS.CFG` is the deliberate exception
 described above because D1 remains authoritative. RDCONF accounts
 for file and directory overhead before allowing the manifest and startup files
 to be saved.
@@ -207,16 +210,16 @@ until a complete replacement is ready. INIT deliberately preserves scores.
 ## BBSDATE.TXT, BBSTIME.TXT (D1:)
 
 For automatic clock modes, written at start-up by `DATE /T` and `TIME /T`
-in `eosauto.bat`, then read and deleted by the BBS. The BBS takes the first
+in `AUTOEXEC.BAT`, then read and deleted by the BBS. The BBS takes the first
 three numbers of each line:
 month, day, year (or year, month, day when the first number is above 31)
 and hours, minutes, seconds (with AM/PM if present). The BBS keeps the low
-two year digits from EOS and always writes/displays the year as `20YY`.
+two year digits from DOS and always writes/displays the year as `20YY`.
 
 `APETIME.TXT` is the redirected status from `APETIME.COM`. APETime mode
-accepts the EOS snapshot only when this file contains APETime's successful
-timestamp; a missing SIO host therefore falls back to manual entry instead
-of accepting a stale JIFFY clock.
+accepts the DOS clock snapshot only when this file contains APETime's
+successful timestamp; a missing SIO host therefore falls back to manual entry
+instead of accepting a stale DOS clock.
 
 ## SYSTEM.MET (data drive)
 

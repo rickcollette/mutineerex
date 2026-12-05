@@ -154,6 +154,10 @@ REMMS_OP_GET    = 7
 REMMS_OP_PUT    = 8
 REMMS_OP_CLOSE  = 9
 REMMS_OP_CARRIER_STATUS = 10
+; Modem-sync failures recorded by WFC's open: the modem sent nothing in two
+; seconds, or sent bytes but no OK.
+REMMS_OP_SYNC_NO_BYTES = 11
+REMMS_OP_SYNC_NO_OK    = 12
 
 ; Pager states and structured results. PAGER_STATE_DONE remains visible after
 ; PEND so callers and acceptance tests can inspect the completed operation.

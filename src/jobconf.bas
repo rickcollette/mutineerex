@@ -1,4 +1,4 @@
-' Standalone scheduled-job editor, kept out of CONFIG's tight EOS heap.
+' Standalone scheduled-job editor, kept out of CONFIG's tight heap.
 DIM ScratchText AS STRING(40)
 DIM In$
 DIM St, Status, K

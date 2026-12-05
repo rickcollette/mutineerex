@@ -1,5 +1,5 @@
 ; Area-path strings are linked only into WFC, MESSAGE, and FILES. Keeping
-; them out of MAINBBS and door programs preserves those modules' EOS heap.
+; them out of MAINBBS and door programs preserves those modules' heap.
 ; Shared modules keep these in HEAPA. FILES places them in DATA so they
 ; survive its native transfer overlay at $8900.
 

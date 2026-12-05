@@ -1,25 +1,24 @@
 # REMMS
 
-## exOS packaging in Mutineer-eX
+## SpartaDOS X packaging in Mutineer-eX
 
-Mutineer-eX carries the full REMMS 1.10/session-9 source and builds the three
-current communications backends as native exOS device files:
+Mutineer-eX carries the full REMMS 1.10/session-9 source and builds the
+resident core from `src/remms_sdx.asm` plus the three current communications
+backends, packaged on the SDX work disk as uppercase `.COM` files:
 
 ```text
-RVRFULL.sys   R-Verter with DTR/carrier wiring
-RVRTWOW.sys   R-Verter RX/TX two-wire profile
-NHAND.sys     FujiNet N: TCP server backend
+RVRFULL.COM   R-Verter with DTR/carrier wiring
+RVRTWOW.COM   R-Verter RX/TX two-wire profile
+NHAND.COM     FujiNet N: TCP server backend
 ```
 
-The code retains MADS's `blk sparta` relocatable encoding because current
-exOS deliberately implements that loader ABI. `eossys.sys` selects exactly
-one backend with `DEVICE D1:name`. The lowercase `.sys` extension is required
-because exOS appends lowercase `.sys` and native EOSFS filenames are
-case-sensitive. `REMMS.COM` then loads at `$1E00-$3CFE` after the backend.
+The backends use MADS's `blk sparta` relocatable encoding, which the SDX
+loader relocates. `AUTOEXEC.BAT` loads exactly one backend (or `RHND850.COM`
+for an Atari 850), then `REMMS.COM` loads at `$1E00-$3CFE`.
 
 Run `python tools/build.py` from the Mutineer-eX repository root to build the
-matched core, every backend and the final EOSFS image. Run
-`python tools/exos_remms_test.py` for debugger-only exOS loader acceptance.
+matched core, every backend and the final SDFS image. Run
+`python tools/sdx_bbs_test.py` for cold-boot acceptance of every backend.
 
 REMMS is a clean resident modem/input layer for Mutineer BBS. It is not a
 drop-in MMS ABI clone. The BBS side should be adjusted to this API so local
@@ -81,8 +80,7 @@ six-byte shadow because SpartaDOS disk CIO uses COMTAB's clock fields as file
 timestamp workspace. BASIC calls GET at `$3BFB` to restore the shadow into
 COMTAB before reading it; WFC calls SET at `$3C1F` after acquiring and seeding
 a source. Packaging loads the selected communications handler and `REMMS.COM`;
-there is no separate clock binary. Stock `DEVICE JIFFY` is excluded because
-its allocation conflicts with Mutineer's BASIC program space.
+there is no separate clock binary.
 
 ## Resident Model
 

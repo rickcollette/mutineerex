@@ -36,7 +36,7 @@ from altirra_debug import (  # noqa: E402
     read_screen,
     send_debugger_command,
 )
-from exos_bbs_test import atascii_lines, screen_to_text  # noqa: E402
+from sdx_test_support import atascii_lines, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
@@ -127,7 +127,7 @@ def make_node_image(target: Path, node: int) -> None:
         "ATE0 Q0 V1 S2=255 S4=24 S7=15", "1024", "8",
         "D1:", "D1:", "D1:", "D1:", "1", "1", "0", "1", "1",
     )
-    # EOS/JIFFY is the deterministic clock used by the SDX acceptance
+    # The DOS clock files are the deterministic clock used by the SDX acceptance
     # harnesses.  WFC deliberately falls back to an interactive prompt when
     # either snapshot is missing or invalid, so seed both on the proof ATR.
     files["BBSDATE.TXT"] = atascii_lines("11/28/2026")
@@ -164,7 +164,7 @@ def make_node_image(target: Path, node: int) -> None:
     )
     files["BBSDATE.TXT"] = atascii_lines("11/28/2026")
     files["BBSTIME.TXT"] = atascii_lines("12:00:00")
-    sdfs.build(str(target), 65535, 256, files, volname=f"OGN{node}", eosfs=False)
+    sdfs.build(str(target), 65535, 256, files, volname=f"OGN{node}")
 
 
 def write_hub_config(path: Path, data_dir: Path) -> None:
@@ -231,13 +231,13 @@ def set_startup(atr: Path, jobs: bool) -> None:
     startup.append("D1:RHND850.COM")
     startup.extend(("D1:REMMS.COM", command))
     files["AUTOEXEC.BAT"] = atascii_lines(*startup)
-    # ClockFromEOS consumes these one-shot snapshots.  A normal generated
+    # ClockFromDos consumes these one-shot snapshots.  A normal generated
     # AUTOEXEC recreates them with DATE/TIME redirection on every boot; this
     # direct test launcher must do the equivalent whenever it changes mode.
     files["BBSDATE.TXT"] = atascii_lines("11/28/2026")
     files["BBSTIME.TXT"] = atascii_lines("17:00:00")
     replacement = atr.with_suffix(".new.atr")
-    sdfs.build(str(replacement), 65535, 256, files, volname=atr.stem[-8:], eosfs=False)
+    sdfs.build(str(replacement), 65535, 256, files, volname=atr.stem[-8:])
     os.replace(replacement, atr)
 
 

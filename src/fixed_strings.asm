@@ -34,7 +34,7 @@
 ; Point each exBASIC string variable at its fixed buffer, install the 1.2
 ; capacity byte immediately before its length, and make it empty. A table
 ; plus one loop is ~300 bytes smaller than unrolled stores, which
-; matters to WFC's EOS-cartridge heap (HEAPA is page aligned after the code).
+; matters to WFC's heap below the SDX cartridge (HEAPA is page aligned after the code).
 ;
 ; DIM'd arrays live on the exBASIC heap, which in FILES starts above $8900
 ; where the transfer overlay loads. The small arrays that must survive a
@@ -183,7 +183,7 @@ bind_table_end:
 ; entry points pull an argument count and arguments from the CPU stack and
 ; return the 16-bit value in FR0.  exBASIC instead pushes only its 16-bit
 ; arguments and expects A/X.  These two small thunks translate the calling
-; convention without changing the public REMMS ABI or any EOS driver.
+; convention without changing the public REMMS ABI or any R: driver.
 FR0 = $00D4
 
 .proc REMMS_CALL0

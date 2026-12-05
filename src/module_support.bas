@@ -46,8 +46,8 @@ ENDFUNC
 FUNC LoadSystemMeta()
   POKE RemmsSession + 339, 30
   ' WFC owns the initial disk read. Module RUN handoffs use REMMS's resident
-  ' Mutineer control block so EOS does not rescan a 16 MB D1 directory before
-  ' every caller prompt.
+  ' Mutineer control block so modules do not reread SYSTEM.MET from a 16 MB
+  ' D1 before every caller prompt.
   IF PEEK(RemmsSession + 340) = 83
     CSect = DPEEK(RemmsSession + 341)
     CByte = DPEEK(RemmsSession + 343)

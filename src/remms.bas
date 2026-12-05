@@ -14,9 +14,9 @@ FUNC RemmsDiscover()
   RETURN 1
 ENDFUNC
 
-' REMMS can publish its resident API without an EOS R: backend.  Do not call
-' its physical serial entry points until EOS has actually installed R: in
-' HATABS; those entries necessarily target the saved R: handler.
+' REMMS can publish its resident API without an R: backend.  Do not call
+' its physical serial entry points until an R: driver is actually installed
+' in HATABS; those entries necessarily target the saved R: handler.
 FUNC RemmsHasR()
   LOCAL K
   FOR K = 0 TO 33 STEP 3

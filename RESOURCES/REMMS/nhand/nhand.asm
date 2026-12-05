@@ -9,8 +9,8 @@
 ;   XIO 34/$80   -> NET_CLOSE_CLIENT (listener remains open)
 ;   XIO 43       -> FujiNet clock APETIME_GETTIME into the caller's 6-byte buf
 ;
-; exOS DEVICE loads the resident block into the same relocatable MEMLO slot
-; used by SDX/RHND850. Mutineer-eX packages it as lowercase NHAND.sys.
+; SpartaDOS X loads the resident block into the same relocatable MEMLO slot
+; used by RHND850. Mutineer-eX packages it as NHAND.sys.
 
 INSTALL smb 'INSTALL'
 S_ADDIZ smb 'S_ADDIZ'

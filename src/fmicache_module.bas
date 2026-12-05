@@ -5,10 +5,8 @@ INCLUDE "module_env.bas"
 
 AttachModule(14)
 Q1 = CacheFmailInbound()
-POKE RemmsSession + 329, 1
-CLOSE #FileCh : OPEN #FileCh, 4, 0, "D1:SDX.ENV"
-IF ERR() = 1 THEN POKE RemmsSession + 329, 2
-CLOSE #FileCh
+' 2 = SpartaDOS X (value 1 is retired and no longer used).
+POKE RemmsSession + 329, 2
 FileName$ = TextDrive$ : FileName$ =+ "wfcload.com"
 Q1 = ResolveCachePath()
 RunModule(1)

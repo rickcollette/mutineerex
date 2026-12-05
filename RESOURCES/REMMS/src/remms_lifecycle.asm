@@ -312,6 +312,7 @@ remms_sync_fresh_fail
 remms_sync_drain_response
         lda #0
         sta remms_output_poll_count
+        sta remms_sync_heard
         lda RTCLOK2
         sta remms_clear_index
 remms_sync_drain_wait
@@ -329,6 +330,13 @@ remms_sync_drain_wait
         bcc remms_sync_drain_wait
         lda #REMMS_ERR_TIMEOUT
         sta remms_last_error
+        ; Record why for WFC: silence, or bytes without an OK.
+        lda #REMMS_OP_SYNC_NO_BYTES
+        ldx remms_sync_heard
+        beq remms_sync_drain_record
+        lda #REMMS_OP_SYNC_NO_OK
+remms_sync_drain_record
+        jsr remms_begin_operation
         sec
         rts
 remms_sync_drain_grace
@@ -341,6 +349,8 @@ remms_sync_drain_grace
 remms_sync_drain_get
         jsr remms_r_get_raw
         bcs remms_sync_drain_fail
+        ldx #1
+        stx remms_sync_heard
         cmp #'K'
         bne remms_sync_drain_wait
         lda RTCLOK2
@@ -350,6 +360,8 @@ remms_sync_drain_get
 remms_sync_drain_fail
         sec
         rts
+remms_sync_heard
+        dta 0
 
 ; Disk ownership pauses input until the next text field is ready. Do not send
 ; in-band XOFF/XON: modern ASCII/RIP terminals can render those bytes as

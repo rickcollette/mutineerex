@@ -32,7 +32,7 @@ FUNC DefaultSettings()
   TextDrive$ = "D1:"                    ' WELC, BULL, FUNC, HELP, NEWU...
   FileDrive$ = "D1:"                    ' NAME.CTL controlled files
   RDriver = 0                           ' choose existing R:, 850, R-Verter or FujiNet
-  AutoStart = 1                         ' eosauto.bat starts the BBS
+  AutoStart = 1                         ' AUTOEXEC.BAT starts the BBS
   StartOption(2) = 0                    ' copy live modules/screens to O:
   StartOption(0) = 0                    ' direct start; X is optional extra memory
   StartOption(1) = 0                    ' 0 manual, 1 JIFFY, 2 APETime, 3 R-Time 8

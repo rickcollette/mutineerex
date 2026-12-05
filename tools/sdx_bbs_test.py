@@ -18,7 +18,7 @@ import run_altirra_850  # type: ignore  # noqa: E402
 from run_mutineer_telnet_test import stop_process_tree  # type: ignore  # noqa: E402
 from altirra_debug import halt_execution, read_memory, read_screen  # noqa: E402
 
-from exos_bbs_test import (  # noqa: E402
+from sdx_test_support import (  # noqa: E402
     alt_number,
     atascii_lines,
     labels,
@@ -67,7 +67,7 @@ def make_case(driver: str, driver_number: int, target: Path,
     startup.extend(("D1:REMMS.COM", "D1:WFCLOAD.COM"))
     files["AUTOEXEC.BAT"] = atascii_lines(*startup)
     sdfs.build(str(target), 65535, 256, files,
-               volname="MUTINREX", eosfs=False)
+               volname="MUTINREX")
 
 
 def run_case(driver: str, driver_number: int, work: Path, index: int,

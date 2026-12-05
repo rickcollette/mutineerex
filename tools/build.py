@@ -1,4 +1,4 @@
-"""Builds Mutineer-eX: the programs and the EOS work disk.
+"""Builds Mutineer-eX: the programs and the SpartaDOS X work disk.
 
 Usage:  python tools/build.py [--no-disk]
 
@@ -20,9 +20,9 @@ Usage:  python tools/build.py [--no-disk]
   build/REMMS.COM          REMMS 1.10 resident serial/session manager
   drivers/RHND850.COM      Atari 850 resident R: handler
   drivers/RS232.COM        legacy Atari 850 bootstrap retained for reference
-  build/RVRFULL.SYS        full-handshake R-Verter EOS device driver
-  build/RVRTWOW.SYS        two-wire R-Verter EOS device driver
-  build/NHAND.SYS          FujiNet EOS device driver
+  build/RVRFULL.SYS        full-handshake R-Verter R: driver (RVRFULL.COM)
+  build/RVRTWOW.SYS        two-wire R-Verter R: driver (RVRTWOW.COM)
+  build/NHAND.SYS          FujiNet R: driver (NHAND.COM)
   build/TDAPE.COM          transient APETime helper
   build/CONFIG.XEX         general/message/file administration console
   build/USERCONF.XEX       user-account administration console
@@ -30,17 +30,11 @@ Usage:  python tools/build.py [--no-disk]
   build/FMCONF.XEX         ExpressNet/FMail editor
   build/RDCONF.XEX         RAM-disk capacity planner and file picker
   build/INIT.XEX           one-time board initialization
-  disk/mutinrex-eos-v<VERSION>.atr  exOS work disk (native EOSFS v2 format)
   disk/mutinrex-sdx-v<VERSION>.atr  SpartaDOS X work disk (SDFS 2.1 format)
 
-Only the SDX image is built by default while EOS work is paused; set
-MUTINEER_PLATFORMS=eos,sdx to build both (see tools/platforms.py).
-
-The programs use lowercase .com names on the case-sensitive EOSFS disk. EOS
-loads exactly one R: backend from eossys.sys with DEVICE, then eosauto.bat
-starts remms.com and wfcload.com.
-The SDX image packages the same relocatable backends as uppercase .COM files.
-exBASIC RUN chains the remaining modules.
+Mutineer-eX runs on SpartaDOS X only.
+The R: backends are packaged as uppercase .COM files; exBASIC RUN chains the
+modules.
 
 Every screen has an ASCII text/*.txt file and a native ATASCII
 text/*.ata file. Both versions are copied to disk as NAME.TXT and
@@ -62,9 +56,7 @@ TOOLS = next((candidate for candidate in _TOOL_ROOTS
               if os.path.isfile(os.path.join(candidate, "exbasic", "exbasic.exe"))),
              _TOOL_ROOTS[0])
 EXBASIC = os.environ.get("EXBASIC", os.path.join(TOOLS, "exbasic", "exbasic.exe"))
-# exOS 0.4 uses native EOSFS v2 ($47) with extent maps and 44-byte directory
-# entries. Keep the former 16 MiB capacity while reproducing the metadata and
-# boot sectors emitted by exOS FORMAT.
+# A 16 MiB SDFS 2.1 work disk.
 DISK_SECTORS = 65535
 DISK_SECTOR_SIZE = 256
 ATR_SIZE = 16_776_592
@@ -89,7 +81,6 @@ def read_version():
 
 
 VERSION = read_version()
-EOS_ATR_RELATIVE_PATH = "disk/%s-eos-v%s.atr" % (PRODUCT_ID, VERSION)
 SDX_ATR_RELATIVE_PATH = "disk/%s-sdx-v%s.atr" % (PRODUCT_ID, VERSION)
 SOURCE_VERSION = re.compile(rb"Mutineer-eX ([0-9]+\.[0-9]+\.[0-9]+)")
 
@@ -246,33 +237,18 @@ def audit_branding():
         sys.exit("retired branding remains:\n  " + "\n  ".join(failures))
 
 
-def audit_packaged_branding(atr, expect_eos):
+def audit_packaged_branding(atr):
     """Reject malformed filesystem metadata and retired packaged branding."""
     volume = sdfs.Volume(atr)
     entries = volume.check()
     if volume.errors:
         sys.exit("invalid release ATR: " + "; ".join(volume.errors))
     failures = []
-    if volume.eosfs != expect_eos:
-        failures.append("filesystem is %s, expected %s" %
-                        ("EOSFS" if volume.eosfs else "SDFS",
-                         "EOSFS" if expect_eos else "SDFS"))
-    if expect_eos:
-        expected_mapents = (volume.seclen - 4) // 4
-        if volume.header_mapents != expected_mapents:
-            failures.append("EOSFS header has %d extent slots, expected %d" %
-                            (volume.header_mapents, expected_mapents))
-        boot = (volume.img.sector(1) + volume.img.sector(2) +
-                volume.img.sector(3))
-        expected_boot = sdfs.EOSFS_BOOTCODE
-        if (boot[6:9] != expected_boot[6:9] or
-                boot[44:] != expected_boot[44:]):
-            failures.append("EOSFS boot sectors do not match EOS FORMAT")
-    elif volume.version != 0x21:
+    if volume.version != 0x21:
         failures.append("SDFS revision is $%02X, expected $21" % volume.version)
     alloc_hint = volume.boot[18] | volume.boot[19] << 8
     if alloc_hint and alloc_hint in volume.bitmap_used():
-        failures.append("EOSFS allocation hint points at used sector %d" %
+        failures.append("allocation hint points at used sector %d" %
                         alloc_hint)
     for filename, entry in entries:
         candidate = filename.encode("latin-1") + b"\0" + entry.get("data", b"")
@@ -283,11 +259,12 @@ def audit_packaged_branding(atr, expect_eos):
     if failures:
         sys.exit("invalid release ATR:\n  " + "\n  ".join(failures))
 
-# An 8 KB bank of EOS.car is mapped at $A000-$BFFF.  In GRAPHICS 0 the
-# last byte below the screen is therefore about $9C1F.  CONFIG must leave
+# SpartaDOS X keeps an 8 KB bank of its cartridge mapped at $A000-$BFFF
+# (Altirra and U1MB both report MEMTOP $9C1F in GRAPHICS 0), so the last byte
+# below the screen is $9C1F.  CONFIG must leave
 # enough heap for its fixed arrays, true call frames and runtime headroom;
 # otherwise it exits with ERROR- 2 before showing a menu.
-EOS_CART_MEMTOP = 0x9C1F
+CART_MEMTOP = 0x9C1F
 CONFIG_ARRAY_BYTES = 125 + 125 + 26 + 26 + 26
 # Bounded settings storage and caller-owned string helpers keep every CONFIG
 # frame below 100 bytes. Retain a little growth room while rejecting a return
@@ -295,7 +272,8 @@ CONFIG_ARRAY_BYTES = 125 + 125 + 26 + 26 + 26
 CONFIG_FRAME_BUDGET = 128
 CONFIG_HEAP_SAFETY = 512
 # ControlChar(0..2), StartOption(0..2), MsgText(0), BaseLevel(0..25),
-# BasePresent(0..25), MonthDays(0..12), and WfcJob(0..4) WORD.
+# BasePresent(0..25), MonthDays(0..12), WfcJob(0..4) WORD, and the color
+# display's WfcFont(0..2047) (a 1 KB font at a 1 KB boundary).
 WFC_ARRAY_BYTES = 3 + 3 + 1 + 26 + 26 + 13 + 10
 WFC_BUFFER_BYTES = 257
 WFC_BUFFER_RESERVE = 9600
@@ -334,12 +312,11 @@ OVERLAY_HEAP_SAFETY = 256
 
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import atascii  # noqa: E402
-import platforms  # noqa: E402
 import sdfs  # noqa: E402
 import wfc_screen  # noqa: E402
 
 PROGRAMS = [
-    ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/runtime_support.asm", "src/wfc_display.asm"]),
+    ("src/wfc.bas", "build/WFC.XEX", "wfc.com", ["src/runtime_support.asm"]),
     ("src/login_module.bas", "build/LOGIN.XEX", "login.com", ["src/runtime_support.asm"]),
     ("src/mainbbs.bas", "build/MAINBBS.XEX", "mainbbs.com", ["src/runtime_support.asm"]),
     ("src/message_module.bas", "build/MESSAGE.XEX", "message.com", ["src/runtime_support.asm"]),
@@ -374,29 +351,15 @@ HIGH_SCORE_FILES = [("BJHI10.txt", "BJHI10.TXT"),
 DRIVER_FILES = [
     ("drivers/RHND850.COM", "rhnd850.com"),
     ("drivers/RS232.COM", "rs232.com"),
-    # exOS DEVICE appends lowercase `.sys`; native EOSFS names are case
-    # sensitive, so the on-disk extensions must match exactly.
-    ("build/RVRFULL.SYS", "RVRFULL.sys"),
-    ("build/RVRTWOW.SYS", "RVRTWOW.sys"),
-    ("build/NHAND.SYS", "NHAND.sys"),
+    ("build/RVRFULL.SYS", "RVRFULL.COM"),
+    ("build/RVRTWOW.SYS", "RVRTWOW.COM"),
+    ("build/NHAND.SYS", "NHAND.COM"),
     ("build/REMMS.COM", "remms.com"),
     ("build/TDAPE.COM", "tdape.com"),
+    # APETime client: sets the clock from an APE/RespeQt SIO time server.
+    ("drivers/APETIME.COM", "apetime.com"),
 ]
 SDX_ONLY_FILES = [("build/BOOTWAIT.COM", "BOOTWAIT.COM")]
-SDX_DRIVER_RENAMES = {
-    "RVRFULL.sys": "RVRFULL.COM",
-    "RVRTWOW.sys": "RVRTWOW.COM",
-    "NHAND.sys": "NHAND.COM",
-}
-TOOLKIT_FILES = [("/apetime.com", "apetime.com")]
-EOS_TOOLKIT = "RESOURCES/EOSTK.atr"
-# CONFIG rewrites this as DEVICE RTIME8 when that clock source is selected.
-# JIFFY is the safe initial driver because it needs no optional RTC hardware.
-EOS_SYSTEM_FILES = [
-    ("eossys.sys", b"SET PATH=CAR:;D1:\x9bDEVICE JIFFY\x9b"),
-    ("eosauto.bat", b"SET PATH=CAR:;D1:\x9b"),
-]
-EOS_PLATFORM_MARKER = ("EOS.ENV", b"MUTINREX EOS 1\x9b")
 SDX_PLATFORM_MARKER = ("SDX.ENV", b"MUTINREX SDX 1\x9b")
 RAMCACHE_SESSION_PROGRAMS = (
     "wfcload.com", "login.com", "mainbbs.com", "message.com", "mbase.com",
@@ -405,8 +368,8 @@ RAMCACHE_SESSION_PROGRAMS = (
 RAMCACHE_SESSION_SCREENS = tuple(name for name in SCREENS if name != "WFC")
 
 
-def ramcache_default(target_prefix):
-    """Build the bounded caller-session cache for one platform.
+def ramcache_default(target_prefix="DO:"):
+    """Build the bounded caller-session cache (SDX RAM drive O, DO:).
 
     Waiting/configuration, scheduled-maintenance, and door programs deliberately
     stay on the System drive.  They are infrequent and needlessly crowd SDX's
@@ -417,8 +380,6 @@ def ramcache_default(target_prefix):
         "D1:%s.%s" % (name, extension)
         for name in RAMCACHE_SESSION_SCREENS for extension in ("TXT", "ATA")
     ]
-    if target_prefix == "O:":
-        sources.insert(0, "D1:BBS.CFG")
     lines = ["MUTINREX RAMCACHE 2"]
     lines += [source + "|" + target_prefix + source.split(":", 1)[1]
               for source in sources]
@@ -464,17 +425,6 @@ def audit_atascii_screen(name, data):
                  name)
 
 
-def toolkit_file(name):
-    """Read one file from the exOS release's native EOSFS toolkit disk."""
-    volume = sdfs.Volume(path(EOS_TOOLKIT))
-    for filename, entry in volume.check():
-        if filename.lower() == name.lower() and not entry["status"] & sdfs.ST_DIR:
-            if volume.errors:
-                sys.exit("invalid exOS toolkit image: " + "; ".join(volume.errors))
-            return entry["data"]
-    sys.exit("missing %s in %s" % (name, EOS_TOOLKIT))
-
-
 MADS = os.environ.get("MADS", path("tools/mads.exe"))
 XFER_OVERLAY_BASE = 0x8900
 XFER_OVERLAY_LIMIT = 0x9C20
@@ -495,7 +445,7 @@ def compile_program(src, out, modules):
            "-o", path(out)]
     # REMMS 1.10 occupies $1E00-$3CFE. The live BBS modules load above it;
     # CONFIG and INIT run before REMMS (or after WFC quits) and keep their
-    # lower address because CONFIG needs the extra EOS-cartridge heap.
+    # lower address because CONFIG needs the extra heap below the cartridge.
     if src not in ("src/config.bas", "src/userconf.bas", "src/init.bas"):
         cmd.append("-S:16384")
     if src in ("src/message_module.bas", "src/msgops_module.bas",
@@ -505,20 +455,20 @@ def compile_program(src, out, modules):
         # their hottest paths are expanded to native 6502; bytecode is smaller.
         cmd.append("-no-native")
     if src in MAPPED_MESSAGE_RESERVE:
-        # These message images run while EOS.car remains mapped. Compile
+        # These message images run while the SDX cartridge remains mapped. Compile
         # against the real ceiling and retain minimum streaming/index heap.
-        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP,
+        cmd += ["-memtop:$%04X" % CART_MEMTOP,
                 "-reserve-top:%d" % MAPPED_MESSAGE_RESERVE[src],
                 "-no-ext"]
     if src == "src/files_module.bas":
-        # FILES runs with EOS.car mapped; keep its linked data and heap below
+        # FILES runs with the SDX cartridge mapped; keep its linked data and heap below
         # the mapped-memory ceiling. Its bounded BLOB/string storage fits only
         # without extended bytecode, so select that layout directly instead of
         # accepting the compiler's failed-link fallback.
-        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP, "-no-native", "-no-ext"]
+        cmd += ["-memtop:$%04X" % CART_MEMTOP, "-no-native", "-no-ext"]
     if src == "src/xfer_module.bas":
-        # XFER runs from FILES with EOS.car mapped.
-        cmd += ["-memtop:$%04X" % EOS_CART_MEMTOP]
+        # XFER runs from FILES with the SDX cartridge mapped.
+        cmd += ["-memtop:$%04X" % CART_MEMTOP]
     if src in ("src/jobs_module.bas", "src/fmail_module.bas"):
         # The automatic optimizer probes six layouts.  Its native-all and
         # hot-with-extended-instructions candidates cannot fit below $BC20,
@@ -528,28 +478,28 @@ def compile_program(src, out, modules):
         # overflow diagnostics, and the same hot-path native code as before.
         cmd += ["-native:hot", "-no-ext"]
     if src == "src/login_module.bas":
-        # LOGIN is entered while EOS.car remains mapped at $A000-$BFFF.
+        # LOGIN is entered while the SDX cartridge remains mapped at $A000-$BFFF.
         # Its message-base discovery belongs to the MESSAGE overlays; compact
         # bytecode keeps this handoff image and its runtime heap below $9C20.
         cmd.append("-no-native")
     if src in ("src/wfc.bas", "src/wfc_old.bas"):
-        # EOS keeps its cartridge mapped at $A000-$BFFF while starting WFC.
+        # SDX keeps its cartridge mapped at $A000-$BFFF while starting WFC.
         # exBASIC allocates default string storage before BASIC can call the
         # compact-string binder, so the native-heavy image crosses MEMTOP and
-        # exits to EOS with ERROR- 2.  Bytecode leaves startup headroom while
+        # exits to DOS with ERROR- 2.  Bytecode leaves startup headroom while
         # preserving the REMMS ABI and all WFC behavior.
         cmd.append("-no-native")
     if src == "src/rdconf.bas":
-        # RDCONF runs while the EOS cartridge is mapped and holds the full
+        # RDCONF runs while the SDX cartridge is mapped and holds the full
         # candidate table plus directory strings.  Bytecode leaves about
         # 1.3 KB more runtime heap than the optimizer's mixed native image.
         cmd.append("-no-native")
     if src in ("src/config.bas", "src/userconf.bas"):
-        # These administration programs run under the mapped EOS cartridge.
+        # These administration programs run under the mapped SDX cartridge.
         # Bytecode preserves heap while fixed buffers hold known-size globals.
         cmd.append("-no-native")
     # Keep debugger symbols/listings for programs whose memory layout is
-    # audited below or constrained by the mapped EOS cartridge. WFC's symbols
+    # audited below or constrained by the mapped SDX cartridge. WFC's symbols
     # are also the canonical address map for diagnosing startup ERROR- 2.
     if out in ("build/CONFIG.XEX", "build/USERCONF.XEX", "build/WFC.XEX", "build/WFCLOAD.XEX",
                "build/LOGIN.XEX", "build/MAINBBS.XEX",
@@ -580,7 +530,7 @@ def compile_program(src, out, modules):
 
 
 def verify_files_heap(out):
-    """Keep FILES' minimum startup arrays, buffer and largest frame below EOS."""
+    """Keep FILES' minimum startup arrays, buffer and largest frame below the cartridge."""
     label_file = os.path.splitext(path(out))[0] + ".lbl"
     with open(label_file, encoding="ascii") as source:
         labels = source.read()
@@ -592,11 +542,11 @@ def verify_files_heap(out):
     max_frame = report_max_frame(os.path.splitext(out)[0] + ".mem")
     required = (FILES_ARRAY_BYTES + FILES_MIN_BUFFER_BYTES + max_frame +
                 FILES_HEAP_SAFETY)
-    available = EOS_CART_MEMTOP + 1 - free_start
+    available = CART_MEMTOP + 1 - free_start
     if available < required:
-        sys.exit("FILES needs %d startup heap bytes but EOS.car leaves %d" %
+        sys.exit("FILES needs %d startup heap bytes but the SDX cartridge leaves %d" %
                  (required, available))
-    print("  EOS FILES startup heap margin: %d bytes (largest frame %d)" %
+    print("  FILES startup heap margin: %d bytes (largest frame %d)" %
           (available - required, max_frame))
 
 
@@ -758,7 +708,7 @@ def report_max_frame(report_path):
 
 
 def verify_config_heap():
-    """Reject CONFIG builds that cannot run while EOS.car is mapped."""
+    """Reject CONFIG builds that cannot run while the SDX cartridge is mapped."""
     with open(path("build/CONFIG.lbl"), encoding="ascii") as f:
         labels = f.read()
     match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels, re.MULTILINE)
@@ -772,45 +722,45 @@ def verify_config_heap():
                  (max_frame, CONFIG_FRAME_BUDGET))
     required = (CONFIG_ARRAY_BYTES + CONFIG_FRAME_BUDGET +
                 CONFIG_HEAP_SAFETY)
-    available = EOS_CART_MEMTOP + 1 - free_start
+    available = CART_MEMTOP + 1 - free_start
     if required > available:
-        sys.exit("CONFIG needs %d heap bytes but EOS.car leaves %d; "
+        sys.exit("CONFIG needs %d heap bytes but the SDX cartridge leaves %d; "
                  "reduce frames or split the program" % (required, available))
-    print("  EOS cartridge heap margin: %d bytes (largest frame %d)" %
+    print("  cartridge heap margin: %d bytes (largest frame %d)" %
           (available - required, max_frame))
 
 
 def verify_wfc_heap():
-    """Ensure WFC retains startup heap with EOS.car mapped."""
+    """Ensure WFC retains startup heap with the SDX cartridge mapped."""
     with open(path("build/WFC.lbl"), encoding="ascii") as f:
         labels = f.read()
     match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels, re.MULTILINE)
     if not match:
         sys.exit("can't find EXB_FREE in build/WFC.lbl")
     free_start = int(match.group(1), 16)
-    available = EOS_CART_MEMTOP + 1 - free_start
+    available = CART_MEMTOP + 1 - free_start
     max_frame = report_max_frame("build/WFC.mem")
     if max_frame > WFC_FRAME_BUDGET:
         sys.exit("WFC call frame grew to %d bytes (budget %d)" %
                  (max_frame, WFC_FRAME_BUDGET))
     if available > WFC_BUFFER_RESERVE + 256:
-        sys.exit("WFC can select a larger Buf under EOS; increase its "
+        sys.exit("WFC can select a larger Buf under the SDX cartridge; increase its "
                  "BufReserve or update the heap audit")
     required = (WFC_ARRAY_BYTES + WFC_BUFFER_BYTES +
                 WFC_FRAME_BUDGET + WFC_HEAP_SAFETY)
     if available < required:
-        sys.exit("WFC needs %d heap bytes but EOS.car leaves %d; reduce its "
+        sys.exit("WFC needs %d heap bytes but the SDX cartridge leaves %d; reduce its "
                  "linked image or fixed buffers" % (required, available))
     margin = available - required
     if margin < 256:
         sys.exit("WFC audited heap headroom is %d bytes; at least 256 bytes "
                  "is required beyond the 768-byte safety reserve" % margin)
-    print("  EOS WFC startup heap margin: %d bytes (largest frame %d)" %
+    print("  WFC startup heap margin: %d bytes (largest frame %d)" %
           (margin, max_frame))
 
 
 def verify_login_heap():
-    """Keep the WFC-to-LOGIN handoff below EOS.car and leave live heap."""
+    """Keep the WFC-to-LOGIN handoff below the SDX cartridge and leave live heap."""
     with open(path("build/LOGIN.lbl"), encoding="ascii") as source:
         labels = source.read()
     match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels,
@@ -818,22 +768,22 @@ def verify_login_heap():
     if not match:
         sys.exit("can't find EXB_FREE in build/LOGIN.lbl")
     free_start = int(match.group(1), 16)
-    available = EOS_CART_MEMTOP + 1 - free_start
+    available = CART_MEMTOP + 1 - free_start
     max_frame = report_max_frame("build/LOGIN.mem")
     if max_frame > LOGIN_FRAME_BUDGET:
         sys.exit("LOGIN call frame grew to %d bytes (budget %d)" %
                  (max_frame, LOGIN_FRAME_BUDGET))
     required = LOGIN_HEAP_RESERVE + 256
     if available < required:
-        sys.exit("LOGIN leaves %d bytes below EOS.car; at least %d are "
+        sys.exit("LOGIN leaves %d bytes below the SDX cartridge; at least %d are "
                  "required for its buffer reserve and minimum buffer" %
                  (available, required))
-    print("  EOS LOGIN heap before buffer allocation: %d bytes "
+    print("  LOGIN heap before buffer allocation: %d bytes "
           "(largest frame %d)" % (available, max_frame))
 
 
 def verify_mapped_message_heap(src, out):
-    """Audit the three message images against their configured EOS ceiling."""
+    """Audit the three message images against their configured cartridge ceiling."""
     label_file = os.path.splitext(path(out))[0] + ".lbl"
     with open(label_file, encoding="ascii") as source:
         labels = source.read()
@@ -843,7 +793,7 @@ def verify_mapped_message_heap(src, out):
         sys.exit("can't find EXB_FREE in " + label_file)
     free_start = int(match.group(1), 16)
     reserve = MAPPED_MESSAGE_RESERVE[src]
-    ceiling = EOS_CART_MEMTOP + 1 - reserve
+    ceiling = CART_MEMTOP + 1 - reserve
     max_frame = report_max_frame(os.path.splitext(out)[0] + ".mem")
     if max_frame > MESSAGE_FRAME_BUDGET:
         sys.exit("%s call frame grew to %d bytes (budget %d)" %
@@ -852,9 +802,9 @@ def verify_mapped_message_heap(src, out):
                 MESSAGE_HEAP_SAFETY)
     available = ceiling - free_start
     if available < required:
-        sys.exit("%s needs %d startup heap bytes but its mapped EOS target "
+        sys.exit("%s needs %d startup heap bytes but its mapped target "
                  "leaves %d" % (src, required, available))
-    print("  mapped EOS heap margin: %d bytes (largest frame %d, reserve %d)"
+    print("  mapped heap margin: %d bytes (largest frame %d, reserve %d)"
           % (available - required, max_frame, reserve))
 
 
@@ -869,14 +819,14 @@ def verify_wfcload_heap():
     free_start = int(match.group(1), 16)
     with open(path("build/WFCLOAD.lst"), encoding="utf-8") as source:
         string_count = sum("; string variable" in line for line in source)
-    available = EOS_CART_MEMTOP + 1 - free_start
+    available = CART_MEMTOP + 1 - free_start
     required = (WFCLOAD_ARRAY_BYTES + string_count * 256 +
                 WFCLOAD_HEAP_SAFETY)
     if available < required:
         sys.exit("WFCLOAD needs %d heap bytes (%d strings, snapshot arrays, "
-                 "and 768 safety) but EOS.car leaves %d" %
+                 "and 768 safety) but the SDX cartridge leaves %d" %
                  (required, string_count, available))
-    print("  EOS WFCLOAD heap margin: %d bytes (%d strings)" %
+    print("  WFCLOAD heap margin: %d bytes (%d strings)" %
           (available - required, string_count))
 
 
@@ -890,30 +840,15 @@ def build_wfc_template(destination):
           (len(payload), len(wfc_screen.FIELDS)))
 
 
-def audit_wfc_display_helper():
-    """Keep the native dashboard helper within the six-DLI compromise."""
-    with open(path("src/wfc_display.asm"), encoding="ascii") as source:
-        text = source.read()
-    match = re.search(r"patch_offsets:\s*\.byte\s*([^\r\n]+)", text)
-    if not match:
-        sys.exit("WFC display helper has no audited patch_offsets table")
-    offsets = [value.strip() for value in match.group(1).split(",")]
-    if len(offsets) != 6:
-        sys.exit("WFC display helper must use exactly six DLIs, found %d" %
-                 len(offsets))
-    if re.search(r"\b(?:CHBASE|CHBAS)\b", text, re.IGNORECASE):
-        sys.exit("WFC display helper must not install custom character memory")
-
-
 def verify_rdconf_heap():
-    """Keep RDCONF clear of ERROR-2 with SDX/EOS and handlers resident."""
+    """Keep RDCONF clear of ERROR-2 with SDX and handlers resident."""
     with open(path("build/RDCONF.lbl"), encoding="ascii") as f:
         labels = f.read()
     match = re.search(r"^al ([0-9A-Fa-f]{6}) \.EXB_FREE$", labels, re.MULTILINE)
     if not match:
         sys.exit("can't find EXB_FREE in build/RDCONF.lbl")
     free_start = int(match.group(1), 16)
-    available = EOS_CART_MEMTOP + 1 - free_start
+    available = CART_MEMTOP + 1 - free_start
     max_frame = report_max_frame("build/RDCONF.mem")
     if max_frame > RDCONF_FRAME_BUDGET:
         sys.exit("RDCONF call frame grew to %d bytes (budget %d)" %
@@ -939,7 +874,6 @@ def main():
     audit_source_versions()
     audit_explicit_console_input()
     audit_remms_serial_ownership()
-    audit_wfc_display_helper()
     os.makedirs(path("build"), exist_ok=True)
     compile_remms()
     verify_remms_locator()
@@ -980,11 +914,6 @@ def main():
         dest = os.path.join(stage, disk_name)
         with open(path(source_name), "rb") as f, open(dest, "wb") as g:
             g.write(f.read())
-        files.append(dest)
-    for source_name, disk_name in TOOLKIT_FILES:
-        dest = os.path.join(stage, disk_name)
-        with open(dest, "wb") as g:
-            g.write(toolkit_file(source_name))
         files.append(dest)
     for name in SCREENS:
         # Host .txt uses normal newlines. Disk ASCII uses CR so the
@@ -1032,11 +961,6 @@ def main():
         with open(path("text/" + source_name), encoding="ascii") as f, open(dest, "wb") as g:
             g.write(atascii.to_atari(f.read()))
         files.append(dest)
-    for disk_name, contents in EOS_SYSTEM_FILES:
-        dest = os.path.join(stage, disk_name)
-        with open(dest, "wb") as g:
-            g.write(contents)
-        files.append(dest)
     for disk_name, contents in SHARED_CONFIG_FILES:
         dest = os.path.join(stage, disk_name)
         with open(dest, "wb") as g:
@@ -1047,49 +971,29 @@ def main():
     for filename in files:
         with open(filename, "rb") as f:
             contents[os.path.basename(filename)] = f.read()
-    contents["RAMCACHE.CFG"] = ramcache_default("O:")
-    contents[EOS_PLATFORM_MARKER[0]] = EOS_PLATFORM_MARKER[1]
-
-    enabled = platforms.enabled()
-    keep = set()
-    if "eos" in enabled:
-        eos_atr = path(EOS_ATR_RELATIVE_PATH)
-        print("> " + EOS_ATR_RELATIVE_PATH)
-        sdfs.build(eos_atr, DISK_SECTORS, DISK_SECTOR_SIZE, contents,
-                   volname=VOLUME_NAME, eosfs=True)
-        if os.path.getsize(eos_atr) != ATR_SIZE:
-            sys.exit("wrong EOS ATR size after template build")
-        audit_packaged_branding(eos_atr, True)
-        keep.add(os.path.abspath(eos_atr))
-
     sdx_contents = {}
-    eos_only = {name for name, _ in EOS_SYSTEM_FILES}
-    eos_only.add(EOS_PLATFORM_MARKER[0])
     for name, data in contents.items():
-        if name in eos_only:
-            continue
-        sdx_contents[SDX_DRIVER_RENAMES.get(name, name).upper()] = data
+        sdx_contents[name.upper()] = data
     sdx_contents["RAMCACHE.CFG"] = ramcache_default("DO:")
     sdx_contents[SDX_PLATFORM_MARKER[0]] = SDX_PLATFORM_MARKER[1]
     for source_name, disk_name in SDX_ONLY_FILES:
         with open(path(source_name), "rb") as source:
             sdx_contents[disk_name] = source.read()
     audit_sdx_ramcache_default(sdx_contents)
-    if "sdx" in enabled:
-        sdx_atr = path(SDX_ATR_RELATIVE_PATH)
-        print("> " + SDX_ATR_RELATIVE_PATH)
-        sdfs.build(sdx_atr, DISK_SECTORS, DISK_SECTOR_SIZE, sdx_contents,
-                   volname=VOLUME_NAME, eosfs=False)
-        if os.path.getsize(sdx_atr) != ATR_SIZE:
-            sys.exit("wrong SDX ATR size after template build")
-        audit_packaged_branding(sdx_atr, False)
-        keep.add(os.path.abspath(sdx_atr))
+    keep = set()
+    sdx_atr = path(SDX_ATR_RELATIVE_PATH)
+    print("> " + SDX_ATR_RELATIVE_PATH)
+    sdfs.build(sdx_atr, DISK_SECTORS, DISK_SECTOR_SIZE, sdx_contents,
+               volname=VOLUME_NAME)
+    if os.path.getsize(sdx_atr) != ATR_SIZE:
+        sys.exit("wrong SDX ATR size after template build")
+    audit_packaged_branding(sdx_atr)
+    keep.add(os.path.abspath(sdx_atr))
 
-    # A versioned build is complete for its enabled platforms. Remove older
-    # ATRs (and a disabled platform's image) only after every enabled image
-    # has been built and audited, so disk/ holds no stale release candidates.
+    # Remove older ATRs (any platform prefix) only after the new image has
+    # been built and audited, so disk/ holds no stale release candidates.
     for name in os.listdir(path("disk")):
-        if not re.fullmatch(r"mutinrex-(?:(?:eos|sdx)-)?v[0-9]+\.[0-9]+\.[0-9]+\.atr",
+        if not re.fullmatch(r"mutinrex-(?:[a-z]+-)?v[0-9]+\.[0-9]+\.[0-9]+\.atr",
                             name, re.IGNORECASE):
             continue
         candidate = os.path.abspath(path("disk/" + name))

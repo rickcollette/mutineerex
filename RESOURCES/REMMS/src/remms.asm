@@ -28,7 +28,6 @@ REMMS_PAGER_KEY_OTHER      = 7
         icl 'remms_pager.asm'
         icl 'remms_handlers.asm'
         icl 'remms_data.asm'
-        icl 'remms_eos_cache.asm'
 
 ; D: wrapper handler table (code in remms_disk.asm). It lives in the main
 ; block because the protected gap below $4000 has no room for it.

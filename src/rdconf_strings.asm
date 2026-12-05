@@ -2,7 +2,7 @@
 ;
 ; exBASIC infers capacities when it can prove a maximum, but unknown writes
 ; and call boundaries can retain the legacy 255-character fallback. RDCONF
-; runs below a mapped SDX/EOS cartridge while resident handlers may also be
+; runs below the mapped SDX cartridge while resident handlers may also be
 ; present, so bind its known-length settings and work strings to static
 ; storage before their first assignment.
 

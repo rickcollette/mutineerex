@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-# Build the exOS-packaged REMMS set in the Mutineer-eX repository. The Python
+# Build the SDX-packaged REMMS set in the Mutineer-eX repository. The Python
 # builder also compiles the BBS because all live modules must remain matched
 # to REMMS session contract 9 and its $3CFF resident ceiling.
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')

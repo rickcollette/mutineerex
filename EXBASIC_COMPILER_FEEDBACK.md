@@ -6,7 +6,7 @@ items here as regression-test candidates instead of deleting them.
 
 Current release baseline: exBASIC 1.2.5, Atari target, modules normally loaded
 at `$4000`. The `UPDATE_EXB` source clone captured the fixes now included in
-the release. EOS keeps an 8 KB cartridge mapped at `$A000-$BFFF`, so a
+the release. SDX keeps an 8 KB cartridge mapped at `$A000-$BFFF`, so a
 GRAPHICS 0 executable has an inclusive `MEMTOP` of about `$9C1F`.
 
 ## Updating this file
@@ -186,7 +186,7 @@ python UPDATE_EXB\testsuite\frame-tests.py tools\exbasic\exbasic.exe tools\exbas
 ```
 
 The compiler reported `exBASIC 1.2.4`; the full Mutineer-eX rebuild, including
-the EOS and SDX disk images, succeeded. The WFC screen tests passed (6 tests),
+the SDX disk image, succeeded. The WFC screen tests passed (6 tests),
 and the direct frame/startup-memory regression passed with the release
 compiler.
 

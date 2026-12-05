@@ -13,7 +13,7 @@ FileCh = 1
 InitSettings()
 CfgStatus = LoadSettings()
 IF CfgStatus = 1 AND StartOption(2)
-  CfgFile$ = "O:BBS.CFG"
+  CfgFile$ = "DO:BBS.CFG"
   Q1 = LoadSettings()
   IF Q1 <> 1
     CfgFile$ = "D1:BBS.CFG"

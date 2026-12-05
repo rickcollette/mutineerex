@@ -231,8 +231,8 @@ FUNC AreaBasename()
   IF P < LEN(AreaLine$) THEN AreaLine$ = AreaLine$[P + 1] ELSE AreaLine$ = ""
 ENDFUNC
 
-' Creates every missing directory component with the SDX-compatible
-' XIO 42 command implemented by both exOS and SpartaDOS X.
+' Creates every missing directory component with SpartaDOS X's
+' XIO 42 (make directory) command.
 FUNC EnsureAreaFolder()
   LOCAL I, Code
   IF NOT NormalizeAreaPath() THEN AreaError = 18 : RETURN 0

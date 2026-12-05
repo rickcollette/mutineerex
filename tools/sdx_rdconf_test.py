@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import run_altirra_850  # type: ignore  # noqa: E402
 from run_mutineer_telnet_test import stop_process_tree  # type: ignore  # noqa: E402
 from altirra_debug import halt_execution, read_screen  # noqa: E402
-from exos_bbs_test import atascii_lines, screen_to_text  # noqa: E402
+from sdx_test_support import atascii_lines, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
@@ -50,7 +50,7 @@ def make_case(target: Path, apply: bool = True) -> None:
     )
     files["AUTOEXEC.BAT"] = atascii_lines("-BOOTCONF")
     sdfs.build(str(target), 65535, 256, files,
-               volname="MUTINREX", eosfs=False)
+               volname="MUTINREX")
 
 
 def main() -> int:
@@ -139,8 +139,6 @@ def main() -> int:
     for line in expected:
         if line not in startup:
             failures.append(f"AUTOEXEC.BAT is missing {line}")
-    if "/eossys.sys" in by_name or "/eosauto.bat" in by_name:
-        failures.append("RDCONF wrote EOS startup files on the SDX image")
     if "/ramcache.apply" in by_name:
         failures.append("RAMCACHE.APPLY was not consumed")
     print("RDCONF SDX STARTUP: " + ("FAIL" if failures else "PASS"))

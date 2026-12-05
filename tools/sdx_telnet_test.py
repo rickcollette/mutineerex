@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Register a caller, chain modules and XMODEM-download a binary file on SDX
-or EOS, through NHAND/FujiNet by default or (MUTINEER_TRANSPORT=rverter|850)
+"""Register a caller, chain modules and XMODEM-download a binary file on SDX,
+through NHAND/FujiNet by default or (MUTINEER_TRANSPORT=rverter|850)
 through an Altirra serial backend and emulated modem, or (exmodem) through
 RVRFULL and the eX/MODEM Pico W firmware run by tools/exmodem_altirra."""
 from __future__ import annotations
@@ -34,7 +34,7 @@ from altirra_debug import (  # noqa: E402
     halt_execution, read_memory, read_screen, send_debugger_command,
 )
 
-from exos_bbs_test import atascii_lines, screen_to_text  # noqa: E402
+from sdx_test_support import atascii_lines, screen_to_text  # noqa: E402
 import sdfs  # noqa: E402
 
 
@@ -94,7 +94,16 @@ def grant_file_moderator(proc) -> None:
     send_debugger_command(proc, "g")
     if value != b"\x09\x00":
         raise RuntimeError(f"could not set FILES UserLevel: {value.hex(' ')}")
-USE_RAMDISK = False
+# Run modules from an SDX RAM disk (DO:) as a cache-enabled board does.
+USE_RAMDISK = os.environ.get("MUTINEER_RAMDISK", "1" if TRANSPORT == "exmodem" else "0") == "1"
+# Log off with G at the end and require the BBS to hang up (exmodem).
+# After the calls, WFC must be back on its GRAPHICS 0 dashboard, white on
+# black with the inverse ATASCII frame. Set MUTINEER_WFC_SHOT to a .png path
+# to also save Altirra's own frame of it.
+CHECK_WFC_SCREEN = os.environ.get(
+    "MUTINEER_WFC_CHECK", "1" if TRANSPORT == "exmodem" else "0") == "1"
+WFC_SHOT = os.environ.get("MUTINEER_WFC_SHOT", "")
+LOGOFF = os.environ.get("MUTINEER_LOGOFF", "1" if TRANSPORT == "exmodem" else "0") == "1"
 POISON_PAGE3_ON_MAIN_LOAD = False
 CALL_READY_TIMEOUT = 240.0
 # After the session, drop the line and call again (default on for exmodem).
@@ -105,6 +114,8 @@ DROP_IN_UPLOAD = os.environ.get("MUTINEER_DROP_IN_UPLOAD") == "1"
 # Seconds the emulated eX/MODEM ignores the Atari at startup, as a slow Pico
 # would: WFC must keep retrying the modem until it answers.
 EXMODEM_DEAF = os.environ.get("MUTINEER_EXMODEM_DEAF", "0")
+# The BBS.CFG modem init string (e.g. add S0=1 to test a self-answering modem).
+MODEM_INIT = os.environ.get("MUTINEER_MODEM_INIT", "ATE0 Q0 V1 S2=255 S4=24 S7=15")
 PROGRAMS = ("wfcload", "login", "mainbbs", "message", "msgsave", "mail", "fse", "files")
 CORE = PROGRAMS
 SCREENS = ("WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
@@ -419,7 +430,7 @@ def make_case(target: Path) -> None:
         )
     files["BBS.CFG"] = atascii_lines(
         "MUTINREX CFG 1", "SYSOP", "0", "1", "5", "15",
-        "ATE0 Q0 V1 S2=255 S4=24 S7=15", "1024", "8",
+        MODEM_INIT, "1024", "8",
         "D1:", "D1:", "D1:", "D1:", str(DRIVER_NUMBER), "1",
         "0", "1",
         "1" if USE_RAMDISK else "0",
@@ -445,47 +456,24 @@ def make_case(target: Path) -> None:
     )
     files["BBSDATE.TXT"] = atascii_lines("11/23/2026")
     files["BBSTIME.TXT"] = atascii_lines("12:00:00")
-    if IMAGE_PLATFORM == "eos":
-        system = ["SET PATH=CAR:;D1:", "DEVICE JIFFY"]
-        if USE_RAMDISK:
-            system.append("DEVICE RAMDISK")
-        system.append(f"DEVICE D1:{DRIVER_NAME}")
-        files["eossys.sys"] = atascii_lines(*system)
-        startup = ["SET PATH=CAR:;D1:"]
-        if USE_RAMDISK:
-            startup.append("FORMAT /QQ O:")
-            startup.append("cp D1:BBS.CFG O:BBS.CFG")
-        if USE_RAMDISK:
-            startup.extend(f"cp D1:{name}.com O:{name}.com" for name in PROGRAMS)
-            startup.extend(
-                f"cp D1:{name}.{extension} O:{name}.{extension}"
-                for name in SCREENS for extension in ("TXT", "ATA")
-            )
-            # A successful caller journey cannot be using a hidden D1 fallback.
-            startup.extend(f"REN D1:{name}.com {name}.bak" for name in CORE)
-            startup.append("SET PATH=CAR:;O:;D1:")
-        startup.extend(("D1:remms.com", "DO:wfcload.com" if USE_RAMDISK else "D1:wfcload.com"))
-        files["eosauto.bat"] = atascii_lines(*startup)
-    else:
-        startup = []
-        if USE_RAMDISK:
-            startup.extend(
-                f"COPY D1:{name}.COM O:{name}.COM" for name in PROGRAMS
-            )
-            startup.extend(
-                f"COPY D1:{name}.{extension} O:{name}.{extension}"
-                for name in SCREENS for extension in ("TXT", "ATA")
-            )
-            # A successful caller journey cannot use a hidden D1 fallback.
-            startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CORE)
-        startup.extend((
-            f"D1:{DRIVER_NAME}.COM",
-            "D1:REMMS.COM",
-            "O:WFCLOAD.COM" if USE_RAMDISK else "D1:WFCLOAD.COM",
-        ))
-        files["AUTOEXEC.BAT"] = atascii_lines(*startup)
-    sdfs.build(str(target), 65535, 256, files,
-               volname="MUTINREX", eosfs=IMAGE_PLATFORM == "eos")
+    startup = []
+    if USE_RAMDISK:
+        startup.extend(
+            f"COPY D1:{name}.COM O:{name}.COM" for name in PROGRAMS
+        )
+        startup.extend(
+            f"COPY D1:{name}.{extension} O:{name}.{extension}"
+            for name in SCREENS for extension in ("TXT", "ATA")
+        )
+        # A successful caller journey cannot use a hidden D1 fallback.
+        startup.extend(f"RENAME D1:{name}.COM {name}.BAK" for name in CORE)
+    startup.extend((
+        f"D1:{DRIVER_NAME}.COM",
+        "D1:REMMS.COM",
+        "O:WFCLOAD.COM" if USE_RAMDISK else "D1:WFCLOAD.COM",
+    ))
+    files["AUTOEXEC.BAT"] = atascii_lines(*startup)
+    sdfs.build(str(target), 65535, 256, files, volname="MUTINREX")
 
 
 def main() -> int:
@@ -680,7 +668,7 @@ def main() -> int:
             # Registration writes USERS.DAT, saves the caller, prints the
             # bulletin and new-user text, and loads MAINBBS. Over emulated FujiNet every
             # output byte is its own SIO command (1-2 frames each), so this
-            # step measures 55-60 s on EOS; 60 s failed intermittently.
+            # step measured 55-60 s; 60 s failed intermittently.
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0)
             if b"Welcome to this Mutineer-eX board." not in wire.data:
                 failures.append("WELC text was not shown during login")
@@ -823,6 +811,27 @@ def main() -> int:
                             after_transfers)
             if b"\x00" in wire.data:
                 failures.append("remote transcript contained NUL bytes")
+            # $4F $40 is an SIO poll command frame (device $4F, command $40):
+            # SIO traffic leaking through the modem while MOTOR is raised.
+            if b"\x4f\x40\x4f" in wire.data:
+                failures.append("SIO poll frames reached the caller")
+            if wire.data.startswith(b"ATA"):
+                failures.append("the BBS's ATA reached the caller (modem had already answered)")
+            if LOGOFF and not DROP_IN_UPLOAD:
+                logoff_start = len(wire.data)
+                wire.send_line("G")
+                wire.expect(b"<Y/N>", 30.0, logoff_start)
+                wire.send_line("N")
+                try:
+                    wire.expect(b"\x00never\x00", 90.0, logoff_start)
+                    failures.append("unexpected marker after logoff")
+                except ConnectionError:
+                    pass   # the BBS hung up
+                except TimeoutError:
+                    failures.append("BBS did not hang up after G (Goodbye)")
+                if b"AT\r" in wire.data[logoff_start:]:
+                    failures.append("modem commands reached the caller after logoff: "
+                                    + repr(bytes(wire.data[logoff_start:])[-120:]))
         if RECALL:
             # The caller drops the line without logging off. The BBS must see
             # carrier loss, return to wait-for-call with the modem still
@@ -844,6 +853,29 @@ def main() -> int:
                     time.sleep(1.0)
                 finally:
                     wire.data.extend(b"\r\n--- second call ---\r\n" + second.data)
+        if CHECK_WFC_SCREEN or WFC_SHOT:
+            # The caller is gone; give WFCLOAD and WFC time to come back.
+            time.sleep(30.0)
+            if WFC_SHOT:
+                import altirra_frame  # noqa: E402
+                print("WFC frame: %s" % altirra_frame.save_frame(proc, Path(WFC_SHOT)))
+            if CHECK_WFC_SCREEN:
+                halt_execution(proc)
+                colors = read_memory(proc, 0x02C5, 4)
+                savmsc = int.from_bytes(read_memory(proc, 0x0058, 2), "little")
+                cells = read_memory(proc, savmsc, 42)
+                corner = cells[:2]
+                # COLOR1 luminance 14 on COLOR2 0, border 0; the top row starts
+                # with the ATASCII corner and bar ({11}{12}, screen $51 $52)
+                # and the title band (row 1) is inverse.
+                if (colors[0] & 0x0F != 0x0E or colors[1] != 0 or colors[3] != 0
+                        or corner != bytes((0x51, 0x52))
+                        or not cells[41] & 0x80):
+                    failures.append(
+                        "WFC dashboard is not white on black in its ATASCII "
+                        "frame: COLOR1-4 " + colors.hex(" ")
+                        + ", top-left cells " + corner.hex(" "))
+                send_debugger_command(proc, "g")
     except Exception as exc:
         failures.append(f"{type(exc).__name__}: {exc}")
         if proc is not None:

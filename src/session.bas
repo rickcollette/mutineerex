@@ -28,7 +28,7 @@ FUNC Init()
   ' APETime is accepted only when its redirected status contains a timestamp.
   St = 0
   IF AutoStart AND StartOption(1) = 2 THEN St = ClockFromAPE()
-  IF AutoStart AND (StartOption(1) = 1 OR StartOption(1) = 3) THEN St = ClockFromEOS()
+  IF AutoStart AND (StartOption(1) = 1 OR StartOption(1) = 3) THEN St = ClockFromDos()
   IF St = 0 THEN AskClock()
   ' 50 frames per second on PAL machines, 60 on NTSC
   Fps = 60
@@ -80,13 +80,13 @@ ENDFUNC
 FUNC ClockFromAPE()
   FileName$ = "D1:APETIME.TXT"
   IF ReadNumbers() <> 3 THEN RETURN 0
-  RETURN ClockFromEOS()
+  RETURN ClockFromDos()
 ENDFUNC
 
-' Reads the date and time that eosauto.bat wrote with DATE /T and
+' Reads the date and time that AUTOEXEC.BAT wrote with DATE /T and
 ' TIME /T to D1:BBSDATE.TXT and D1:BBSTIME.TXT.  Returns 1 when both
 ' are good, 0 to ask them
-FUNC ClockFromEOS()
+FUNC ClockFromDos()
   FileName$ = "D1:BBSDATE.TXT"
   IF ReadNumbers() <> 3 THEN RETURN 0
   IF Q1 > 31
@@ -108,7 +108,7 @@ FUNC ClockFromEOS()
   IF INSTR(S$, "P") > 0 AND Hour < 12 THEN Hour = Hour + 12
   IF INSTR(S$, "A") > 0 AND Hour = 12 THEN Hour = 0
   IF Hour > 23 OR Minute > 59 OR Second > 59 THEN RETURN 0
-  PRINT "DATE AND TIME FROM EOS"
+  PRINT "DATE AND TIME FROM DOS"
   RETURN 1
 ENDFUNC
 

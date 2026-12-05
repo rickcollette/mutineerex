@@ -30,7 +30,7 @@ IF NOT InitYes() THEN END
 
 F$ = CfgFile$
 Status = SaveSettings()
-IF Status = 1 THEN F$ = "D1:eosauto.bat" : Status = InitWriteStartup()
+IF Status = 1 THEN F$ = "D1:AUTOEXEC.BAT" : Status = InitWriteStartup()
 IF Status <> 1 THEN InitFail() : END
 
 ' Remove every existing message base before making GENERAL (A, level 1).
@@ -145,13 +145,14 @@ ENDFUNC
 
 FUNC InitWriteStartup()
   CLOSE #1
-  OPEN #1, 8, 0, "D1:eosauto.bat"
-  PRINT #1; "; Written by Mutineer-eX INIT"
+  XIO 33, #1, 0, 0, "D1:AUTOEXEC.BAT"
+  CLOSE #1
+  OPEN #1, 8, 0, "D1:AUTOEXEC.BAT"
+  ' CONFIG/RDCONF rewrite this with the selected R: driver; NONE also
+  ' supports a handler the sysop loads first.
   PRINT #1; "SET PATH=CAR:;D1:"
-  ' CONFIG selects an EOS R: device; NONE also supports a preloaded handler.
-  PRINT #1; "D1:remms.com"
-  ' The safe default is manual time: JIFFY has no battery-backed state.
-  PRINT #1; "D1:wfcload.com"
+  PRINT #1; "D1:REMMS.COM"
+  PRINT #1; "D1:WFCLOAD.COM"
   Status = ERR()
   CLOSE #1
   RETURN Status

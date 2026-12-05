@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import run_altirra_850  # type: ignore  # noqa: E402
 from run_mutineer_telnet_test import stop_process_tree  # type: ignore  # noqa: E402
 from altirra_debug import halt_execution, read_screen  # noqa: E402
-from exos_bbs_test import atascii_lines, screen_to_text  # noqa: E402
+from sdx_test_support import atascii_lines, screen_to_text  # noqa: E402
 from sdx_rdconf_test import make_case  # noqa: E402
 import sdfs  # noqa: E402
 
@@ -39,7 +39,7 @@ def make_resident_case(target: Path) -> None:
         "D1:RHND850.COM", "D1:REMMS.COM", "D1:RDCONF.COM"
     )
     sdfs.build(str(target), 65535, 256, files,
-               volname="MUTINREX", eosfs=False)
+               volname="MUTINREX")
 
 
 def main() -> int:

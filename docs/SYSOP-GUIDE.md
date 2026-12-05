@@ -9,34 +9,35 @@ it every day and what to do when something goes wrong.
 | Item | Notes |
 |------|-------|
 | Atari 8-bit computer with 48 KB or more, or an emulator | The exBASIC Studio emulator profile *Atari 800XL (NTSC)* is set up for Mutineer-eX |
-| exOS 0.7 cartridge | Its DOS gives the D: device with NOTE and POINT (needed by the message and caller files), the start-up batch, the clock, and an `RS232` command for a physical Atari 850 |
-| An EOSFS v2 work disk | `disk/mutinrex-eos-v<VERSION>.atr`, volume `MUTINREX` |
-| An R: device | On SDX, an Atari 850 using `RHND850.COM`; otherwise a preloaded R:, an R-Verter using `RVRFULL.sys`/`RVRTWOW.sys`, or FujiNet using `NHAND.sys` |
+| SpartaDOS X cartridge | Its DOS gives the D: device with NOTE and POINT (needed by the message and caller files), the `AUTOEXEC.BAT` start-up batch, the clock, and the O: RAM drive used by the optional cache |
+| An SDFS 2.1 work disk | `disk/mutinrex-sdx-v<VERSION>.atr`, volume `MUTINREX` |
+| An R: device | An Atari 850 using `RHND850.COM`, an R-Verter using `RVRFULL.COM`/`RVRTWOW.COM`, FujiNet using `NHAND.COM`, or a preloaded R: |
 | A Hayes compatible modem | Real or emulated; Mutineer-eX sends `ATZ`, the init string, `ATA` to answer and drops DTR to hang up |
 | A printer on P: (optional) | The activity log, as on the original board |
 
 ### The emulator setup in exBASIC Studio
 
-The Studio profile *Atari 800XL (NTSC)* has EOS on and an R: device in
+The Studio profile *Atari 800XL (NTSC)* has an R: device in
 `rverter` mode with a modem, listening on TCP port **9097** at 19200
-baud. To call your board from the PC, connect a telnet client to
-`localhost` port 9097 while Mutineer-eX is waiting for a call: the emulated
-modem gives a RING, Mutineer-eX answers, and you see the logon.
+baud. Use it with the SpartaDOS X cartridge. To call your board from the PC,
+connect a telnet client to `localhost` port 9097 while Mutineer-eX is waiting
+for a call: the emulated modem gives a RING, Mutineer-eX answers, and you see
+the logon.
 
-Mount `disk/mutinrex-eos-v<VERSION>.atr` as drive 1 in the profile.
+Mount `disk/mutinrex-sdx-v<VERSION>.atr` as drive 1 in the profile.
 
 ### The emulator setup in Altirra
 
-On SpartaDOS X, an Atari 850 with a WiModem232/32 uses **850 + MODEM**. For an R-Verter
+An Atari 850 with a WiModem232/32 uses **850 + MODEM**. For an R-Verter
 device select **R-VERTER FULL + MODEM** only when DTR and carrier wiring are
 present; select **R-VERTER 2-WIRE + MODEM** for RX/TX-only hardware. For
 FujiNet select **FUJINET**, which exposes an inbound TCP listener through the N: device.
-CONFIG writes the corresponding platform startup commands and requires a cold
-restart. Altirra's preloaded/high-level R: modes use **EXISTING R: / NONE**.
+CONFIG writes the corresponding `AUTOEXEC.BAT` startup commands and requires a
+cold restart. Altirra's preloaded/high-level R: modes use **EXISTING R: / NONE**.
 
-The old `RS232.COM` bootstrap remains for the legacy exOS selection, but it did
+The old `RS232.COM` bootstrap remains on the disk for reference only; it did
 not reliably continue into REMMS in automated testing. The supported Atari 850
-path on SpartaDOS X is `RHND850.COM`.
+handler is `RHND850.COM`.
 
 If the board hangs up as soon as a caller connects, turn **Carrier watch**
 off in CONFIG (see [CONFIG](#4-config-the-settings)): some modems and
@@ -50,19 +51,19 @@ From the project folder:
 python tools/build.py
 ```
 
-This compiles REMMS 1.10, all three EOS communications drivers, the BBS,
+This compiles REMMS 1.10, the three REMMS communications drivers, the BBS,
 maintenance and ExpressNet modules, bundled doors and administration programs, then writes the
-tested native EOSFS v2 work disk `disk/mutinrex-eos-v<VERSION>.atr`. The image uses the maximum 65,535-sector geometry
+SpartaDOS X work disk `disk/mutinrex-sdx-v<VERSION>.atr` (SDFS 2.1). The image uses the maximum 65,535-sector geometry
 (about 16 MB) and leaves ample room for INIT's three 100-sector data areas.
-The build uses the filesystem writer synchronized from exOS v0.4. The files:
+The files:
 
 | File | What it is |
 |------|------------|
 | `remms.com` | Full REMMS 1.10 resident modem routing and session-9 handoff |
-| `RHND850.COM` | SDX resident R: handler for a real or emulated Atari 850 |
-| `RVRFULL.sys` | EOS device for a full-handshake R-Verter at 19200 baud (`$1F` capabilities) |
-| `RVRTWOW.sys` | EOS device for a two-wire R-Verter at 19200 baud (`$19` capabilities) |
-| `NHAND.sys` | EOS device mapping REMMS R: operations to a FujiNet N: TCP listener |
+| `RHND850.COM` | Resident R: handler for a real or emulated Atari 850 |
+| `RVRFULL.COM` | R: driver for a full-handshake R-Verter at 19200 baud (`$1F` capabilities) |
+| `RVRTWOW.COM` | R: driver for a two-wire R-Verter at 19200 baud (`$19` capabilities) |
+| `NHAND.COM` | R: driver mapping REMMS R: operations to a FujiNet N: TCP listener |
 | `TDAPE.COM` | Transient direct APETime helper from the matched REMMS source |
 | `wfcload.com` | Prepares `WFCVIEW.DAT`, then starts the wait-for-call runtime |
 | `wfc.com` | Lean wait-for-call dashboard and REMMS event loop |
@@ -86,8 +87,7 @@ The build uses the filesystem writer synchronized from exOS v0.4. The files:
 | `init.com` | One-time creation of a new board (`INIT`) |
 | `RS232.COM` | Legacy Atari 850 bootstrap retained for reference |
 | `apetime.com` | Gets PC date/time from an APE, AspeQt or RespeQt SIO host; CONFIG checks whether it succeeded |
-| `eossys.sys` | Loads the selected R-Verter/NHAND backend, clock, and optional RAM disk through exOS `DEVICE` lines |
-| `eosauto.bat` | Lowercase exOS startup file; the pristine image adds D1: to `PATH`, and INIT/CONFIG replace it with the BBS startup |
+| `AUTOEXEC.BAT` | SpartaDOS X startup batch; INIT writes a minimal one and CONFIG/RDCONF replace it with the full BBS startup |
 | `WELC.TXT` / `WELC.ATA` | ASCII/ATASCII welcome screens |
 | `BULL.TXT` / `BULL.ATA` | Bulletin shown after logon and by main command B |
 | `NEWU.TXT` / `NEWU.ATA` | New-user information |
@@ -114,9 +114,9 @@ Do these steps once, in this order.
 
 ### Step 1: INIT
 
-Type `D1:/init.com` at the exOS prompt and confirm the destructive warning. INIT is
-only for a new board. It writes the default `D1:BBS.CFG` and
-`D1:eosauto.bat`, creates message base A as **GENERAL** at access level 1,
+Type `D1:INIT.COM` at the SDX prompt and confirm the destructive warning. INIT is
+only for a new board. It writes the default `D1:BBS.CFG` and a minimal
+`D1:AUTOEXEC.BAT`, creates message base A as **GENERAL** at access level 1,
 allocates 100 sectors for that base, creates a 100-sector `USERS.DAT`, and
 allocates a 100-sector circular `CALLERS.DAT` plus `SYSTEM.MET`. `MAIL.DAT`
 is created automatically when a caller first opens private e-mail.
@@ -126,7 +126,7 @@ history on the default D1: drives. Routine administration never requires INIT.
 
 ### Step 2: CONFIG
 
-Type `D1:/config.com`. Its main menu has six choices:
+Type `D1:CONFIG.COM`. Its main menu has six choices:
 
 1. **General Config** — the basic BBS, modem, drive and startup settings.
 2. **Message / FMail** — list, add, edit, clear or remove any A–Z base. Editing
@@ -146,15 +146,16 @@ Type `D1:/config.com`. Its main menu has six choices:
 
 In General Config, at least review **1 SYSOP**, **13 R DRIVER**, **16 CLOCK**, **17 RAM CACHE**, and the
 four drive settings. Press **S** there to write `D1:BBS.CFG` and
-both lowercase startup files. Cold-restart after changing item 13.
-The authoritative `BBS.CFG` always stays on D1:. With EOS RAM caching on,
-startup also makes an immutable `O:BBS.CFG` working copy so each loaded module
+`D1:AUTOEXEC.BAT` (through RDCONF). Cold-restart after changing item 13.
+The authoritative `BBS.CFG` always stays on D1:. With RAM caching on, when
+`BBS.CFG` is selected in RDCONF, startup also copies it to the RAM drive and
+modules read the immutable `DO:BBS.CFG` working copy so each loaded module
 does not rescan the 16 MB disk directory. Saving CONFIG takes effect in that
 copy after the next cold restart.
 
 ### Step 3: the sysop account
 
-Type `D1:/remms.com` then `D1:/wfcload.com` (or restart the computer to let exOS start them), and when the waiting screen
+Type `D1:REMMS.COM` then `D1:WFCLOAD.COM` (or restart the computer to let `AUTOEXEC.BAT` start them), and when the waiting screen
 appears press **SELECT**: this logs you on at the keyboard (local mode).
 Press RETURN; the Atari keyboard supplies native ATASCII RETURN 155, so local
 mode selects the `.ATA` screens. Enter the sysop account name you set in
@@ -184,18 +185,18 @@ end; the prompt is repeated until they type one.
 | 3 | Carrier watch | ON | The R: handler reports a lost carrier (error 139) and the BBS hangs up. Turn it off if the modem or emulator has no carrier detect |
 | 4 | Idle hang-up | 5 minutes | Hang up when the caller types nothing for this long |
 | 5 | Baud rate | Set by modem setup | Speed between the Atari and the modem, fixed by the R: backend chosen in item 13: 9600 for the 850, 19200 for R-Verter and FujiNet. It is the same for AT commands and connected data, so set the modem's serial port to that rate (or autobaud) |
-| 6 | Modem init | `ATE0 Q0 V1 S2=255 S4=24 S7=15` | Sent after `ATZ` when the BBS starts waiting for a call. Keep echo off (`E0`) and textual result codes enabled (`Q0 V1`) |
+| 6 | Modem init | `ATE0 Q0 V1 S2=255 S4=24 S7=15` | Sent after `ATZ` when the BBS starts waiting for a call; WFC then sends `ATS0=0` and `AT&D2` because the BBS answers calls itself and hangs up by dropping DTR. Keep echo off (`E0`) and textual result codes enabled (`Q0 V1`) |
 | 7 | Download chunk | 1024 bytes | Bytes read from the disk at a time during a download |
 | 8 | Legacy XMODEM buffer | 8 blocks | Retained in `BBS.CFG` for compatibility; native XMODEM/YMODEM overlays perform their own disk buffering |
 | 9 | Users/callers drive | `D1:` | `SYSTEM.MET`, `USERS.DAT`, `CALLERS.DAT`, `MAIL.DAT` |
 | 10 | Default messages path | `D1:` | Default for new bases and fallback for legacy boards without `AREAS.CFG` |
 | 11 | System drive | `D1:` | Core BBS modules plus paired `.TXT` and `.ATA` versions of `WELC`, `BULL`, `FUNC`, `HELP`, `MESGM`, `FILEM`, `NEWU` |
 | 12 | Downloads catalog/default | `D1:` | Central `FILES.DAT`, default file-area paths, and legacy fallback |
-| 13 | Modem setup | EXISTING R: / NONE | On SDX, 850 + MODEM selects RHND850 for an Atari 850 with an attached modem such as WiModem232/32. R-VERTER FULL + MODEM means DTR/carrier wiring; R-VERTER 2-WIRE + MODEM means RX/TX only; FUJINET means the N: TCP server. EXISTING R: / NONE means a handler is already loaded, or local-only use. Cold-restart after changing this setting. |
-| 14 | Start the BBS | ON | The start-up batch starts the BBS, with the date and time of the EOS clock |
-| 15 | Start with X | OFF | Direct start fits because the BBS uses field-sized strings. Turn this on to switch the EOS cartridge off and give the message/file buffer 8 KB more room. |
-| 16 | Clock source | MANUAL | MANUAL asks at every BBS start; EOS/JIFFY trusts the current volatile clock; APETIME asks an APE-family SIO host; R-TIME 8 uses a persistent hardware/emulated RTC. |
-| 17 | RAM cache | OFF | Uses the platform RAM disk. WFCLOAD plus the active caller-session modules and screens are the default RAM contents; other assets remain individually selectable. WFC itself, configuration, jobs, and doors stay on the System drive by default so the selection fits SDX's 999-sector O:. With this OFF, modules and screens load only from the System drive in item 11. EOS also caches the per-boot `BBS.CFG`; its authoritative copy and all databases remain on D1. EOS records `O:` targets; SDX records `DO:` CIO targets while its shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
+| 13 | Modem setup | EXISTING R: / NONE | 850 + MODEM selects RHND850 for an Atari 850 with an attached modem such as WiModem232/32. R-VERTER FULL + MODEM means DTR/carrier wiring; R-VERTER 2-WIRE + MODEM means RX/TX only; FUJINET means the N: TCP server. EXISTING R: / NONE means a handler is already loaded, or local-only use. Cold-restart after changing this setting. |
+| 14 | Start the BBS | ON | `AUTOEXEC.BAT` starts the BBS, with the date and time of the selected clock source |
+| 15 | Start with X | OFF | Direct start fits because the BBS uses field-sized strings. Turn this on to switch the SDX cartridge off and give the message/file buffer 8 KB more room. |
+| 16 | Clock source | MANUAL | MANUAL asks at every BBS start; DOS CLOCK trusts the current SDX date/time (written by `AUTOEXEC.BAT` to `D1:BBSDATE.TXT`/`BBSTIME.TXT` with `DATE /T` and `TIME /T`); APETIME asks an APE-family SIO host; R-TIME 8 uses a persistent hardware/emulated RTC. |
+| 17 | RAM cache | OFF | Uses SDX's RAM drive O. WFCLOAD plus the active caller-session modules and screens are the default RAM contents; other assets remain individually selectable. WFC itself, configuration, jobs, and doors stay on the System drive by default so the selection fits SDX's 999-sector O:. With this OFF, modules and screens load only from the System drive in item 11 and never probe the RAM drive. A selected `BBS.CFG` is cached per boot; its authoritative copy and all databases remain on D1. Modules use `DO:` CIO targets while the shell copies to `O:`. Altirra 1088K is verified. Cold-restart after saving. Database and download files remain on their configured disk drives. |
 
 A storage path is written like `D1:` or `D2:`. Folders use uppercase 8.3
 components, for example `D1:BBS>MESSAGES>`. CONFIG accepts `>` or `\`,
@@ -266,40 +267,51 @@ and remains level 9; other level 9 accounts, user 1 included, can be changed.
 
 ## 5. Running the board
 
-### Start-up with EOS
+### Start-up on SpartaDOS X
 
-When CONFIG saves, it writes `D1:eossys.sys` and `D1:eosauto.bat`. exOS's
-native filesystem is case-sensitive, so these OS-owned startup names stay
-lowercase. The system file selects JIFFY for MANUAL, EOS/JIFFY and APETIME,
-or RTIME8 for R-TIME 8; loads the selected R-Verter/NHAND `.sys` backend;
-and adds `DEVICE RAMDISK` when setting 17 is on. The startup batch formats the
-disposable O: volume before copying `BBS.CFG`, the live programs and screens. A system-driver
-change takes effect after a cold restart. The batch file EOS runs
-when the computer starts (EOS does not run `AUTORUN.SYS`). Selecting
-RVRFULL, for example, adds `DEVICE D1:RVRFULL` to the system file. The
-startup batch holds:
+SpartaDOS X runs `D1:AUTOEXEC.BAT` when the computer starts. INIT writes a
+minimal one:
 
 ```
-; Written by Mutineer-eX CONFIG
 SET PATH=CAR:;D1:
-D1:remms.com
-SET DAYTIME=1
-D1:wfcload.com
+D1:REMMS.COM
+D1:WFCLOAD.COM
 ```
 
-1. exOS loads `RVRFULL.sys`, `RVRTWOW.sys`, or `NHAND.sys` while processing
-   `eossys.sys`. Native EOSFS is case-sensitive: exOS appends lowercase
-   `.sys`, which is why the packaged extensions are lowercase.
-2. The default MANUAL mode writes no clock snapshot, so the BBS asks for
+When CONFIG saves, RDCONF replaces it with the full startup for settings 13
+to 17. Selecting RVRFULL with the DOS CLOCK source, for example, gives:
+
+```
+ECHO PRESS ANY KEY TO DROP TO DOS
+ECHO STARTING MUTINEER-EX IN
+SETERRNO 0
+D1:BOOTWAIT.COM
+IF NOT ERROR 170
+D1:RVRFULL.COM
+D1:REMMS.COM
+SET DAYTIME=1
+DATE /T >>D1:BBSDATE.TXT
+TIME /T >>D1:BBSTIME.TXT
+ECHO LOADING WFC...
+D1:WFCLOAD.COM
+FI
+```
+
+1. `BOOTWAIT.COM` shows a visible `5 4 3 2 1` maintenance countdown. Press
+   any key to consume it and stay at the SDX prompt; with no input, startup
+   announces that WFC is loading and continues into the BBS.
+2. The selected backend loads: `RHND850.COM`, `RVRFULL.COM`, `RVRTWOW.COM`,
+   or `NHAND.COM`. EXISTING R: / NONE writes no backend line. A backend
+   change takes effect after a cold restart.
+3. The default MANUAL mode writes no clock snapshot, so the BBS asks for
    `mm/dd/yyyy` and `hh:mm:ss`. Other modes add `DATE /T` and `TIME /T`.
-   APETIME first runs `D1:apetime.com`; if its SIO host does not answer,
+   APETIME first runs `D1:APETIME.COM`; if its SIO host does not answer,
    the BBS falls back to the manual questions. R-TIME 8 requires the device
-   to be present when EOS cold-starts.
-3. `REMMS.COM` on the configured System drive installs the resident
+   to be present when SDX cold-starts.
+4. `REMMS.COM` on the configured System drive installs the resident
    modem/session layer; `WFCLOAD.COM` prepares the dashboard on the Data
    drive and starts `WFC.COM` from the System drive or selected RAM cache.
-   With setting 15 on, the WFCLOAD line
-   is prefixed with `X`.
+   With setting 15 on, the WFCLOAD line is prefixed with `X`.
 
 With RAM cache on, run CONFIG item 6 (`RAMDISK FILES`) to open `RDCONF.COM`.
 It measures the installed O: volume, shows whether the selection fits, and
@@ -307,56 +319,43 @@ allows optional files or the `.COM`, `.ATA`, `.TXT`, `.V52`, `.RIP`, and
 `.IG` groups to be toggled. Caller-session modules and their standard terminal
 screens on the configured System drive are always selected. WFCLOAD is also
 selected as the startup entry; WFC itself, configuration, jobs, and doors
-remain on disk unless selected manually. The batch prints every copy as
-`COPYING source -> RAMDISK:file`, then loads REMMS's EOS-only CIO bridge.
-Shell commands use `O:` before that bridge and `DO:` afterward; exBASIC BBS
-programs use the installed `O:` device. `WFCVIEW.DAT` always remains on the
-configured Data drive. A selected executable or screen that
-is missing from RAM fails visibly instead of silently falling back to D1;
-`BBS.CFG` alone falls back to its authoritative D1 copy. Configured data,
-messages, and downloads drives are not changed. In Altirra,
-select the 1088K memory configuration; this is verified to leave enough
-EOS-compatible banks for the complete cache. Some smaller expansion layouts
-are not recognized by EOS's RAM-disk driver.
-
-On the SDX image, RDCONF writes `AUTOEXEC.BAT` instead of the EOS files.
-SpartaDOS X installs its native RAM disk as shell drive `O:`; exBASIC/CIO uses
-the equivalent `DO:` path. `RAMCACHE.CFG` records that destination separately
-for every selected file. Caller-session modules and standard screens load from
-RAM; optional assets follow the picker. With caching off, modules and screens load
-from the configured System drive and never probe `O:`/`DO:`. The generated batch
-opens a visible `5 4 3 2 1` maintenance countdown. Press any key to consume it
-and leave the sysop at the SDX prompt; with no input, startup announces that
-WFC is loading and continues into the BBS.
-When caching is enabled, SDX's RAM-disk driver provides `O:`. AUTOEXEC uses it
-directly without formatting it, then copies the selected files.
+remain on disk unless selected manually. SpartaDOS X's RAM-disk driver
+provides shell drive `O:`; AUTOEXEC uses it directly without formatting it and
+prints every copy as `COPYING source -> RAMDISK:file`. exBASIC BBS programs
+reach the same drive through CIO as `DO:`, and `RAMCACHE.CFG` records that
+destination for every selected file. With caching off, modules and screens
+load from the configured System drive and never probe `O:`/`DO:`.
+`WFCVIEW.DAT` always remains on the configured Data drive. A selected
+executable or screen that is missing from RAM fails visibly instead of
+silently falling back to D1; `BBS.CFG` alone falls back to its authoritative
+D1 copy. Configured data, messages, and downloads drives are not changed. In
+Altirra, select the 1088K memory configuration; this is verified to leave
+enough extended RAM for the complete cache.
 
 For Altirra, add an **R-Time 8** device to the active machine's device tree,
 select R-TIME 8 in CONFIG item 16, save, and perform a cold reset. Merely
-selecting the CONFIG option cannot create the emulated hardware; without the
-device EOS reports that R-Time 8 is not present. APETime is for an APE,
-AspeQt or RespeQt SIO host and is not provided by Altirra's normal virtual
-disk drives.
+selecting the CONFIG option cannot create the emulated hardware. APETime is
+for an APE, AspeQt or RespeQt SIO host and is not provided by Altirra's
+normal virtual disk drives.
 
 For an automatic source, the BBS reads the two files, deletes them and
-starts without asking. With settings 13 and 14 both off, CONFIG deletes the batch.
-CONFIG owns `eosauto.bat`: put your own start-up commands in
-`autoexec.bat` instead, which exOS runs only when there is no
-`eosauto.bat`, or add them to CONFIG.
+starts without asking. With settings 13 and 14 both off, CONFIG deletes the
+batch. CONFIG owns `AUTOEXEC.BAT` and rewrites it on every save: add your own
+start-up commands to it again after saving, or start the BBS by hand.
 
 ### Starting by hand
 
-After the selected device has loaded during a cold start, type these commands
-at the EOS prompt:
+Load the selected backend (for example `D1:RVRFULL.COM`), then type these
+commands at the SDX prompt:
 
 ```
-D1:remms.com
-D1:wfcload.com
+D1:REMMS.COM
+D1:WFCLOAD.COM
 ```
 
 Do not start two R: backends in one boot. If the R: handler is already
 resident, use CONFIG item 13 EXISTING R: / NONE. The direct BBS start works with
-the EOS cartridge mapped. Prefix the second command with `X ` only when you
+the SDX cartridge mapped. Prefix the second command with `X ` only when you
 want the larger message/file buffer.
 
 If item 13 is NONE and no preloaded R: exists, WFC deliberately starts in
@@ -366,14 +365,13 @@ no physical REMMS serial entry point is called.
 When the date files are missing, the BBS asks:
 
 1. `Enter date mm/dd/yyyy` — for example `11/17/2026`. Only years
-   `2000`–`2099` are accepted; a two-digit year read from EOS is displayed
+   `2000`–`2099` are accepted; a two-digit year read from DOS is displayed
    with the `20` prefix.
 2. `Enter time hh:mm:ss` — 24 hour time, for example `20:15:00`.
 3. `WORK DISK IN` — press RETURN when the disk with the data files is in
    the drive.
 
-With a converted backend, put its `DEVICE D1:name` line in `eossys.sys` and
-cold-restart before starting REMMS. With a preloaded emulator handler, set
+Load at most one backend `.COM` before starting REMMS. With a preloaded emulator handler, set
 CONFIG item 13 to NONE and start REMMS followed by WFC.
 
 The clock then runs from the computer's frame counter (50 or 60 per
@@ -451,7 +449,10 @@ supports its native A–Z base range rather than Express! Pro's bases above 26.
 ### The waiting screen
 
 The BBS hangs up the modem (drops DTR), resets it with `ATZ`, sends the
-init string and shows:
+init string followed by `ATS0=0` and `AT&D2`, and shows the waiting screen.
+WFC draws it in GRAPHICS 0, white on black, inside an ATASCII box frame;
+the title, statistics and status sections are inverse video. The screen
+includes:
 
 ```
 nn MESSAGES, LAST MESSAGE # nn
@@ -466,7 +467,9 @@ SELECT = LOCAL LOGON   OPTION = QUIT
 | (a call) | When the modem sends anything (RING), the BBS answers with `ATA` and starts the logon when the modem stops talking. If no connection comes in 60 seconds, it goes back to waiting |
 
 If the R: device can't be opened, the screen says
-`R: NOT READY, ONLY LOCAL LOGON WORKS`.
+`R: NOT READY, ONLY LOCAL LOGON WORKS`. If the modem does not answer, WFC
+shows a NO MODEM state with the reason (`MODEM SILENT`, `NO OK FROM MODEM`,
+`SERIAL OVERRUN` or `R: ERROR n`) and retries every 15 seconds.
 
 ### During a call
 
@@ -623,15 +626,15 @@ record automatically.
 | `CAN'T READ D1:SYSTEM.MET, ERROR 170` at the start | Run CONFIG and choose I, or check setting 9 (users/callers drive) |
 | `NO D1:BBS.CFG, USING DEFAULTS` | Run CONFIG and save |
 | `CONFIGURATION ERROR ... IN AREAS.CFG` | Restore a valid `D1:AREAS.CFG` or `D1:AREAS.BAK`. If both are corrupt, run CONFIG offline and correct the area paths. |
-| WFC says `OFFLINE / LOCAL LOGON ONLY` | No R: handler is installed. SELECT starts a local keyboard session. On SDX with an Atari 850, select 850 + MODEM; otherwise choose an appropriate R-VERTER + MODEM setup or FUJINET and cold-restart. Use EXISTING R: / NONE only for a preloaded handler or local-only operation. |
-| exOS reports `File D1:NAME.sys 170` | Native EOSFS names are case-sensitive and DEVICE appends lowercase `.sys`. Use the packaged `RVRFULL.sys`, `RVRTWOW.sys` or `NHAND.sys` name exactly |
+| WFC says `OFFLINE / LOCAL LOGON ONLY` | No R: handler is installed. SELECT starts a local keyboard session. With an Atari 850, select 850 + MODEM; otherwise choose an appropriate R-VERTER + MODEM setup or FUJINET and cold-restart. Use EXISTING R: / NONE only for a preloaded handler or local-only operation. |
+| WFC shows NO MODEM (`MODEM SILENT`, `NO OK FROM MODEM`, `SERIAL OVERRUN` or `R: ERROR n`) | The R: backend loaded but the modem does not answer AT commands. Check power, cabling and the modem's serial rate (fixed by the backend, see item 5); WFC retries every 15 seconds |
 | The modem answers but WFC remains at `RING 1` | Use the current `REMMS.COM` and `WFC.COM`. REMMS requires modem result codes; keep `Q0 V1` in CONFIG item 6 so the modem reports `CONNECT` in text form |
 | `ERROR- 2` immediately when loading CONFIG | The disk has an older CONFIG.COM that used a 16 KB rewrite buffer; rebuild with `python tools/build.py` and copy the new program |
 | `ERROR- 2` immediately when loading a BBS module | A custom build omitted `src/fixed_strings.asm` or was linked below REMMS; rebuild with `python tools/build.py` and copy all core modules, including `fse.com` |
 | `ERROR 162 CREATING D1:CALLERS.DAT` during INIT | The disk is full, usually because an older INIT was run again without releasing the existing database chains. Use the current `INIT.COM`; it explicitly deletes `CALLERS.DAT`, `USERS.DAT`, `MAIL.DAT` and `SYSTEM.MET` before recreating them. |
 | `ERROR 165 CREATING D1:AREAS.CFG` during INIT | SpartaDOS X 4.49e (fixed in 4.49f) cannot rename files from programs, so INIT 1.0.16 and older stop at this step. The current INIT writes `AREAS.CFG` directly, and CONFIG and the game doors copy the file instead whenever a rename fails. Use the current programs, or update SDX to 4.49f or later |
-| `ls -la` shows no files and `INIT` gives error 170 | Rebuild the disk with the current `tools/build.py`, then run `python tools/sdfs.py check disk/mutinrex-eos-v<VERSION>.atr`; Mutineer-eX requires EOSFS v2 revision `$47` |
-| `ls -la` gives a disk error | The work image is damaged. Rebuild it, or use `python tools/sdfs.py check` to identify directory, extent-map or bitmap corruption |
+| `DIR` shows no files and `INIT` gives error 170 | Rebuild the disk with the current `tools/build.py`, then run `python tools/sdfs.py check disk/mutinrex-sdx-v<VERSION>.atr`; Mutineer-eX requires an SDFS 2.1 work disk |
+| `DIR` gives a disk error | The work image is damaged. Rebuild it, or use `python tools/sdfs.py check` to identify directory, sector-map or bitmap corruption |
 | `CAN'T OPEN R:` during a call | The R: device stopped answering; the call ends |
 | The caller is dropped at once | Turn Carrier watch off in CONFIG |
 | An ATASCII caller receives plain `.TXT` screens, or an ASCII caller receives ATASCII graphics | At `HIT <RETURN>`, verify that the terminal sends native `$9B` for ATASCII or `$0D`/`$8D` for ASCII. Main command A prompts for a one-byte correction: `$9B` means ATASCII and anything else means ASCII. If every client is wrong, update `WFC.COM`, `MAINBBS.COM`, and `REMMS.COM` together. |
@@ -639,8 +642,8 @@ record automatically.
 | `PRINTER LOG OFF, ERROR 138` | No printer: the log is off until the next start. Set Printer log OFF in CONFIG to stop trying |
 | `ERROR- 19` when loading the BBS | DOS or the R: handler uses memory where the program loads; type `MEM` to see MEMLO, then rebuild with a higher start address (`-S:` option, see MODDING.md) |
 | `REMMS 1.10 / SESSION 9 NOT RESIDENT` immediately after loading a RAM-cached module | Update `REMMS.COM` and every BBS module together. Current modules use the protected resident locator at `$3EB0`. |
-| Very few messages fit, `MESSAGE INDEX FULL` early | The BBS runs with the EOS cartridge on: turn setting 15 (Start with X) on |
+| Very few messages fit, `MESSAGE INDEX FULL` early | The BBS runs with the SDX cartridge on: turn setting 15 (Start with X) on |
 | The BBS asks the date at every start | MANUAL is selected, or the automatic source failed. For APETIME, check the APE/AspeQt/RespeQt SIO connection; for R-TIME 8, add the RTC to the emulator/hardware and cold restart |
-| The date is old after the machine was offline | Do not use EOS/JIFFY, which is volatile. Select MANUAL, APETIME, or R-TIME 8 in CONFIG item 16 and save |
+| The date is old after the machine was offline | Do not use DOS CLOCK unless SDX's clock is kept by a battery-backed source; without one it is volatile. Select MANUAL, APETIME, or R-TIME 8 in CONFIG item 16 and save |
 | `MESSAGE FILE FULL` / `MESSAGE INDEX FULL` | See [Messages](#7-messages) |
 | The clock is wrong after a long disk operation | The clock counts frames; anything that blocks for more than 9 minutes loses time. Restart to set it again |

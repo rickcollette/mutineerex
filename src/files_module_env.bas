@@ -52,12 +52,12 @@ SystemFile = ""
 
 ' D1:BBS.CFG is authoritative and tells us whether RAM caching is enabled.
 ' Never probe O: while the option is off: a persistent/stale SDX RAM disk must
-' not override the configured disk IDs. EOS may use its copied configuration
+' not override the configured disk IDs. The copied DO: configuration is used
 ' only after the D1 setting explicitly enables the RAM cache.
 CfgFile$ = "D1:BBS.CFG"
 CfgStatus = LoadSettings()
 IF CfgStatus = 1 AND StartOption(2)
-  CfgFile$ = "O:BBS.CFG"
+  CfgFile$ = "DO:BBS.CFG"
   Q1 = LoadSettings()
   IF Q1 = 1
     CfgStatus = 1
@@ -71,7 +71,7 @@ SystemFile = DataDrive$ : SystemFile =+ "SYSTEM.MET"
 ActiveBase = -2
 
 ' RDCONF copies only the sources selected in D1:RAMCACHE.CFG. The manifest
-' records an explicit O: (EOS) or DO: (SDX CIO) runtime target for each file;
+' records an explicit DO: (SDX RAM drive O: via CIO) runtime target per file;
 ' selection is authoritative and never a probe/fallback.
 FileName = ""
 

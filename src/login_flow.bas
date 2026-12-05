@@ -55,7 +55,7 @@ FUNC LoginCaller()
   IF User = 0 THEN RETURN 0
   ' Message overlays discover their own default base when entered.  Keeping
   ' that unrelated registry/parser code out of LOGIN leaves the complete
-  ' login image below EOS's mapped-cartridge ceiling.
+  ' login image below the SDX cartridge ceiling ($9C1F).
   LogCaller()
   FileName = TextDrive$ : FileName =+ "BULL"
   C = SendTextFile(1)

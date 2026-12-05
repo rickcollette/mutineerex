@@ -65,7 +65,7 @@ FUNC FmailOutboundReady()
 ENDFUNC
 
 ' Load one flat native overlay before dialing. The $8900-$9C1F window is
-' reserved by FMNET's heap policy and remains below the EOS cartridge.
+' reserved by FMNET's heap policy and remains below the SDX cartridge.
 FUNC FmailLoadNativeXfer(Direction)
   IF Direction = 1 THEN FileName = "D1:xmsend.ovl" ELSE FileName = "D1:xmrecv.ovl"
   CLOSE #1 : OPEN #1, 4, 0, FileName

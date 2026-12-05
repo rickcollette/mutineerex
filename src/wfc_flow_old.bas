@@ -7,7 +7,7 @@ FUNC InitializeClock()
   IF CfgStatus <> 1 AND CfgStatus <> 170 THEN PRINT "INVALID "; CfgFile$; " - RUN INIT"
   St = 0
   IF AutoStart AND StartOption(1) = 2 THEN St = ClockFromAPE()
-  IF AutoStart AND (StartOption(1) = 1 OR StartOption(1) = 3) THEN St = ClockFromEOS()
+  IF AutoStart AND (StartOption(1) = 1 OR StartOption(1) = 3) THEN St = ClockFromDos()
   IF St = 0 THEN AskClock()
 ENDFUNC
 
@@ -48,7 +48,7 @@ ENDFUNC
 
 FUNC SetWfcClockName(Source)
   T$ = "MANUAL"
-  IF Source = 1 THEN T$ = "EOS / JIFFY"
+  IF Source = 1 THEN T$ = "SDX / JIFFY"
   IF Source = 2 THEN T$ = "APETIME"
   IF Source = 3 THEN T$ = "R-TIME 8"
 ENDFUNC

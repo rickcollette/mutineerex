@@ -1,5 +1,5 @@
 ; Compact global strings used by CONFIG and the area registry.  CONFIG runs
-; with the EOS cartridge mapped, so ordinary 256-byte allocations for these
+; with the SDX cartridge mapped, so ordinary 256-byte allocations for these
 ; known-size fields would exhaust the heap before its menu appears.
 
         .export BIND_CONFIG_STRINGS

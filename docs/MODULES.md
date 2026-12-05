@@ -2,7 +2,8 @@
 
 The live BBS uses separately compiled core exBASIC executables. WFCLOAD does
 all database aggregation before the modem wait loop; login is a separate
-module so WFC retains ample EOS/DLI headroom:
+module so WFC retains ample heap and display-list/DLI headroom under the
+mapped SDX cartridge:
 
 ```
 WFCLOAD -> WFC (wait) -> LOGIN -> MAINBBS -> MESSAGE -> MAINBBS
@@ -27,7 +28,7 @@ to that node's reserved OldguyNET hub listener and a download connection to
 the hub's shared listener. WFC does not accept inbound FMAIL calls. The hub
 never dials a BBS, and BBS nodes never connect directly to one another.
 
-`RUN "D1:NAME.COM"` (or the explicit `O:` EOS / `DO:` SDX target selected by
+`RUN "D1:NAME.COM"` (or the explicit `DO:` RAM-cache target selected by
 RDCONF) replaces the current executable. The modules are linked
 at `$4000`, above REMMS 1.10 (`$1E00` through `$3CFE`). CONFIG and
 INIT remain at `$2000`; run them before REMMS, or after quitting WFC and then
@@ -35,30 +36,33 @@ cold-restart before starting the BBS again.
 
 ## Startup
 
-exOS starts the board in this order:
+SpartaDOS X starts the board from `D1:AUTOEXEC.BAT` in this order:
 
 ```
-DEVICE D1:RVRFULL  ; in eossys.sys; or RVRTWOW/NHAND/none
-D1:remms.com
-D1:wfcload.com
+D1:RVRFULL.COM     ; or RHND850/RVRTWOW/NHAND, or none for an existing R:
+D1:REMMS.COM
+D1:WFCLOAD.COM
 ```
 
-CONFIG setting 17 enables the platform RAM cache. Active caller-session modules
+INIT writes a minimal `AUTOEXEC.BAT` with only the REMMS and WFCLOAD lines;
+RDCONF rewrites it with the selected backend, clock and RAM-cache commands.
+
+CONFIG setting 17 enables the RAM cache on SDX's RAM drive O. Active caller-session modules
 and their standard `.ATA`/`.TXT` screens are the bounded default cache contents.
 WFC/WFC.SCR, configuration, jobs, FMail, and doors stay on the System drive
 unless selected manually; WFCLOAD is cached as the startup entry;
 the infrequent MBASE message-base selector and MSGOPS delete/modify overlay
 also stay on the System drive while the reader-focused MESSAGE image is cached.
 RDCONF selects additional individual files or whole `.COM`, `.ATA`, `.TXT`,
-`.V52`, `.RIP`, and `.IG` groups. At cold startup, `eosauto.bat` uses `cp` to
+`.V52`, `.RIP`, and `.IG` groups. At cold startup, `AUTOEXEC.BAT` uses `COPY` to
 populate the set and starts the module chain from RAM. With caching disabled,
 the module chain and screens use the configured System drive without probing RAM.
 Database, message, and file area storage stays on its configured physical
 drive. The live message and file modules resolve `D1:AREAS.CFG` on each module
 load; CONFIG and INIT are offline owners of registry updates and migrations.
-REMMS installs an EOS-only CIO `O:` bridge for exBASIC. SpartaDOS X
-already exposes shell drive O through the D: CIO handler, so runtime mappings
-use `DO:` while SDX shell commands use `O:`.
+SpartaDOS X exposes shell drive O through the D: CIO handler, so runtime
+mappings use `DO:` while SDX shell commands use `O:`. With the cache enabled,
+modules read `DO:BBS.CFG` and fall back to `D1:BBS.CFG` only for that file.
 The module chain does not silently fall back to D1 if a cached copy is missing.
 Use compatible PORTB/XE
 extended RAM; Altirra 1088K is the verified configuration.
@@ -107,7 +111,7 @@ Its cached image contains reading, scanning and new-draft launch code. MBASE
 owns default-base discovery and the `J` command; MSGOPS owns `K` and `M`.
 The initiating command is carried in Mutineer-eX private session byte `+330`,
 and each helper returns to MESSAGE after completing its one action. This keeps
-MESSAGE's startup heap below the mapped EOS cartridge ceiling.
+MESSAGE's startup heap below the mapped SDX cartridge ceiling (`$9C1F`).
 
 ### Terminal-mode handoff
 
@@ -167,16 +171,16 @@ S|1|Lucky Slots|SLOTS.COM
 ```
 
 The key is one character, level is 1–9, name is displayed to the caller,
-and path is either a full EOS path or a filename. A filename is searched on
+and path is either a full SDX path or a filename. A filename is searched on
 the RAM disk first when caching is active, then on D1:. The module hides
 entries above the caller's access level and checks the level again before
 launching.
 
-An Atari executable replaces its caller and normally returns to EOS, not to
+An Atari executable replaces its caller and normally returns to DOS, not to
 the BBS. A returning Mutineer-eX door must attach to REMMS as app 7, use routed
 E: for caller I/O, then `RunModule` `DOORS.COM` as app 6. See
 `src/door_blackjack.bas` and `src/door_slots.bas` for complete interactive
 games, and
 `src/door_scores.bas` for their persistent top-ten implementation. A legacy executable without
-this return chain can still be cataloged, but it exits to the EOS prompt
+this return chain can still be cataloged, but it exits to the SDX prompt
 when it finishes.

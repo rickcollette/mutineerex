@@ -30,10 +30,10 @@ ENDFUNC
 FUNC ClockFromAPE()
   FileName = "D1:APETIME.TXT"
   IF ReadNumbers() <> 3 THEN RETURN 0
-  RETURN ClockFromEOS()
+  RETURN ClockFromDos()
 ENDFUNC
 
-FUNC ClockFromEOS()
+FUNC ClockFromDos()
   FileName = "D1:BBSDATE.TXT"
   IF ReadNumbers() <> 3 THEN RETURN 0
   IF Q1 > 31
@@ -54,7 +54,7 @@ FUNC ClockFromEOS()
   IF INSTR(ScratchText, "P") > 0 AND Hour < 12 THEN Hour = Hour + 12
   IF INSTR(ScratchText, "A") > 0 AND Hour = 12 THEN Hour = 0
   IF Hour > 23 OR Minute > 59 OR Second > 59 THEN RETURN 0
-  PRINT "DATE AND TIME FROM EOS"
+  PRINT "DATE AND TIME FROM DOS"
   RETURN 1
 ENDFUNC
 

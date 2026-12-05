@@ -1,9 +1,9 @@
 # SpartaDOS X build
 
-The SDX release image is `disk/mutinrex-sdx-v<VERSION>.atr`. It uses SDFS 2.1
-and contains the same BBS programs, data templates and screens as the EOS
-image. The communication backends use their native SDX `.COM` names instead
-of EOS `.sys` names:
+Mutineer-eX runs on SpartaDOS X only. The release image is
+`disk/mutinrex-sdx-v<VERSION>.atr`; it uses SDFS 2.1 and contains the BBS
+programs, data templates and screens. The communication backends are packaged
+as uppercase `.COM` files:
 
 | Backend | SDX command |
 |---|---|
@@ -45,8 +45,9 @@ requires matched current copies of `REMMS.COM`, `WFCLOAD.COM`, `WFC.COM`,
 `LOGIN.COM`, and `MAINBBS.COM`.
 
 Run `CONFIG.COM` and `INIT.COM` before normal operation. CONFIG writes the
-shared `BBS.CFG`. RDCONF detects `SDX.ENV` and writes an SDX-native
-`AUTOEXEC.BAT`; it does not write EOS startup files. With RAM cache enabled,
+shared `BBS.CFG`. INIT writes a minimal `D1:AUTOEXEC.BAT`
+(`SET PATH=CAR:;D1:`, `D1:REMMS.COM`, `D1:WFCLOAD.COM`); RDCONF replaces it with
+the full startup for the selected backend, clock and cache. With RAM cache enabled,
 every `RAMCACHE.CFG` source has an explicit `DO:` runtime target. Caller-session
 modules and standard terminal screens from the configured System drive are selected;
 WFC, configuration, scheduled-maintenance, and door programs stay on disk by
@@ -61,12 +62,11 @@ continues into the BBS. When RAM
 cache is enabled, SDX's RAM-disk driver provides `O:`. AUTOEXEC uses that
 volume directly and does not format it before copying the selected files.
 
-Build both platform images without changing the current product version:
+Build and test the image without changing the current product version:
 
 ```powershell
 python tools/build_all.py --bump none
 ```
 
-The build validates both filesystems. The automated cold-boot and REMMS
-runtime suites execute against both images; the SDX image receives
-structural SDFS validation and contains the same compiled program binaries.
+The build validates the SDFS filesystem, then runs the SDX RDCONF, cold-boot,
+RAM-disk and TCP caller suites against the image.

@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Increment VERSION, build the enabled OS variants, and run their test suites.
-
-Only SDX is enabled while EOS work is paused; MUTINEER_PLATFORMS=eos,sdx
-restores both (see tools/platforms.py).
+"""Increment VERSION, build the SpartaDOS X disk, and run its test suites.
 
 The default is a patch release bump. Use ``--bump minor`` or
 ``--bump major`` for other release types, and ``--bump none`` to rebuild the
@@ -25,13 +22,6 @@ PRODUCT_ID = "mutinrex"
 SOURCE_VERSION = re.compile(r"(Mutineer-eX )[0-9]+\.[0-9]+\.[0-9]+")
 # Emulator suites per platform, in run order.
 RUNTIME_TESTS = {
-    "eos": (
-        "tools/exos_remms_test.py",
-        "tools/exos_bbs_test.py",
-        "tools/rdconf_test.py",
-        "tools/eos_ramdisk_test.py",
-        "tools/eos_telnet_test.py",
-    ),
     "sdx": (
         "tools/sdx_rdconf_test.py",
         "tools/sdx_rdconf_planner_test.py",

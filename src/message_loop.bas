@@ -22,7 +22,7 @@ FUNC MessageLoop()
       ELIF Q1 = 75 OR Q1 = 77
         ' Base selection, deletion and modification live in a separate image.
         ' Keeping their call graph out of cached MESSAGE leaves safe heap below
-        ' the mapped EOS cartridge. Both helpers stay on the System drive, so
+        ' the mapped SDX cartridge. Both helpers stay on the System drive, so
         ' bypass the cache-manifest scan. +330 is private session state.
         POKE RemmsSession + 330, Q1
         FileName = TextDrive$ : FileName =+ "msgops.com"

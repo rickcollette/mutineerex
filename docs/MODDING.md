@@ -11,14 +11,15 @@ BASIC. `C-differences.md` is the most useful chapter for this program.
 
 | Command | Result |
 |---------|--------|
-| `python tools/build.py` | REMMS, all BBS programs, and versioned EOSFS and SDFS 2.1 work images |
+| `python tools/build.py` | REMMS, all BBS programs, and the versioned SDFS 2.1 work image |
 | `python tools/build.py --no-disk` | The resident and executable programs only |
-| `python tools/exos_remms_test.py` | Hidden Altirra/debugger acceptance for RVRFULL, RVRTWOW and NHAND through the real exOS DEVICE loader |
-| `python tools/exos_bbs_test.py` | Persistent cold-boot WFC acceptance for NONE, RVRFULL, RVRTWOW and NHAND |
-| `python tools/eos_telnet_test.py` | End-to-end NHAND caller: RETURN-mode detection, MAINBBS/MESSAGE navigation, private-mail CRUD and RAM-cached module handoffs |
+| `python tools/sdx_bbs_test.py` | Persistent cold-boot WFC acceptance for every packaged R: backend, including the Atari 850 handler |
+| `python tools/sdx_telnet_test.py` | End-to-end NHAND caller: RETURN-mode detection, MAINBBS/MESSAGE navigation, private-mail CRUD and module handoffs |
+| `python tools/sdx_ramdisk_telnet_test.py` | The same caller journey with the caller modules loaded from the `DO:` RAM cache |
 
 The WFC and CONFIG builds check their heap against the memory left while
-`EOS.car` is mapped. A build that would fail at startup with `ERROR- 2` is
+the SDX cartridge is mapped at `$A000-$BFFF` (MEMTOP `$9C1F`, `CART_MEMTOP`
+in `build.py`). A build that would fail at startup with `ERROR- 2` is
 rejected. The file and user editors stream rewrites through
 `FILES.TMP` and `USERS.TMP`; area payloads use 125-byte copy/verify buffers.
 Do not replace those with a whole-file array,
@@ -31,8 +32,8 @@ compact linked buffers. The heap audit separately counts the scheduler arrays,
 the one normal 256-byte settings input string and a 768-byte safety reserve;
 the current build reports 49 guarded bytes beyond that reserve. The audit also
 proves that WFC cannot select the larger-buffer branch. Do not replace those
-compact bindings with ordinary string temporaries: under EOS they can exhaust
-the startup heap before REMMS opens the physical R: device.
+compact bindings with ordinary string temporaries: under the mapped SDX
+cartridge they can exhaust the startup heap before REMMS opens the physical R: device.
 
 The compiler is called as:
 
@@ -50,18 +51,16 @@ larger layouts that cannot fit below `$BC20` before choosing that same result.
 The build rejects any `ld65: Error` diagnostic even when exBASIC later exits
 successfully, so an intermediate overflow cannot be mistaken for a clean
 build or silently return after future source growth.
-The 16 MB ATR is built from scratch as native EOSFS v2 revision `$47`. Its
-boot sectors, 63-entry extent-map header, allocation hint, optimizer and skew
-fields match an image made by exOS 0.4's `FORMAT /QQ`. `build.py` checks those
-formatter invariants and the resulting size; `python tools/sdfs.py check
-disk/mutinrex-eos-v<VERSION>.atr` checks its directory, extent maps, bitmap and
-free-sector count.
+The 16 MB ATR is built from scratch as a SpartaDOS SDFS 2.1 image (volume
+`MUTINREX`). `build.py` checks the filesystem type and the resulting size;
+`python tools/sdfs.py check disk/mutinrex-sdx-v<VERSION>.atr` checks its
+directory, sector maps, bitmap and free-sector count.
 
-The REMMS acceptance test defaults to the full source tree at
-`D:\ATARI\atari-mutineer` (override with `MUTINEER_ROOT`) and uses only
-`D:\ALTIRRA\Altirra64.exe`. It verifies the physical R: handler, REMMS E:/R:
-wrappers, public version 1.10, session contract 9 and the `REMMS_END` MEMLO
-published by the current build (`$3EAB` with the EOS O: bridge).
+The SDX acceptance tests default to the full source tree at
+`D:\ATARI\atari-mutineer` (override with `MUTINEER_ROOT`) and boot Altirra with
+the SDX cartridge named by `SDX_CART`. They verify the physical R: handler,
+REMMS E:/R: wrappers, public version 1.10, session contract 9 and the
+`REMMS_END` MEMLO published by the current build.
 The BBS acceptance additionally verifies `BBS.CFG`, the WFC dashboard,
 HATABS, REMMS installation state, and `BASIC_TOP <= MEMTOP`. The REMMS jump
 table uses the Atari BASIC USR ABI; BBS code must call it through
@@ -158,8 +157,8 @@ without exposing the configured disk or RAM-cache path, then suspends the
 connected R: stream before the filesystem load.
 `AttachModule()` restores the session and opens E:/K: but deliberately leaves
 R: suspended while the new module performs startup disk work. The first
-`OpenModem()` resumes the connected stream. EOS also caches the immutable
-per-boot `BBS.CFG` on O:, and WFC stores `CSect`, `CByte` and `CallNo` in the
+`OpenModem()` resumes the connected stream. With the RAM cache enabled the
+immutable per-boot `BBS.CFG` is read from `DO:BBS.CFG`, and WFC stores `CSect`, `CByte` and `CallNo` in the
 REMMS module-control block after its initial `SYSTEM.MET` read. Later modules
 therefore do not repeat slow 16 MB D1 directory scans before displaying their
 prompts; every `SaveSystemMeta()` updates both the resident copy and D1.
@@ -269,9 +268,8 @@ compact field. Keep each buffer size and every assignment limit in sync.
 Each production module allocates `Buf` after its compact strings and fixed
 arrays. WFC uses only the 257-byte minimum and the guarded startup calculation
 described above; other modules retain their feature-specific reserves. A
-normal EOS launch fits with the cartridge mapped. `X D1:wfcload.com` remains an
-optional way to expose cartridge RAM, but it is not required for the normal
-module chain. Direct `WFC.COM` remains the operational fallback. If a new local or hidden string causes `ERROR- 2`, bind a
+normal SDX launch fits with the cartridge mapped; `AUTOEXEC.BAT` starts the
+module chain with `D1:WFCLOAD.COM`. Direct `WFC.COM` remains the operational fallback. If a new local or hidden string causes `ERROR- 2`, bind a
 bounded field to compact storage or increase that module's reserve and accept
 a smaller `Buf`.
 
@@ -428,4 +426,4 @@ line 9000...), so you can compare the behavior.
   modem: logon, messages, files. XMODEM is disabled in local mode.
 * With the Studio emulator profile, telnet to `localhost 9097` to call the
   board through the emulated modem.
-* Keep copies of the versioned EOS and SDX ATRs with test data; `build.py` replaces them.
+* Keep copies of the versioned SDX ATR with test data; `build.py` replaces them.

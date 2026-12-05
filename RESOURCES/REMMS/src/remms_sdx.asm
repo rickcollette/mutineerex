@@ -1,5 +1,5 @@
-; REMMS exOS/SpartaDOS-X-compatible resident load file. exOS intentionally
-; accepts these absolute segments and runs INITAD after loading.
+; REMMS SpartaDOS X resident load file. SDX accepts these absolute
+; segments and runs INITAD after loading.
 
 .ifndef REMMS_BASE
 REMMS_BASE = $1E00

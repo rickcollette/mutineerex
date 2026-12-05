@@ -16,8 +16,8 @@ FUNC ReadFile()
   OPEN #FileCh, 4, 0, FileName
   Code = ERR()
   IF Code = 1
-    ' EOS only transfers up to 255 bytes reliably in one request (the
-    ' original RFILE used 255-byte XIO reads), so fill Buf in blocks.
+    ' Fill Buf in 255-byte blocks, matching the original RFILE's
+    ' 255-byte XIO reads.
     DO
       N = BufSize - BufLen
       IF N = 0 THEN EXIT

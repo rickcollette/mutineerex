@@ -1,9 +1,11 @@
 INCLUDE "module_common.bas"
 ModuleImage = 1
 ' WFC performs no buffered database work. Keep its heap buffer at 257 bytes
-' and leave the recovered space as audited runtime/DLI headroom under EOS.
+' and leave the recovered space as audited runtime/DLI headroom below the SDX
+' cartridge.
 BufReserve = 9600
 INCLUDE "module_env.bas"
+' Color display font: 1 KB at a 1 KB boundary, so 2 KB of storage.
 INCLUDE "wfc_jobs.bas"
 
 AttachModule(1)
