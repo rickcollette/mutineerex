@@ -334,7 +334,7 @@ remms_pager_show_prompt_loop
         ldx remms_pager_prompt_index
         lda remms_pager_prompt_text,x
         beq remms_pager_show_prompt_done
-        jsr remms_pager_output_direct
+        jsr remms_pager_prompt_byte
         bcs remms_pager_show_prompt_fail
         inc remms_pager_prompt_index
         bne remms_pager_show_prompt_loop
@@ -359,7 +359,7 @@ remms_pager_erase_pass
         sta remms_pager_prompt_index
 remms_pager_erase_pass_loop
         lda remms_pager_direct_byte
-        jsr remms_pager_output_direct
+        jsr remms_pager_prompt_byte
         bcs remms_pager_erase_fail
         inc remms_pager_prompt_index
         lda remms_pager_prompt_index
@@ -369,6 +369,24 @@ remms_pager_erase_pass_loop
         rts
 remms_pager_erase_fail
         sec
+        rts
+
+; Prompt and erase bytes are ATASCII text. A .TXT screen for an ASCII caller
+; runs in raw mode 33; send these in translated mode 0 instead, so $7E goes
+; out as BS and not as "~".
+remms_pager_prompt_byte
+        tax
+        lda remms_session_block+REMMS_S_AMODE
+        pha
+        cmp #33
+        bne remms_pager_prompt_byte_mode
+        lda #0
+        sta remms_session_block+REMMS_S_AMODE
+remms_pager_prompt_byte_mode
+        txa
+        jsr remms_pager_output_direct
+        pla
+        sta remms_session_block+REMMS_S_AMODE
         rts
 
 remms_pager_output_direct
@@ -555,20 +573,33 @@ remms_pager_classify_key
         beq remms_pager_classify_prompt
         lda #REMMS_PAGER_KEY_OTHER
         rts
+; At --More--: RETURN, SPACE or Y shows the next page, C the rest without
+; stopping, X, N or Q quits (as does CTRL-X, above).
 remms_pager_classify_prompt
         lda remms_pager_raw_byte
         cmp #13
-        beq remms_pager_return_key_enter
+        beq remms_pager_return_key_page
         cmp #10
-        beq remms_pager_return_key_enter
+        beq remms_pager_return_key_page
         cmp #EOL
-        beq remms_pager_return_key_enter
+        beq remms_pager_return_key_page
         cmp #$20
         beq remms_pager_return_key_page
+        and #$DF
+        cmp #'Y'
+        beq remms_pager_return_key_page
+        cmp #'C'
+        beq remms_pager_return_key_continuous
+        cmp #'X'
+        beq remms_pager_return_key_quit
+        cmp #'N'
+        beq remms_pager_return_key_quit
+        cmp #'Q'
+        beq remms_pager_return_key_quit
         lda #REMMS_PAGER_KEY_OTHER
         rts
-remms_pager_return_key_enter
-        lda #REMMS_PAGER_KEY_ENTER
+remms_pager_return_key_continuous
+        lda #REMMS_PAGER_KEY_CONTINUOUS
         rts
 remms_pager_return_key_page
         lda #REMMS_PAGER_KEY_PAGE

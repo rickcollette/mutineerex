@@ -57,7 +57,7 @@ remms_original_r_table
 remms_fifo_buffer = remms_session_block+REMMS_XFR_PATH
 
 remms_pager_prompt_text
-        dta c'--More--'
+        dta c'--More-- RETURN, C=nonstop, X=quit'
 remms_pager_prompt_end
         dta b(0)
 

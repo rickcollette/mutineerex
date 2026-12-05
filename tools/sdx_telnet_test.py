@@ -652,9 +652,10 @@ def main() -> int:
                 )
             wire.send_line("N")
             wire.expect(b"Or NEW to register >", 30.0)
+            # NEW at the handle prompt registers: it asks for the handle.
+            wire.send_line("new")
+            wire.expect(b"Choose a handle >", 45.0)
             wire.send_line(CALLER_NAME)
-            wire.expect(b"Register as a new user", 45.0)
-            wire.send_line("Y")
             wire.expect(b"First and Last Name >", 45.0)
             wire.send_line("TEST CALLER")
             wire.expect(b"From City,State >", 45.0)
@@ -669,7 +670,29 @@ def main() -> int:
             # bulletin and new-user text, and loads MAINBBS. Over emulated FujiNet every
             # output byte is its own SIO command (1-2 frames each), so this
             # step measured 55-60 s; 60 s failed intermittently.
+            # NEWU is 23 lines: the pager stops at --More-- after 22.
+            more_start = len(wire.data)
+            wire.expect(b"--More--", 120.0, more_start)
+            wire.send_line("")
             wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0)
+            # HELP is 61 lines.  C at --More-- shows the rest without
+            # stopping again; X at --More-- quits at once.
+            help_start = len(wire.data)
+            wire.send_line("H")
+            wire.expect(b"--More--", 60.0, help_start)
+            time.sleep(0.5)
+            wire.sock.sendall(b"C")
+            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0, help_start)
+            if wire.data[help_start:].count(b"--More--") != 1:
+                failures.append("pager stopped again after C (nonstop)")
+            help_start = len(wire.data)
+            wire.send_line("H")
+            wire.expect(b"--More--", 60.0, help_start)
+            time.sleep(0.5)
+            wire.sock.sendall(b"X")
+            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 60.0, help_start)
+            if b"Interrupted" not in wire.data[help_start:]:
+                failures.append("X at --More-- did not stop the text file")
             if b"Welcome to this Mutineer-eX board." not in wire.data:
                 failures.append("WELC text was not shown during login")
             if b"SYSTEM BULLETIN" not in wire.data:

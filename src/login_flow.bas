@@ -3,6 +3,17 @@
 FUNC LoginCaller()
   LOCAL C, User
   OpenModem()
+  ' Drop whatever arrived before the prompt (modem result text, telnet
+  ' option bursts, line noise): wait until the line has been quiet for one
+  ' second, at most five, so only a key pressed after the prompt counts.
+  IF NOT LocalMode
+    C = TIME
+    DO
+      IF GetRaw(Fps) < 0 THEN EXIT
+      IF TIME - C > 5 * Fps THEN EXIT
+    LOOP
+    IF Lost THEN RETURN 0
+  ENDIF
   PRINT #ModemCh; "HIT <RETURN> ";
   NoEcho = 1
   DO
@@ -39,6 +50,9 @@ FUNC LoginCaller()
     ENDIF
     IF C = 13 OR C = 141
       NoEcho = 0
+      ' A telnet CR comes as CR NUL or CR LF; drop the second byte so the
+      ' line-feed question below waits for a real answer.
+      PAUSE 10 : DrainInput(0)
       AMode = 0
       RemmsSetControls()
       OpenModem()

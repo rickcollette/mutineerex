@@ -5,8 +5,9 @@ remms_load_return
         rts
 
 ; exBASIC prepares the first 64 work bytes with an EOL-terminated path, then
-; calls result=USR($3EC1,ADR(work256)). Output is continuous but polls
-; CTRL-S and CTRL-X through the resident pager.
+; calls result=USR($3EC1,ADR(work256)). Output goes through the resident
+; pager: --More-- every screenful (RETURN/SPACE/Y page, C nonstop, X/N/Q or
+; CTRL-X quit), CTRL-S pauses.
 remms_text_file
         ert remms_text_file<>(REMMS_LOCATOR+REMMS_LOCATOR_SIZE+1)
         pla
@@ -23,10 +24,7 @@ remms_tf_arg_flags
         stx remms_tf_data+2
         lda #REMMS_R_CONCURRENT_LENGTH
         sta remms_tf_limit+1
-        lda #REMMS_PAGER_OK
-        sta remms_session_block+REMMS_S_PAGER_RESULT
-        lda #REMMS_PAGER_STATE_CONTINUOUS
-        sta remms_session_block+REMMS_S_PAGER_STATE
+        jsr remms_pager_begin_impl
 remms_tf_after_pager
         jsr remms_tf_suspend
         bcc remms_tf_open
@@ -133,8 +131,9 @@ remms_tf_resume
 remms_tf_ok
         rts
 remms_tf_close
+        ldx #$10
         lda #CIO_CLOSE
-        sta ICCOM+$10
+        sta ICCOM,x
         jmp CIOV
 
 remms_text_file_end

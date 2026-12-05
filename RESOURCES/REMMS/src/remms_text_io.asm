@@ -361,9 +361,14 @@ remms_carrier_sense_physical
         dec remms_host_poll_count
         bne remms_carrier_sense_live_data
 remms_carrier_sense_candidate
+        ; The burst ends in CR or LF: a caller's RETURN, or modem result text
+        ; such as CR LF "NO CARRIER" CR LF after a hang-up. Confirm the line.
         lda remms_filter_byte
         cmp #13
+        beq remms_carrier_sense_probe
+        cmp #10
         bne remms_carrier_sense_live_data
+remms_carrier_sense_probe
         ;##TRACE "REMMS carrier probe candidate"
         jsr remms_suspend_impl
         bcs remms_carrier_sense_io

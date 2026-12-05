@@ -480,8 +480,14 @@ typed them.
 * **Hold SELECT** until the BBS next asks the caller for a line (the
   menu prompt, for example) to start the **chat mode**. Both of you type;
   CTRL-X (by either) ends it and the caller is back at the menu.
-* When a caller uses **Y** (yell), the Atari beeps for a few seconds
-  showing the caller's name: press SELECT to chat.
+* When a caller uses **Y** (yell), the BBS pages you for 30 seconds: the
+  Atari beeps once a second and shows the caller's name, and the caller sees
+  a dot for each beep. Press SELECT or START to chat; the caller can cancel
+  the page with CTRL-X.
+* Text screens (HELP, BULL, NEWU and the others) stop after each screenful
+  at `--More-- RETURN, C=nonstop, X=quit`: RETURN, SPACE or Y shows the next
+  page, C shows the rest without stopping, and X, N, Q or CTRL-X stops the
+  file. CTRL-S pauses any display; the next key resumes it.
 * In local mode, after reading a message the BBS asks `PRINT <Y/N>` to
   print it on the log printer.
 
@@ -513,8 +519,10 @@ The comments a caller leaves with G go to the log too.
 ## 6. Users
 
 A caller logs on with a handle (3 to 20 characters) and a case-sensitive
-password of **4 to 12 characters**. A handle not in `USERS.DAT` can register:
-the caller gives a first/last name and city/state, checks the data, and chooses
+password of **4 to 12 characters**. To register, a caller types `NEW` at the
+handle prompt and picks a handle that is not taken, or types a handle not in
+`USERS.DAT` and answers Y to *Register as a new user*. Either way the caller
+gives a first/last name and city/state, checks the data, and chooses
 the password twice. Three wrong passwords end the call.
 
 `USERS.DAT` is a preallocated 100-sector, versioned text database with eleven

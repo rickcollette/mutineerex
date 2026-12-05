@@ -271,6 +271,30 @@ FUNC NameIsSysop()
   RETURN SameName()
 ENDFUNC
 
+' After NEW at the handle prompt: asks for a handle until one is free.
+' Returns 1 with NameText set, 0 when the line is lost.
+FUNC NewHandle()
+  Il = 20
+  DO
+    PRINT #ModemCh; "Choose a handle >";
+    GLine()
+    IF Lost THEN RETURN 0
+    IF LEN(LineText) >= 3 AND PlainLine()
+      NameText = LineText
+      ScratchText = "NEW"
+      IF SameName()
+        PRINT #ModemCh; "Pick a handle other than NEW."
+      ELIF NameIsSysop() AND NOT LocalMode
+        PRINT #ModemCh; "That name is reserved."
+      ELIF FindUser()
+        PRINT #ModemCh; "That handle is taken."
+      ELSE
+        RETURN 1
+      ENDIF
+    ENDIF
+  LOOP
+ENDFUNC
+
 ' Asks the handle and password, or registers a new user.
 ' Sets UserLevel from 1 through 9.
 ' Returns 0 = failed, 1 = known user, 2 = new user
@@ -288,7 +312,16 @@ FUNC UserLogin()
       IF LEN(LineText) >= 3 AND PlainLine() THEN EXIT
     LOOP
     NameText = LineText
-    IF FindUser()
+    ScratchText = "NEW"
+    IF SameName()
+      ' NEW: choose a handle that is free, then register.
+      IF NewHandle()
+        IF Register()
+          UserNumber = Dir + 1
+          RETURN 2
+        ENDIF
+      ENDIF
+    ELIF FindUser()
       UserNumber = Dir
       IF UserLevel = 0
         PRINT #ModemCh; "THIS ACCOUNT IS DISABLED."
@@ -314,17 +347,18 @@ FUNC UserLogin()
       OpenModem()
       PRINT #ModemCh; "Sorry, please call again."
       RETURN 0
-    ENDIF
-    PRINT #ModemCh; NameText; " is not a user of this BBS."
-    ' The sysop account can only be made at the BBS keyboard
-    IF NameIsSysop() AND NOT LocalMode
-      PRINT #ModemCh; "That name is reserved."
     ELSE
-      PRINT #ModemCh; "Register as a new user";
-      IF YesNo()
-        IF Register()
-          UserNumber = Dir + 1
-          RETURN 2
+      PRINT #ModemCh; NameText; " is not a user of this BBS."
+      ' The sysop account can only be made at the BBS keyboard
+      IF NameIsSysop() AND NOT LocalMode
+        PRINT #ModemCh; "That name is reserved."
+      ELSE
+        PRINT #ModemCh; "Register as a new user";
+        IF YesNo()
+          IF Register()
+            UserNumber = Dir + 1
+            RETURN 2
+          ENDIF
         ENDIF
       ENDIF
     ENDIF

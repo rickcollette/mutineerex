@@ -128,20 +128,38 @@ FUNC Goodbye()
   Bye = 1
 ENDFUNC
 
+' Pages the sysop for 30 seconds: the console beeps once a second and the
+' caller sees a dot.  SELECT or START at the console opens chat; CTRL-X from
+' the caller cancels the page.
 FUNC Yell()
-  LOCAL F, Start
-  PRINT #ModemCh; "CHAT MODE, I'll call "; SysopName$; "......."
-  PRINT NameText; " FROM "; AddressText
+  LOCAL F, Start, C
+  PRINT #ModemCh; "Paging "; SysopName$; ", CTRL<X> cancels ";
   PRINT
-  PRINT "PRESS SELECT TO BEGIN, CTRL<X> TO END"
-  FOR F = 1 TO 5
-    PRINT CHR$(253)
-    PAUSE 6
-    IF PEEK(53279) = 5 THEN Chat() : RETURN
+  PRINT "PAGE FROM "; NameText; " OF "; AddressText
+  PRINT "PRESS SELECT OR START TO CHAT"
+  FOR F = 1 TO 30
+    PRINT CHR$(253);
+    PUT #ModemCh, 46
+    Start = TIME
+    WHILE TIME - Start < Fps
+      C = PEEK(53279) & 3
+      IF C <> 3
+        PRINT #ModemCh,
+        Chat()
+        RETURN
+      ENDIF
+      IF NOT LocalMode AND RemmsStatus()
+        C = RemmsGet()
+        IF C = 24 OR Lost
+          PRINT #ModemCh,
+          PRINT #ModemCh; "Page cancelled."
+          RETURN
+        ENDIF
+      ENDIF
+      UpdateClock()
+    WEND
   NEXT F
-  Start = TIME
-  WHILE TIME - Start < 5 * Fps
-    IF PEEK(53279) = 5 THEN Chat() : RETURN
-  WEND
+  PRINT #ModemCh,
   PRINT #ModemCh; "Sorry, "; SysopName$; " isn't here."
+  PRINT
 ENDFUNC

@@ -230,8 +230,10 @@ FUNC RunModule(App)
   POKE RemmsSession + 339, 11
   ' LOGIN must arrive directly at its terminal-negotiation prompt, and the
   ' caller's XMODEM/YMODEM program must see nothing before XFER's first
-  ' block. Other overlays retain visible feedback while RUN blocks in I/O.
-  IF App <> 2 AND App <> 16
+  ' block. WFC follows a finished call: only the sysop sees it load. Other
+  ' overlays retain visible feedback while RUN blocks in I/O.
+  IF App = 1 THEN PRINT : PRINT "Loading WFC module..."
+  IF App > 2 AND App <> 16
     PRINT #ModemCh,
     PRINT #ModemCh; "Loading "; TempText; " module... ";
     FOR K = 1 TO 12
