@@ -87,7 +87,7 @@ remms_text_after_cr
 remms_answer_command
         dta c'ATA',b(13)
 remms_sync_command
-        dta c'AT',b(13)
+        dta b(13),c'AT',b(13)
 
 ; RIP assets are already 7-bit transport data. Copy the disk IOCB's buffer
 ; pointer to R:, whose length is set by RTEXT from its verified disk read,

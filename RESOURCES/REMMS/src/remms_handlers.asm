@@ -297,13 +297,6 @@ remms_e_get
         ldx remms_handler_x
         jsr remms_call_e_get
         jmp remms_handler_saved_return
-remms_k_get
-        stx remms_handler_x
-        lda remms_mode
-        bne remms_remote_get
-        ldx remms_handler_x
-        jsr remms_call_k_get
-        jmp remms_handler_saved_return
 
 remms_remote_get
         lda #REMMS_ERR_NONE

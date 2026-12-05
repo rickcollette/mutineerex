@@ -208,45 +208,6 @@ remms_open_device
         tya
         rts
 
-; Own the modem's AT response before WFC can accept a call. Echo and CR/LF
-; framing vary across real modems, so drain through the K in OK and one clock
-; tick beyond it instead of depending on Altirra's exact nine-byte reply.
-remms_sync_drain_response
-        lda #0
-        sta remms_output_poll_count
-remms_sync_drain_wait
-        jsr remms_r_status
-        tya
-        bmi remms_sync_drain_fail
-        lda remms_raw_ready
-        bne remms_sync_drain_get
-        lda remms_output_poll_count
-        bmi remms_sync_drain_grace
-        inc remms_clear_index
-        bne remms_sync_drain_wait
-        lda #REMMS_ERR_TIMEOUT
-        sta remms_last_error
-        sec
-        rts
-remms_sync_drain_grace
-        eor RTCLOK2
-        and #$7F
-        beq remms_sync_drain_wait
-        ;##TRACE "REMMS fresh modem sync complete"
-        clc
-        rts
-remms_sync_drain_get
-        jsr remms_r_get_raw
-        bcs remms_sync_drain_fail
-        cmp #'K'
-        bne remms_sync_drain_wait
-        lda RTCLOK2
-        ora #$80
-        sta remms_output_poll_count
-        bne remms_sync_drain_wait
-remms_sync_drain_fail
-        sec
-        rts
 remms_open_cio_ok
         jmp remms_open_setup_begin
 remms_open_setup_fail
@@ -335,12 +296,59 @@ remms_sync_fresh_loop
         tax
         bcs remms_sync_fresh_fail
         inx
-        cpx #3
+        cpx #4
         bcc remms_sync_fresh_loop
         jmp remms_sync_drain_response
 remms_sync_fresh_done
         clc
 remms_sync_fresh_fail
+        rts
+
+; Own the modem's AT response before WFC can accept a call. Echo and CR/LF
+; framing vary across real modems, so drain through the K in OK and one clock
+; tick beyond it instead of depending on Altirra's exact nine-byte reply.
+; The wait is about two seconds of RTCLOK time, not a poll count, so a slow
+; modem is not mistaken for a dead one.
+remms_sync_drain_response
+        lda #0
+        sta remms_output_poll_count
+        lda RTCLOK2
+        sta remms_clear_index
+remms_sync_drain_wait
+        jsr remms_r_status
+        tya
+        bmi remms_sync_drain_fail
+        lda remms_raw_ready
+        bne remms_sync_drain_get
+        lda remms_output_poll_count
+        bmi remms_sync_drain_grace
+        lda RTCLOK2
+        sec
+        sbc remms_clear_index
+        cmp #120
+        bcc remms_sync_drain_wait
+        lda #REMMS_ERR_TIMEOUT
+        sta remms_last_error
+        sec
+        rts
+remms_sync_drain_grace
+        eor RTCLOK2
+        and #$7F
+        beq remms_sync_drain_wait
+        ;##TRACE "REMMS fresh modem sync complete"
+        clc
+        rts
+remms_sync_drain_get
+        jsr remms_r_get_raw
+        bcs remms_sync_drain_fail
+        cmp #'K'
+        bne remms_sync_drain_wait
+        lda RTCLOK2
+        ora #$80
+        sta remms_output_poll_count
+        bne remms_sync_drain_wait
+remms_sync_drain_fail
+        sec
         rts
 
 ; Disk ownership pauses input until the next text field is ready. Do not send

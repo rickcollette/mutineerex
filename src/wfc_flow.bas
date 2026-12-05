@@ -97,6 +97,8 @@ FUNC WfcState(State)
     TempText = "RINGING" : ScratchText = "RINGING" : Q2 = $28
   ELIF State = 3
     TempText = "ANSWERING" : ScratchText = "ANSWERING CALL" : Q2 = $28
+  ELIF State = 6
+    TempText = "NO MODEM" : ScratchText = "MODEM NOT ANSWERING - RETRYING"
   ELIF State = 4
     TempText = "CONNECTED" : ScratchText = "CONNECTED - STARTING LOGIN" : Q2 = $C8
   ELIF State = 5
@@ -118,8 +120,17 @@ FUNC WfcLeave(Code)
   RETURN Code
 ENDFUNC
 
+' Open R: and send the init strings. Returns 1 when the modem answered AT.
+FUNC WfcModemOpen()
+  Q1 = RemmsClose()
+  IF RemmsOpen() <> 0 THEN RETURN 0
+  RemmsCommand("ATZ") : PAUSE 30
+  RemmsCommand("ATQ0 V1") : RemmsCommand(ModemInit$)
+  RETURN 1
+ENDFUNC
+
 FUNC WaitForCall()
-  LOCAL Command, Ready, LastSecond, State
+  LOCAL Command, Ready, LastSecond, State, Retry
   Lost = 0 : LocalMode = 0 : NameText = "" : AddressText = ""
   UserLevel = 0 : UserNumber = 0 : ActiveBase = -2
   AMode = 32 : LMode = 0 : XMode = 0
@@ -132,17 +143,22 @@ FUNC WaitForCall()
   WfcClock() : WfcRings()
   Q1 = USR(@WFC_DISPLAY_INSTALL)
   WfcAction("INITIALIZING / PLEASE WAIT", $B8)
-  Ready = 0
-  IF SerialReady THEN Ready = RemmsOpen() = 0
-  IF Ready
-    RemmsCommand("ATZ") : PAUSE 30
-    RemmsCommand("ATQ0 V1") : RemmsCommand(ModemInit$)
-  ENDIF
+  Ready = 0 : Retry = 0
+  IF SerialReady THEN Ready = WfcModemOpen()
   LastSecond = -1 : Dir = -1 : From = -1
   DO
     UpdateClock()
     IF Second <> LastSecond
       LastSecond = Second : WfcClock()
+      ' A modem that missed the first AT (still booting, Wi-Fi joining, or a
+      ' stalled R: buffer) gets another open every 15 seconds.
+      IF SerialReady AND Ready = 0
+        Retry = Retry + 1
+        IF Retry >= 15
+          Retry = 0 : WfcAction("RETRYING MODEM / PLEASE WAIT", $B8)
+          Ready = WfcModemOpen() : Dir = -1
+        ENDIF
+      ENDIF
     ENDIF
     IF WfcJob(0) AND WfcJob(3) AND WfcJob(4) <> WfcJobDate() AND Hour * 60 + Minute >= WfcJob(1) * 60 + WfcJob(2)
       WfcAction("STARTING SCHEDULED JOBS", $B8)
@@ -164,6 +180,7 @@ FUNC WaitForCall()
       RETURN WfcLeave(2)
     ENDIF
     State = 0
+    IF SerialReady AND Ready = 0 THEN State = 6
     IF Ready
       Q1 = RemmsStatus()
       State = PEEK(RemmsSession + 140)

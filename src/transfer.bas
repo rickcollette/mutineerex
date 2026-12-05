@@ -163,6 +163,7 @@ FUNC Download()
     PRINT #LogCh; "XDL "; FileName; " "; NowTime : LogCheck()
     PRINT #ModemCh; "FILE: "; FileName; " READY TO SEND"
     IF Dir = 4 THEN PRINT #ModemCh; "START YMODEM" ELSE PRINT #ModemCh; "START XMODEM-CRC"
+    PRINT #ModemCh; "CTRL-X TO ABORT"
     StartTransfer(1, Dir)
   ENDIF
   OPEN #FileCh, 4, 0, FileName
@@ -242,6 +243,7 @@ FUNC Upload()
     OpenModem()
     PRINT #ModemCh; "READY TO RECEIVE ";
     IF Dir = 4 THEN PRINT #ModemCh; "YMODEM" ELSE PRINT #ModemCh; "XMODEM-CRC"
+    PRINT #ModemCh; "CTRL-X TO ABORT"
     StartTransfer(2, Dir)
   ENDIF
   OPEN #FileCh, 8, 0, FileName

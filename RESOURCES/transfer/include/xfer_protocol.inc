@@ -88,6 +88,9 @@ EOT = $04
 ACK = $06
 NAK = $15
 CAN = $18
+; A caller's CTRL-C, the BBS remote abort key, also cancels while a
+; protocol waits for its lead byte, where it can never be valid.
+REMOTE_ABORT = $03
 CRC_C = $43
 CPMEOF = $1A
 
@@ -708,6 +711,16 @@ xfer_get_wait_ok
         clc
         rts
 
+; Wait for another byte within what is left of the last xfer_get_wait.
+; Lead loops call this after a byte that is not protocol, so stray typing
+; cannot hold the line open past the timeout.
+xfer_get_wait_more
+        lda wait_lo
+        ora wait_hi
+        bne xfer_get_wait_loop
+        sec
+        rts
+
 ; Concurrent character PUT writes directly to SEROUT. Altirra's full 850
 ; trace shows completion after about 17 scanlines at 9600 baud, so leave a
 ; bounded margin before STATUS reuses the serial bus.
@@ -1137,6 +1150,7 @@ xmodem_send_done
 
 xmodem_wait_receiver
         jsr xfer_get_wait
+xmodem_wait_receiver_got
         bcs xmodem_wait_receiver_timeout
         cmp #NAK
         beq xmodem_wait_checksum
@@ -1144,7 +1158,10 @@ xmodem_wait_receiver
         beq xmodem_wait_crc
         cmp #CAN
         beq xmodem_wait_cancel
-        jmp xmodem_wait_receiver
+        cmp #REMOTE_ABORT
+        beq xmodem_wait_cancel
+        jsr xfer_get_wait_more
+        jmp xmodem_wait_receiver_got
 xmodem_wait_checksum
         lda #0
         sta use_crc
@@ -1330,20 +1347,25 @@ xmodem_recv_request
         jmp xmodem_recv_fail_io
 xmodem_recv_lead
         jsr xfer_get_wait
+xmodem_recv_lead_waited
         bcc xmodem_recv_got_lead
         jmp xmodem_recv_timeout
 xmodem_recv_got_lead
         cmp #EOT
         beq xmodem_recv_eot
         cmp #CAN
+        beq xmodem_recv_is_cancel
+        cmp #REMOTE_ABORT
         bne xmodem_recv_not_cancel
+xmodem_recv_is_cancel
         jmp xmodem_recv_cancel
 xmodem_recv_not_cancel
         cmp #SOH
         beq xmodem_recv_128
         cmp #STX
         beq xmodem_recv_1k
-        jmp xmodem_recv_lead
+        jsr xfer_get_wait_more
+        jmp xmodem_recv_lead_waited
 xmodem_recv_128
         lda #128
         sta block_size_lo
@@ -1547,6 +1569,7 @@ ymodem_recv_mode_ready
         jmp ymodem_recv_fail_io
 ymodem_recv_header_lead
         jsr xfer_get_wait
+ymodem_recv_header_waited
         bcc ymodem_recv_header_got
         jmp ymodem_recv_retry
 ymodem_recv_header_got
@@ -1557,10 +1580,14 @@ ymodem_recv_header_got
         jmp ymodem_recv_empty_eot
 ymodem_recv_not_empty_eot
         cmp #CAN
+        beq ymodem_recv_is_cancel
+        cmp #REMOTE_ABORT
         bne ymodem_recv_not_cancel
+ymodem_recv_is_cancel
         jmp ymodem_recv_cancel
 ymodem_recv_not_cancel
-        jmp ymodem_recv_header_lead
+        jsr xfer_get_wait_more
+        jmp ymodem_recv_header_waited
 ymodem_recv_header
         jsr xmodem_read_packet_payload
         bcc ymodem_recv_header_ok
@@ -1607,6 +1634,7 @@ ymodem_recv_data_start
         jsr xfer_zero_counts
 ymodem_recv_data_lead
         jsr xfer_get_wait
+ymodem_recv_data_waited
         jcs ymodem_recv_data_retry
         cmp #EOT
         jeq ymodem_recv_data_eot
@@ -1616,7 +1644,10 @@ ymodem_recv_data_lead
         beq ymodem_recv_data_1k
         cmp #CAN
         jeq ymodem_recv_cancel_close
-        jmp ymodem_recv_data_lead
+        cmp #REMOTE_ABORT
+        jeq ymodem_recv_cancel_close
+        jsr xfer_get_wait_more
+        jmp ymodem_recv_data_waited
 ymodem_recv_data_128
         lda #128
         sta block_size_lo
@@ -1710,7 +1741,9 @@ ymodem_recv_retry
         lda retry_count
         cmp #10
         bcs ymodem_recv_retry_exhausted
-        lda #NAK
+        ; YMODEM senders start only on "C": repeat it, not NAK, so a sender
+        ; started after the first request still begins (as lrzsz rb does).
+        lda #CRC_C
         jsr xfer_put_byte
         bcs ymodem_recv_fail_io
         jmp ymodem_recv_header_lead

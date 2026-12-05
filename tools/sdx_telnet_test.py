@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Register a caller, chain modules and XMODEM-download a binary file on SDX
 or EOS, through NHAND/FujiNet by default or (MUTINEER_TRANSPORT=rverter|850)
-through an Altirra serial backend and emulated modem."""
+through an Altirra serial backend and emulated modem, or (exmodem) through
+RVRFULL and the eX/MODEM Pico W firmware run by tools/exmodem_altirra."""
 from __future__ import annotations
 
 import os
@@ -50,12 +51,19 @@ _BACKENDS = {
     "fujinet": ("NHAND", 4, 6507, "SDXN"),
     "rverter": ("RVRFULL", 2, 6793, "SDXR"),
     "850": ("RHND850", 1, 6793, "SDX8"),
+    "exmodem": ("RVRFULL", 2, 6400, "SDXM"),
 }
 if TRANSPORT not in _BACKENDS:
     raise SystemExit(f"unknown MUTINEER_TRANSPORT {TRANSPORT!r}")
 DRIVER_NAME, DRIVER_NUMBER, PORT, CALLER_NAME = _BACKENDS[TRANSPORT]
 if TRANSPORT == "rverter":
     os.environ.setdefault("MUTINEER_CONNECT_RATE", "19200")
+# eX/MODEM: the firmware runs in exmodem-altirra.exe, served to Altirra as a
+# custom device (built by tools/exmodem_altirra/build.py).
+EXMODEM_DIR = ROOT / "build" / "exmodem"
+EXMODEM_EXE = EXMODEM_DIR / "exmodem-altirra.exe"
+if TRANSPORT == "exmodem":
+    os.environ["MUTINEER_FUJINET_DEVICE"] = str(EXMODEM_DIR / "exmodem.atdevice")
 # Binary download payload: every byte value, not a multiple of 128, and long
 # enough that the transfer overlay reads the disk (and re-arms POKEY) twice.
 DOWNLOAD_NAME = "TEST.GB1"
@@ -89,6 +97,14 @@ def grant_file_moderator(proc) -> None:
 USE_RAMDISK = False
 POISON_PAGE3_ON_MAIN_LOAD = False
 CALL_READY_TIMEOUT = 240.0
+# After the session, drop the line and call again (default on for exmodem).
+RECALL = os.environ.get(
+    "MUTINEER_RECALL", "1" if TRANSPORT == "exmodem" else "0") == "1"
+# Drop the line while an XMODEM upload waits for the caller to start sending.
+DROP_IN_UPLOAD = os.environ.get("MUTINEER_DROP_IN_UPLOAD") == "1"
+# Seconds the emulated eX/MODEM ignores the Atari at startup, as a slow Pico
+# would: WFC must keep retrying the modem until it answers.
+EXMODEM_DEAF = os.environ.get("MUTINEER_EXMODEM_DEAF", "0")
 PROGRAMS = ("wfcload", "login", "mainbbs", "message", "msgsave", "mail", "fse", "files")
 CORE = PROGRAMS
 SCREENS = ("WELC", "BULL", "FUNC", "HELP", "MESGM", "FILEM", "NEWU")
@@ -477,6 +493,8 @@ def main() -> int:
     required = [CART]
     if TRANSPORT == "fujinet":
         required.extend((FUJINET, FUJINET_SD, NETSIOHUB / "netsiohub"))
+    if TRANSPORT == "exmodem":
+        required.extend((EXMODEM_EXE, EXMODEM_DIR / "exmodem.atdevice"))
     missing = [str(path) for path in required if not path.exists()]
     if missing:
         raise SystemExit("missing required path(s): " + ", ".join(missing))
@@ -493,7 +511,8 @@ def main() -> int:
     if TRANSPORT == "fujinet":
         write_fujinet_config(fujinet_config)
     run_altirra_850.write_profile(
-        profile, PORT, inbound=True, serial_device=TRANSPORT
+        profile, PORT, inbound=True,
+        serial_device="fujinet" if TRANSPORT == "exmodem" else TRANSPORT,
     )
     if USE_RAMDISK:
         profile.write_text(
@@ -533,6 +552,8 @@ def main() -> int:
     hub_proc = None
     fujinet_log = None
     hub_log = None
+    exmodem_proc = None
+    exmodem_log = None
     wire = None
     failures: list[str] = []
     low_snapshot = None
@@ -549,6 +570,21 @@ def main() -> int:
             time.sleep(1.0)
             if hub_proc.poll() is not None:
                 raise RuntimeError("NetSIO hub exited during startup")
+        if TRANSPORT == "exmodem":
+            # A fresh settings sector each run: first boot joins "Wi-Fi" at
+            # 19200, as a configured modem would.
+            (work / "exmodem-flash.bin").unlink(missing_ok=True)
+            exmodem_log = (work / "exmodem.log").open("wb")
+            exmodem_proc = subprocess.Popen(
+                [str(EXMODEM_EXE), "--flash", str(work / "exmodem-flash.bin"),
+                 "--deaf-secs", EXMODEM_DEAF, "-v"],
+                stdout=exmodem_log,
+                stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            time.sleep(1.0)
+            if exmodem_proc.poll() is not None:
+                raise RuntimeError("exmodem-altirra exited during startup")
         proc = run_altirra_850.launch_isolated(command, run_altirra_850.ALTIRRA.parent)
         if TRANSPORT == "fujinet":
             fujinet_log = fujinet_log_path.open("wb")
@@ -766,21 +802,48 @@ def main() -> int:
             time.sleep(0.8)
             wire.sock.sendall(b"X")
             wire.expect(b"READY TO RECEIVE XMODEM-CRC", 60.0, upload_start)
-            marker = wire.data.lower().rfind(b"xmodem-crc")
-            if not send_xmodem(wire, marker + len(b"xmodem-crc"), UPLOAD_DATA):
-                failures.append("upload offered XMODEM-CRC but requested checksum")
-            describe_start = len(wire.data)
-            wire.expect(b"DESCRIPTION (70 CHARACTERS) >", 60.0, describe_start)
-            wire.send_line("HARNESS UPLOAD")
-            wire.expect(b"FILE >", 60.0, describe_start)
-            received = xmodem_download(wire, UPLOAD_NAME)
-            check_transfer(failures, "upload round trip", received, UPLOAD_DATA)
-            after_transfers = len(wire.data)
-            wire.send_line("X")
-            wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0,
-                        after_transfers)
+            if DROP_IN_UPLOAD:
+                # The caller never starts sending and drops the line while
+                # the XMODEM receiver waits (RECALL then calls again).
+                wire.expect(b"TO ABORT\r\n", 15.0, upload_start)
+                wire.expect(b"C", 30.0, wire.data.rfind(b"TO ABORT\r\n") + 10)
+            else:
+                marker = wire.data.lower().rfind(b"xmodem-crc")
+                if not send_xmodem(wire, marker + len(b"xmodem-crc"), UPLOAD_DATA):
+                    failures.append("upload offered XMODEM-CRC but requested checksum")
+                describe_start = len(wire.data)
+                wire.expect(b"DESCRIPTION (70 CHARACTERS) >", 60.0, describe_start)
+                wire.send_line("HARNESS UPLOAD")
+                wire.expect(b"FILE >", 60.0, describe_start)
+                received = xmodem_download(wire, UPLOAD_NAME)
+                check_transfer(failures, "upload round trip", received, UPLOAD_DATA)
+                after_transfers = len(wire.data)
+                wire.send_line("X")
+                wire.expect(b"A,B,C,D,E,F,G,H,L,M,T,W,X,Y,Z,? >", 120.0,
+                            after_transfers)
             if b"\x00" in wire.data:
                 failures.append("remote transcript contained NUL bytes")
+        if RECALL:
+            # The caller drops the line without logging off. The BBS must see
+            # carrier loss, return to wait-for-call with the modem still
+            # online to REMMS, and answer the next call.
+            # A modem that is not ready refuses the call; dial again.
+            time.sleep(20.0)
+            recall_deadline = time.monotonic() + CALL_READY_TIMEOUT
+            while True:
+                sock = connect(timeout=max(1.0, recall_deadline - time.monotonic()))
+                second = Wire(sock)
+                try:
+                    with sock:
+                        second.expect(b"HIT <RETURN>",
+                                      max(1.0, recall_deadline - time.monotonic()))
+                    break
+                except ConnectionError:
+                    if time.monotonic() >= recall_deadline:
+                        raise
+                    time.sleep(1.0)
+                finally:
+                    wire.data.extend(b"\r\n--- second call ---\r\n" + second.data)
     except Exception as exc:
         failures.append(f"{type(exc).__name__}: {exc}")
         if proc is not None:
@@ -982,6 +1045,14 @@ def main() -> int:
                 fujinet_proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 fujinet_proc.kill()
+        if exmodem_proc is not None:
+            exmodem_proc.terminate()
+            try:
+                exmodem_proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                exmodem_proc.kill()
+        if exmodem_log is not None:
+            exmodem_log.close()
         if hub_proc is not None:
             hub_proc.terminate()
             try:
