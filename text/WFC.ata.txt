@@ -1,5 +1,5 @@
 {11}{12*38}{05}
-|{i}  MUTINEER-EX 1.1.4 / WAIT FOR CALL   {/i}|
+|{i}  MUTINEER-EX 1.2.0 / WAIT FOR CALL   {/i}|
 |{i}                                      {/i}|
 {01}{12*38}{04}
 |                                      |

@@ -31,7 +31,7 @@ ENDFUNC
 FUNC ShowDoors()
   LOCAL Code, Count
   PRINT #ModemCh,
-  PRINT #ModemCh; ".oO-[ Mutineer-eX 1.1.4 DOORS ]-Oo."
+  PRINT #ModemCh; ".oO-[ Mutineer-eX 1.2.0 DOORS ]-Oo."
   PRINT #ModemCh; ".o  KEY  DOOR                    o."
   PRINT #ModemCh; ".oO----------------------------Oo."
   Code = OpenDoorCatalog()
